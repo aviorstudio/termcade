@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Docs · Termcade">
+  <meta property="og:description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
+  <meta property="og:image" content="http://www.termca.de/assets/asteroid.png">
+  <title>Docs · Termcade</title>
+  <link rel="canonical" href="http://www.termca.de/docs/">
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../docs/" aria-current="page">Docs</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>Setup</summary><div class="on-page-subsections" role="group" aria-label="Setup topics"><a href="#setup">Choose a terminal</a>
+<a href="#pixels">Adjust pixel density</a></div></details>
+      <details open><summary>Usage</summary><div class="on-page-subsections" role="group" aria-label="Usage topics"><a href="#usage">Navigate and play</a>
+<a href="#account">Manage your library</a>
+<a href="#develop">Build your first game</a>
+<a href="#publish">Publish a release package</a></div></details>
+      <details open><summary>Testing</summary><div class="on-page-subsections" role="group" aria-label="Testing topics"><a href="#testing">Try a package locally</a>
+<a href="#verify-source">Verify the arcade source</a></div></details>
+      <details open><summary>Architecture</summary><div class="on-page-subsections" role="group" aria-label="Architecture topics"><a href="#architecture">How games run</a>
+<a href="#json">Use machine-readable commands</a></div></details>
+      <details open><summary>Examples</summary><div class="on-page-subsections" role="group" aria-label="Examples topics"><a href="#examples">Asteroid</a>
+<a href="#tetris">Tetris</a>
+<a href="#brickough">Brickough</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Docs</h1>
+<section>
+  <h2 id="setup">Setup</h2>
+<div class="docs-sections">
+<section>
+  <h3 id="terminal">Choose a terminal</h3>
+<p>Start at 80×24 cells. Enlarge the window if a game needs more room, and use a truecolor terminal for the intended palette.</p>
+</section>
+<section>
+  <h3 id="pixels">Adjust pixel density</h3>
+<p>Use <code>TERMCADE_PIXELS</code> for a launch. Quad uses 2×2 blocks, sextant uses 2×3 blocks, half uses the top and bottom halves of each cell, and ASCII uses plain glyphs.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>TERMCADE_PIXELS=ascii termcade</code></pre></div><p>Termcade saves your menu preference in <code>settings.toml</code> under its configuration directory.</p>
+</section>
+</div>
+</section>
+<section>
+  <h2 id="usage">Usage</h2>
+<div class="docs-sections">
+<section>
+  <h3 id="controls">Navigate and play</h3>
+<p>Tab and Shift+Tab move focus. Use arrows to select, Enter to activate, Esc to back out or pause, and Ctrl+N to open navigation. Games receive arrows or WASD, Space or Z for action A, X for action B, and Enter for start. Read each game’s in-arcade controls for how it uses those inputs.</p>
+</section>
+<section>
+  <h3 id="account">Manage your library</h3>
+<p>Play scores are stored locally and can sync when you reconnect. In Library, <strong>Uninstall here</strong> removes the package from your machine. Removing the entry from Library changes your account. The CLI <code>remove</code> command removes both the account entry and local install.</p>
+</section>
+<section>
+  <h3 id="develop">Build your first game</h3>
+<p>Install Rust 1.94 or later. Scaffold a game, build its WASI module, then install the package locally. Replace <code>you</code> with your handle.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade dev new you/my-game
+cd my-game
+rustup target add wasm32-wasip1
+termcade dev build
+termcade dev install build/my-game.tcade
+termcade</code></pre></div><p>Edit <code>src/lib.rs</code> for gameplay and <code>termcade.toml</code> for identity, playfield size, and controls. The generated Cargo project pins the SDK source.</p>
+</section>
+<section>
+  <h3 id="publish">Publish a release package</h3>
+<p>Upload the built <code>.tcade</code> asset to your game’s GitHub release first. Publish the release tag and asset name. For CI, create a scoped publishing key and supply it through <code>TERMCADE_TOKEN</code>.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade publish https://github.com/you/my-game v0.1.0 my-game.tcade</code></pre></div>
+</section>
+</div>
+</section>
+<section>
+  <h2 id="testing">Testing</h2>
+<div class="docs-sections">
+<section>
+  <h3 id="local-game">Try a package locally</h3>
+<p>Run <code>termcade dev build</code> after an edit and install the new package with <code>termcade dev install</code>. Play it locally before publishing. Try a small window and an alternate pixel density.</p>
+</section>
+<section>
+  <h3 id="verify-source">Verify the arcade source</h3>
+<p>For an arcade checkout, build the native program and WASI probe with the pinned Mise tasks. The suite includes the install and terminal journeys.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>mise run setup
+mise run build
+mise run test</code></pre></div>
+</section>
+</div>
+</section>
+<section>
+  <h2 id="architecture">Architecture</h2>
+<div class="docs-sections">
+<section>
+  <h3 id="runtime">How games run</h3>
+<figure class="diagram"><figcaption>From source to a running game</figcaption><ol class="flow"><li><strong>Rust</strong><span>Game code and SDK canvas</span></li><li class="focus-node"><strong>WASI</strong><span>Build the guest module</span></li><li><strong>.tcade</strong><span>Bundle game and manifest</span></li><li><strong>Arcade</strong><span>Run and draw in the terminal</span></li></ol></figure><p>The arcade runs games as sandboxed WASI guests using ABI v1. The SDK provides a logical drawing canvas. The host reads game input and converts the framebuffer to the selected terminal glyphs.</p>
+</section>
+<section>
+  <h3 id="json">Use machine-readable commands</h3>
+<p>Place <code>--json</code> before a finite command. It produces one versioned result on stdout, with progress and diagnostics on stderr. Use normal mode for interactive login and the arcade UI.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade --json list
+termcade --json whoami</code></pre></div>
+</section>
+</div>
+</section>
+<section>
+  <h2 id="examples">Examples</h2>
+<div class="docs-sections">
+<section>
+  <h3 id="asteroid">Asteroid</h3>
+<p>Turn and thrust to steer through the wrapping field. Fire to split rocks before they reach the ship.</p><figure class="output"><img src="../assets/asteroid.png" width="1000" height="625" alt="A ship flies through a field of space rocks in the Asteroid terminal game" loading="lazy"></figure>
+</section>
+<section>
+  <h3 id="tetris">Tetris</h3>
+<p>Rotate falling pieces and fill rows to clear them. The ghost piece shows the landing position.</p><figure class="output"><img src="../assets/tetris.png" width="1000" height="625" alt="Falling blocks and a score display in the Tetris terminal game" loading="lazy"></figure>
+</section>
+<section>
+  <h3 id="brickough">Brickough</h3>
+<p>Move the paddle to return the ball and clear the brick wall. Your paddle position changes the return angle.</p><figure class="output"><img src="../assets/brickough.png" width="1000" height="625" alt="A paddle and ball beneath a wall of colored bricks in the Brickough terminal game" loading="lazy"></figure><p>Browse the bundled game implementations in the <a href="https://github.com/aviorstudio/termcade-games">Termcade Games repository</a>.</p>
+</section>
+</div>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>
