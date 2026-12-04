@@ -13,10 +13,11 @@ ARTIFACTS = ROOT / '.artifacts'
 OUTPUT = ARTIFACTS / 'build'
 BINARY = 'termcade.exe' if os.name == 'nt' else 'termcade'
 TOOLKIT_FILES = (
-    'termcade.goose', 'termcade.build', 'CMakeLists.txt', 'src/arcade.goose', 'src/game.goose',
-    'src/platform.goose', 'src/project.goose', 'src/scores.goose', 'src/version.goose',
+    'termcade.goose', 'termcade.build', 'CMakeLists.txt', 'src/arcade.goose', 'src/canvas.goose',
+    'src/font.goose', 'src/fx.goose', 'src/game.goose', 'src/input.goose', 'src/platform.goose',
+    'src/project.goose', 'src/replay.goose', 'src/scores.goose', 'src/version.goose',
     'src/native/backend.goose.in', 'src/native/posix.goose.in', 'src/native/windows.goose',
-    'examples/spark/game.goose', 'examples/spark/replay.txt',
+    'examples/starter/game.goose', 'examples/starter/replay.txt',
 )
 
 

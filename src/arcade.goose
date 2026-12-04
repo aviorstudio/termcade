@@ -1,55 +1,52 @@
 namespace termcade;
 
-import .game;
 import .platform;
+import .input;
+import .font;
+import .canvas;
+import .game;
 import .scores;
 import loon;
 import os;
 import std;
 
-enum Screen { Arcade, Ready, Playing, Paused, Finished }
-let controls = [Action.Left, Action.Right, Action.Up, Action.Down, Action.A, Action.B, Action.Start];
+enum Screen { Playing, Paused, Finished }
+
 const GAME_TIMER = 1;
+const CATEGORIES = 4;
+const BACKGROUND = 0x090b14;
 
 struct Arcade<Game> {
     info:            GameInfo,
     game:            Game,
     seed:            u64,
-    owner:           u64 = 1,
-    screen:          Screen,
+    keys:            loon_terminal::KeyTracker&,
+    surface:         loon::Surface&,
+    scratch:         Scratch&,
+    owner:           u64                = 1,
+    screen:          Screen             = Screen.Playing,
     from_library:    bool               = false,
     back_to_library: bool               = false,
     size:            loon::TerminalSize = loon::TerminalSize { 80, 24 },
     previous_ns:     i64                = 0,
+    started_ns:      i64                = 0,
     tick_remainder:  i64                = 0,
-    held:            bool[7]            = [false; 7],
     clock_running:   bool               = false,
     focus_paused:    bool               = false,
-    high:            HighScore          = HighScore { .. },
+    held:            u32                = 0,
+    text:            Input              = Input { .. },
+    highs:           HighScore[4]       = [HighScore { .. }; 4],
+    loaded:          u32                = 0,
+    recording:       bool               = false,
+    run_count:       i64                = 0,
+    run_held:        u32                = 0,
 }
 
-fn event_input(key: loon_terminal::Key, input: Input&) -> bool {
-    if key.modifiers.control || key.modifiers.alt || key.modifiers.super_key { return false; }
-    let action = match key.code {
-        Left => Action.Left,
-        Right => Action.Right,
-        Up => Action.Up,
-        Down => Action.Down,
-        Enter => Action.Start,
-        Character => match key.scalar {
-            'a', 'A' => Action.Left,
-            'd', 'D' => Action.Right,
-            'w', 'W' => Action.Up,
-            's', 'S' => Action.Down,
-            ' ', 'z', 'Z' => Action.A,
-            'x', 'X' => Action.B,
-            _ => { return false; },
-        },
-        _ => { return false; },
-    };
-    let phase = match key.action { Press => Phase.Press, Repeat => Phase.Repeat, Release => Phase.Release };
-    input = Input { action, phase };
-    return true;
+// Inferred releases are for terminals that never report them: a tap must not look like a
+// long hold, so a key with no repeat is dropped quickly. Terminals with release reporting
+// (kitty protocol, Windows) are exact and ignore these.
+fn held_timeouts() -> loon_terminal::HeldTimeouts {
+    return loon_terminal::HeldTimeouts { initial_ns: 160000000, repeat_ns: 110000000 };
 }
 
 fn quit_key(key: loon_terminal::Key) -> bool {
@@ -59,48 +56,97 @@ fn quit_key(key: loon_terminal::Key) -> bool {
             else { key.scalar == 'q' || key.scalar == 'Q' });
 }
 
-fn fits(info: GameInfo, size: loon::TerminalSize) -> bool {
-    return size.width >= info.width + 2 && size.height >= info.height + 5;
+fn plain(key: loon_terminal::Key) -> bool { return !key.modifiers.control && !key.modifiers.alt && !key.modifiers.super_key; }
+
+fn running<Game>(app: Arcade<Game>&) -> bool {
+    return app.screen != Screen.Paused && fits(app.info, app.size);
 }
 
-fn set_screen<Game, Step>(app: Arcade<Game>&, screen: Screen) {
-    if app.screen == Screen.Playing && app.info.timing == Timing.Fixed {
-        for action, index in controls {
-            if app.held[index] { Step(app.game, Input { action, Phase.Release }); }
-        }
-    }
-    app.held = [false; 7];
-    app.screen = screen;
+fn begin_session<Game>(app: Arcade<Game>&) {
+    loon_terminal::tracker_release_all(app.keys);
+    loon_terminal::tracker_end_frame(app.keys);
+    app.keys.timeouts = held_timeouts();
+    app.held = 0;
+    app.text = Input { .. };
     app.previous_ns = clock_ns();
     app.tick_remainder = 0;
     app.focus_paused = false;
+}
+
+fn set_screen<Game>(app: Arcade<Game>&, screen: Screen) {
+    app.screen = screen;
+    begin_session(app);
 }
 
 fn restart<Game, Reset>(app: Arcade<Game>&) {
     app.owner += 1;
     app.back_to_library = false;
     Reset(app.game, app.seed, app.owner);
-    app.held = [false; 7];
-    app.screen = if app.from_library { Screen.Ready }
-        else if fits(app.info, app.size) { Screen.Playing }
-        else { Screen.Paused };
-    app.previous_ns = clock_ns();
-    app.tick_remainder = 0;
-    app.focus_paused = false;
+    app.run_count = 0;
+    app.run_held = 0;
+    app.scratch.replay.clear();
+    app.started_ns = clock_ns();
+    set_screen(app, if fits(app.info, app.size) { Screen.Playing } else { Screen.Paused });
 }
 
-fn finish<Game, GameResult, Step>(app: Arcade<Game>&) {
+fn high<Game>(app: Arcade<Game>&, category: i32) -> HighScore& {
+    let index = clamp(category, 0, CATEGORIES - 1);
+    if (app.loaded & (1 << index)) == 0 {
+        app.highs[index] = high_score(app.info.id, index);
+        app.loaded |= 1 << index;
+    }
+    return app.highs[index];
+}
+
+// Recording stores the per-tick held mask run-length encoded in the replay format.
+fn record_flush<Game>(app: Arcade<Game>&) {
+    if app.run_count > 0 { format_run(app.run_count, app.run_held, "", app.scratch.replay); }
+    app.run_count = 0;
+}
+
+fn record_input<Game>(app: Arcade<Game>&, input: Input) {
+    if !app.recording { return; }
+    var text: u8[>..] = [];
+    for i in input.typed_count {
+        if input.typed[i] > ' ' && input.typed[i] < 127 { text.push(input.typed[i] as! u8); }
+    }
+    if text.len > 0 {
+        record_flush(app);
+        format_run(1, input.held, text, app.scratch.replay);
+    } else if app.run_count > 0 && input.held == app.run_held {
+        app.run_count++;
+    } else {
+        record_flush(app);
+        app.run_count = 1;
+        app.run_held = input.held;
+    }
+}
+
+fn finish<Game, GameResult>(app: Arcade<Game>&) {
     let result = GameResult(app.game);
+    // A game may start a fresh run itself (for example a retry key on its game over screen).
+    if app.screen == Screen.Finished && !result.complete { app.screen = Screen.Playing; }
+    if app.screen != Screen.Playing { return; }
     if result.complete {
-        record_score(app.high, app.info.id, result.score);
-        set_screen(app, Screen.Finished, Step);
+        record_flush(app);
+        record_score(high(app, result.category), app.info.id, result.score, clamp(result.category, 0, CATEGORIES - 1));
+        app.screen = Screen.Finished;
     }
 }
 
-fn tick<Game, GameResult, Step>(app: Arcade<Game>&, now: i64) -> loon_terminal::LoopAction {
-    if app.screen != Screen.Playing || app.info.timing != Timing.Fixed || !fits(app.info, app.size) {
-        return loon_terminal::LoopAction.Wait;
-    }
+// One 60 Hz simulation step from the held keys and typed text collected since the last one.
+fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
+    loon_terminal::tracker_tick(app.keys, now);
+    let mask = tracker_mask(app.keys, true) & ~bit(Button.Pause);
+    let input = tick_input(mask, app.held, app.text);
+    app.held = mask;
+    app.text = Input { .. };
+    loon_terminal::tracker_end_frame(app.keys);
+    return input;
+}
+
+fn tick<Game, Step, GameResult>(app: Arcade<Game>&, now: i64) -> loon_terminal::LoopAction {
+    if app.info.timing != Timing.Fixed || !running(app) { return loon_terminal::LoopAction.Wait; }
     // Keep exact 60 Hz time in fractional nanoseconds, with at most five steps per wake.
     let elapsed = clamp(now - app.previous_ns, 0, 100000000);
     app.previous_ns = now;
@@ -109,63 +155,62 @@ fn tick<Game, GameResult, Step>(app: Arcade<Game>&, now: i64) -> loon_terminal::
     app.tick_remainder = credit % 1000000000;
     if count == 0 { return loon_terminal::LoopAction.Wait; }
     for _ in count {
-        Step(app.game, Input { action: Action.Tick, .. });
-        finish(app, GameResult, Step);
-        if app.screen == Screen.Finished { break; }
+        let input = sample(app, now);
+        record_input(app, input);
+        Step(app.game, input);
+        finish(app, GameResult);
     }
     return loon_terminal::LoopAction.Draw;
 }
 
-fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> loon_terminal::LoopAction {
-    if quit_key(key) { return loon_terminal::LoopAction.Quit; }
-    let press = key.action == loon_terminal::KeyAction.Press
-        && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.super_key;
+// Turn timing: every key press is one input.
+fn turn<Game, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> loon_terminal::LoopAction {
+    if key.action == loon_terminal::KeyAction.Release || !plain(key) { return loon_terminal::LoopAction.Wait; }
+    let mask = key_mask(key) & ~bit(Button.Pause);
+    var input = Input { held: mask, pressed: mask, .. };
+    if key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' { type_char(input, key.scalar); }
+    if mask == 0 && input.typed_count == 0 { return loon_terminal::LoopAction.Wait; }
+    if app.recording {
+        var text: u8[>..] = [];
+        for i in input.typed_count { if input.typed[i] > ' ' && input.typed[i] < 127 { text.push(input.typed[i] as! u8); } }
+        format_run(1, mask, text, app.scratch.replay);
+    }
+    Step(app.game, input);
+    finish(app, GameResult);
+    return loon_terminal::LoopAction.Draw;
+}
+
+fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, event: loon_terminal::Event,
+    key: loon_terminal::Key) -> loon_terminal::LoopAction {
+    if quit_key(key) && (key.modifiers.control || app.screen != Screen.Playing) { return loon_terminal::LoopAction.Quit; }
+    let press = key.action == loon_terminal::KeyAction.Press && plain(key);
     if press && key.code == loon_terminal::KeyCode.Escape {
         match app.screen {
-            Arcade => { return loon_terminal::LoopAction.Quit; },
-            Playing => { set_screen(app, Screen.Paused, Step); },
-            Ready, Paused, Finished => {
-                if app.from_library {
-                    app.back_to_library = true;
-                    return loon_terminal::LoopAction.Quit;
-                }
-                set_screen(app, Screen.Arcade, Step);
+            Playing => { set_screen(app, Screen.Paused); },
+            Paused, Finished => {
+                if app.from_library { app.back_to_library = true; }
+                return loon_terminal::LoopAction.Quit;
             },
         }
         return loon_terminal::LoopAction.Draw;
     }
-    if press && key.code == loon_terminal::KeyCode.Character && app.screen != Screen.Arcade
+    if press && app.screen != Screen.Playing && key.code == loon_terminal::KeyCode.Character
         && (key.scalar == 'r' || key.scalar == 'R') {
         restart(app, Reset);
         return loon_terminal::LoopAction.Draw;
     }
-    if press && key.code == loon_terminal::KeyCode.Enter {
-        match app.screen {
-            Arcade, Finished => { restart(app, Reset); return loon_terminal::LoopAction.Draw; },
-            Paused => {
-                if !fits(app.info, app.size) { return loon_terminal::LoopAction.Wait; }
-                set_screen(app, Screen.Playing, Step);
-                return loon_terminal::LoopAction.Draw;
-            },
-            Ready, Playing => {},
-        }
+    if press && key.code == loon_terminal::KeyCode.Enter && app.screen == Screen.Paused {
+        if !fits(app.info, app.size) { return loon_terminal::LoopAction.Wait; }
+        set_screen(app, Screen.Playing);
+        return loon_terminal::LoopAction.Draw;
     }
-    if (app.screen != Screen.Playing && app.screen != Screen.Ready) || !fits(app.info, app.size) {
-        return loon_terminal::LoopAction.Wait;
+    if app.screen == Screen.Paused || !fits(app.info, app.size) { return loon_terminal::LoopAction.Wait; }
+    if app.info.timing == Timing.Turn { return turn(app, key, Step, GameResult); }
+    if !plain(key) { return loon_terminal::LoopAction.Wait; }
+    loon_terminal::tracker_event(app.keys, event);
+    if key.action != loon_terminal::KeyAction.Release && key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' {
+        type_char(app.text, key.scalar);
     }
-    var input = Input { action: Action.Tick, .. };
-    if !event_input(key, input) { return loon_terminal::LoopAction.Wait; }
-    if input.phase == Phase.Release && (app.screen == Screen.Ready || app.info.timing == Timing.Turn) {
-        return loon_terminal::LoopAction.Wait;
-    }
-    let starting = app.screen == Screen.Ready;
-    if starting { set_screen(app, Screen.Playing, Step); }
-    for action, index in controls {
-        if action == input.action { app.held[index] = input.phase != Phase.Release; break; }
-    }
-    Step(app.game, input);
-    finish(app, GameResult, Step);
-    if starting || app.screen == Screen.Finished || app.info.timing == Timing.Turn { return loon_terminal::LoopAction.Draw; }
     // The fixed timer paints the next frame after any queued gameplay inputs.
     return loon_terminal::LoopAction.Wait;
 }
@@ -174,80 +219,99 @@ fn update_game<Game, Reset, Step, GameResult>(app: Arcade<Game>&, context: loon_
     event: loon_terminal::Event) -> loon_terminal::LoopAction {
     var action = loon_terminal::LoopAction.Wait;
     match event {
-        Key key => { action = handle_key(app, key.key, Reset, Step, GameResult); },
-        Tick _ => { action = tick(app, clock_ns(), GameResult, Step); },
+        Key key => { action = handle_key(app, event, key.key, Reset, Step, GameResult); },
+        Tick timer => { if timer.id == GAME_TIMER { action = tick(app, clock_ns(), Step, GameResult); } },
         Resize resize => {
             app.size = resize.size;
-            if app.screen == Screen.Playing && !fits(app.info, app.size) { set_screen(app, Screen.Paused, Step); }
+            if app.screen == Screen.Playing && !fits(app.info, app.size) { set_screen(app, Screen.Paused); }
             action = loon_terminal::LoopAction.Draw;
         },
         Focus focus => {
             if !focus.focused && app.screen == Screen.Playing {
-                set_screen(app, Screen.Paused, Step);
+                set_screen(app, Screen.Paused);
                 app.focus_paused = true;
                 action = loon_terminal::LoopAction.Draw;
             }
         },
         _ => {},
     }
-    let running = action != loon_terminal::LoopAction.Quit && app.screen == Screen.Playing
-        && app.info.timing == Timing.Fixed && fits(app.info, app.size);
-    if running != app.clock_running {
-        if running {
+    let ticking = action != loon_terminal::LoopAction.Quit && app.info.timing == Timing.Fixed && running(app);
+    if ticking != app.clock_running {
+        if ticking {
             app.previous_ns = clock_ns();
             loon_terminal::set_timer(context, GAME_TIMER, 8, true);
         } else { loon_terminal::cancel_timer(context, GAME_TIMER); }
-        app.clock_running = running;
+        app.clock_running = ticking;
     }
     return action;
 }
 
-fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&) {
-    let area = loon::panel(frame, frame.area, " Termcade ", loon::Style { fg: loon::Color.Indexed { 6 }, .. });
-    let accent = loon::Style { fg: loon::Color.Indexed { 14 }, bold: true, .. };
-    let muted = loon::Style { dim: true, .. };
-    if app.screen == Screen.Arcade {
-        loon::text(frame, area, area.x, area.y, app.info.name, accent);
-        loon::text(frame, area, area.x, area.y + 2, "Enter Play   Q Quit");
-        return;
-    }
+fn text_style(hex: u32, bold: bool = false) -> loon::Style {
+    var style = label_color(hex, bold);
+    style.bg = loon::Color.Rgb { ((BACKGROUND >> 16) & 255), ((BACKGROUND >> 8) & 255), (BACKGROUND & 255) };
+    return style;
+}
 
+fn put(frame: loon::Frame&, x: i32, y: i32, text: const u8[:], style: loon::Style) {
+    loon::text(frame, frame.area, x, y, text, style);
+}
+
+fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&) {
+    let width = frame.area.width;
+    let height = frame.area.height;
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, text_style(0xdde3f5));
     let state = GameResult(app.game);
     let headline = str(app.info.name, "  Score ", state.score);
-    let width = min(area.width, max(app.info.width, 68));
-    let height = app.info.height + 3;
-    let x = area.x + (area.width - width) / 2;
-    let y = area.y + max(0, (area.height - height) / 2);
-    loon::text(frame, area, x, y, headline, accent);
-    let record: u8[>..] = if app.high.failed { "Score save unavailable" } else { str("Best ", app.high.value) };
-    let record_width = loon::text_width(record) as i32;
-    if loon::text_width(headline) + record_width + 3 <= width {
-        loon::text(frame, area, x + width - record_width, y, record, muted);
-    }
-    if !fits(app.info, loon::TerminalSize { frame.area.width, frame.area.height }) {
-        loon::text(frame, area, x, y + 1, str("Resize to ", app.info.width + 2, "×", app.info.height + 5, " to play"), accent);
-        loon::text(frame, area, x, y + 2, "Esc Back   Q Quit", muted);
-        return;
+    put(frame, 0, 0, headline, text_style(0x7ce8ff, true));
+    let record = high(app, state.category);
+    let best: u8[>..] = if record.failed { "Score save unavailable" } else { str("Best ", record.value) };
+    let best_width = loon::text_width(best) as i32;
+    if loon::text_width(headline) as i32 + best_width + 3 <= width {
+        put(frame, width - best_width, 0, best, text_style(0x8a93b8));
     }
 
-    let back: const u8[:] = if app.from_library { "Esc library" } else { "Esc back" };
-    let status: u8[>..] = match app.screen {
-        Ready => str("Ready · Use a game key to start · ", back),
-        Paused => str(if app.focus_paused { "Paused · Focus lost · " } else { "Paused · " },
-            "Enter resume · ", back),
-        Finished => str("Game complete · R replay · ", back),
-        _ => str("Esc pause · R restart · Q quit"),
-    };
-    loon::text(frame, area, x, y + 1, status, if app.screen == Screen.Playing { muted } else { accent });
-    let playfield = loon::Rect { x, y + 2, app.info.width, app.info.height };
-    var canvas = Canvas { playfield, frame };
-    Paint(app.game, canvas);
-    loon::text(frame, area, x, y + app.info.height + 2, app.info.controls);
+    let back: const u8[:] = if app.from_library { "Esc library" } else { "Esc quit" };
+    let need = cells_needed(app.info);
+    var hint: u8[>..] = [];
+    if !fits(app.info, app.size) {
+        hint = str("Esc ", back[4..], "   Ctrl+C Quit");
+        let line1 = str("Terminal too small · need ", need.width, "×", need.height);
+        let line2 = str("have ", width, "×", height, " · resize to play");
+        put(frame, max(0, (width - loon::text_width(line1) as i32) / 2), height / 2 - 1, line1, text_style(0xffd166, true));
+        put(frame, max(0, (width - loon::text_width(line2) as i32) / 2), height / 2, line2, text_style(0x8a93b8));
+    } else {
+        let scale = pick_scale(app.info.width, app.info.height, width, height - 2);
+        let pixel_rows = (app.info.height * scale + 1) / 2;
+        let x0 = (width - app.info.width * scale) / 2;
+        let y0 = 1 + (height - 2 - pixel_rows) / 2;
+        loon::surface_resize(app.surface, app.info.width * scale, app.info.height * scale);
+        loon::surface_clear(app.surface, rgb(BACKGROUND));
+        var canvas = Canvas { app.surface, app.scratch, scale, app.info.width, app.info.height,
+            (clock_ns() - app.started_ns) / 1000000, .. };
+        Paint(app.game, canvas);
+        if app.screen == Screen.Paused {
+            app.scratch.labels.clear();
+            app.scratch.text.clear();
+            loon::surface_fill_rect(app.surface, loon::Rect { 0, 0, app.surface.width, app.surface.height }, rgba(0x05060c, 190));
+            canvas.dx = 0;
+            canvas.dy = 0;
+            text_px_centered(canvas, app.info.width / 2, app.info.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
+        }
+        loon::render_surface(frame, loon::Rect { x0, y0, app.info.width * scale, pixel_rows }, app.surface, loon::SurfaceMode.HalfBlock);
+        flush_labels(frame, app.scratch, x0, y0);
+        hint = match app.screen {
+            Playing => str(app.info.controls),
+            Paused => str(if app.focus_paused { "Paused · Focus lost · " } else { "Paused · " }, "Enter resume · R restart · ", back),
+            Finished => str("Run complete · R restart · ", back),
+        };
+    }
+    put(frame, 0, height - 1, hint, text_style(0x8a93b8));
 }
 
 fn terminal_options() -> loon::TerminalOptions {
     var options = loon_terminal::options();
-    options.input = loon::InputModes { focus: true, extended_keys: true, .. };
+    options.input = loon::InputModes { focus: true, extended_keys: true, all_keys: true, .. };
     return options;
 }
 
@@ -256,12 +320,18 @@ fn poll_shutdown() -> loon_terminal::EffectCompletion<bool> {
         else { loon_terminal::EffectCompletion<bool>.Pending };
 }
 
-fn new_arcade<Game, Create>(info: GameInfo, seed: u64, screen: Screen, from_library: bool, size: loon::TerminalSize) -> Arcade<Game> {
-    return Arcade<Game> { info: info, game: Create(seed, 1), seed: seed,
-        screen: screen, from_library: from_library, size: size, previous_ns: clock_ns(), high: (if from_library { HighScore { .. } } else { high_score(info.id) }), .. };
+fn new_arcade<Game, Create>(info: GameInfo, seed: u64, from_library: bool, size: loon::TerminalSize,
+    keys: loon_terminal::KeyTracker&, surface: loon::Surface&, scratch: Scratch&) -> Arcade<Game> {
+    var app = Arcade<Game> { info: info, game: Create(seed, 1), seed: seed, keys: keys, surface: surface, scratch: scratch,
+        from_library: from_library, size: size, previous_ns: clock_ns(), started_ns: clock_ns(), .. };
+    app.screen = if fits(info, size) { Screen.Playing } else { Screen.Paused };
+    app.keys.timeouts = held_timeouts();
+    return app;
 }
 
-fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64, open_game: bool) -> bool {
+// Run one game on its own, for `dev play`. Returns whether the terminal ran cleanly. When
+// `record_path` is set the played inputs are written there in the replay format on exit.
+fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64, record_path: const u8[:]) -> bool {
     if !valid(info) { write_stderr("Invalid game name, controls, or playfield size\n"); return false; }
     fn update(app: Arcade<Game>&, context: loon_terminal::EventLoop&, event: loon_terminal::AppEvent<bool>,
         _text: const u8[:]) -> loon_terminal::LoopAction {
@@ -272,17 +342,26 @@ fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64,
     }
     fn paint(app: Arcade<Game>&, frame: loon::Frame&) { paint_arcade(app, frame, Paint, GameResult); }
     termcade_platform::start_signals();
+    var keys = loon_terminal::KeyTracker { .. };
+    var surface = loon::Surface { .. };
+    var scratch = Scratch { .. };
+    let recording = record_path.len > 0;
+    var target: u8[>..] = [];
+    target.append(record_path);
     let ok = loon_terminal::run(terminal_options()) { session =>
-        let screen = if !open_game { Screen.Arcade }
-                     else if fits(info, session.options.size) { Screen.Playing }
-                     else { Screen.Paused };
-        var app = new_arcade<Game>(info, seed, screen, false, session.options.size, Create);
+        var app = new_arcade<Game>(info, seed, false, session.options.size, keys, surface, scratch, Create);
+        app.recording = recording;
         var context = loon_terminal::EventLoop { .. };
         update_game(app, context, loon_terminal::Event.Idle, Reset, Step, GameResult);
-        loon_terminal::run_effects<bool>(session, app, context, poll_shutdown, update, paint)
+        let clean = loon_terminal::run_effects<bool>(session, app, context, poll_shutdown, update, paint);
+        record_flush(app);
+        clean
     };
     let stopped = termcade_platform::interrupted();
     termcade_platform::stop_signals();
+    if recording && !write_file_atomic(target, str(scratch.replay, "\n")) {
+        write_stderr(str("Could not write replay: ", target, "\n"));
+    }
     if !ok && !stopped { write_stderr("Termcade could not open or use this terminal\n"); }
     return ok || stopped;
 }

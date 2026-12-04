@@ -1,5 +1,5 @@
 import termcade from "..";
-import loon from "nicodes/loon@aaba7d3ae31c7530b1ee6b6d7e8d62ef8b24fceb";
+import loon from "nicodes/loon@b659cb110a0701ef895392ba55d73ae57879848b";
 import emden from "aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee";
 import .library;
 import termcade.src.developer;

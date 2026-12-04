@@ -1,6 +1,5 @@
 namespace termcade;
 
-import .game;
 import os;
 import std;
 
@@ -18,14 +17,17 @@ fn data_home() -> u8[>..] {
     return path;
 }
 
-fn score_directory(id: const u8[:]) -> u8[>..] {
+// Category 0 keeps the original `game-<id>` folder so earlier records stay valid. Other
+// categories (game modes) get `game-<id>-mode<n>`.
+fn score_directory(id: const u8[:], category: i32 = 0) -> u8[>..] {
     let home = data_home();
     if id.len == 0 || home.len == 0 { return []; }
-    return str(home, "/termcade/goose-scores/game-", id);
+    if category == 0 { return str(home, "/termcade/goose-scores/game-", id); }
+    return str(home, "/termcade/goose-scores/game-", id, "-mode", category);
 }
 
-fn high_score(id: const u8[:]) -> HighScore {
-    let directory = score_directory(id);
+fn high_score(id: const u8[:], category: i32 = 0) -> HighScore {
+    let directory = score_directory(id, category);
     var record = HighScore { .. };
     var entries: u8[>..] = [];
     if directory.len == 0 || !is_dir(directory) { return record; }
@@ -51,10 +53,10 @@ recursive fn ensure_directory(path: const u8[:]) -> bool {
     return make_dir(path);
 }
 
-fn record_score(record: HighScore&, id: const u8[:], value: i64) {
+fn record_score(record: HighScore&, id: const u8[:], value: i64, category: i32 = 0) {
     if value <= record.value { return; }
     record.value = value;
-    let directory = score_directory(id);
+    let directory = score_directory(id, category);
     if directory.len == 0 { return; }
     // Independent records preserve the maximum when two arcade sessions finish
     // concurrently. A lower score never replaces a higher one.

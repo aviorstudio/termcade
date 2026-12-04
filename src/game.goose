@@ -1,28 +1,26 @@
 namespace termcade;
 
-import emden;
 import loon;
 import os;
 import std;
 
-enum Action { Left, Right, Up, Down, A, B, Start, Tick }
-enum Phase { Press, Repeat, Release }
 enum Timing { Turn, Fixed }
 
-struct Input { action: Action, phase: Phase = Phase.Press }
-struct Result { score: i64 = 0, complete: bool = false }
+// `score` ranks runs, `complete` ends the run (the arcade records the score once) and
+// `category` selects which stored best applies (for example one per game mode, 0 to 3).
+struct Result { score: i64 = 0, complete: bool = false, category: i32 = 0 }
+
+// Logical resolution: `width` x `height` are pixels at 1x. The arcade draws HalfBlock,
+// one pixel per terminal column and two pixels per row, so at 1x the game needs `width`
+// columns and `ceil(height / 2) + 2` rows (one status row above and one controls row below).
+// Roomier terminals scale by 2x, 3x and so on, and games draw at `Canvas.scale`.
 struct GameInfo {
     name:     const u8[:],
     controls: const u8[:],
     width:    i32,
     height:   i32,
-    timing:   Timing      = Timing.Turn,
+    timing:   Timing      = Timing.Fixed,
     id:       const u8[:] = "",
-}
-
-struct Canvas {
-    area:  loon::Rect,
-    frame: loon::Frame&,
 }
 
 fn valid(info: GameInfo) -> bool {
@@ -31,7 +29,24 @@ fn valid(info: GameInfo) -> bool {
         if (byte < 'a' || byte > 'z') && (byte < '0' || byte > '9') && byte != '-' { return false; }
     }
     return info.name.len > 0 && info.name.len <= 80 && info.controls.len <= 160
-        && info.width > 0 && info.width <= 200 && info.height > 0 && info.height <= 120;
+        && info.width > 0 && info.width <= 400 && info.height > 0 && info.height <= 300;
+}
+
+// Terminal cells a game needs at 1x.
+fn cells_needed(info: GameInfo) -> loon::TerminalSize {
+    return loon::TerminalSize { info.width, (info.height + 1) / 2 + 2 };
+}
+
+fn fits(info: GameInfo, size: loon::TerminalSize) -> bool {
+    let need = cells_needed(info);
+    return size.width >= need.width && size.height >= need.height;
+}
+
+// Largest integer scale whose pixels fit `columns` x `rows` cells, or 0 when even 1x does not.
+fn pick_scale(width: i32, height: i32, columns: i32, rows: i32) -> i32 {
+    var scale: i32 = 0;
+    while scale < 8 && width * (scale + 1) <= columns && (height * (scale + 1) + 1) / 2 <= rows { scale++; }
+    return scale;
 }
 
 fn seed_value(text: const u8[:], seed: u64&) -> bool {
@@ -47,56 +62,18 @@ fn seed_value(text: const u8[:], seed: u64&) -> bool {
     return true;
 }
 
-fn put(canvas: Canvas&, x: i32, y: i32, glyph: const u8[:], style: loon::Style = loon::Style { .. }) {
-    if x < 0 || y < 0 || x >= canvas.area.width || y >= canvas.area.height { return; }
-    loon::text(canvas.frame, canvas.area, canvas.area.x + x, canvas.area.y + y, glyph, style);
+// Deterministic random numbers for game rules (SplitMix64). Never use the wall clock.
+struct Rng { state: u64 }
+
+fn rng(seed: u64) -> Rng { return Rng { seed * 2654435761 + 12345 }; }
+
+fn next_u32(rng: Rng&) -> u32 {
+    rng.state += 0x9E3779B97F4A7C15;
+    var z = rng.state;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+    return ((z ^ (z >> 31)) >> 32) as u32;
 }
 
-// A small Emden world for games that only need position components. Games
-// with more components can declare an Emden schema of their own.
-struct Position { x: i32, y: i32 }
-struct GridStores { position: emden::Store<Position> }
-
-fn grid(owner: u64, capacity: i32) -> emden::World<GridStores> {
-    return emden::world<GridStores>(owner, capacity) {
-        GridStores { emden::store<Position>(capacity, capacity) }
-    };
-}
-
-fn add(world: emden::World<GridStores>&, position: Position) -> emden::Outcome {
-    return emden::spawn(world, GridStoresInit { position });
-}
-
-struct GridStoresInit { position: Position }
-
-fn position(world: const emden::World<GridStores>&, entity: emden::Entity, value: Position&) -> bool {
-    return emden::read(world, world.stores.position, entity, value) == emden::Status.Ok;
-}
-
-fn move(world: emden::World<GridStores>&, entity: emden::Entity, next: Position) -> bool {
-    return emden::replace(world, world.stores.position, entity, next) == emden::Status.Ok;
-}
-
-fn action(token: const u8[:], value: Action&) -> bool {
-    let names = ["left", "right", "up", "down", "a", "b", "start", "tick"];
-    let actions = [Action.Left, Action.Right, Action.Up, Action.Down, Action.A, Action.B, Action.Start, Action.Tick];
-    for name, index in names {
-        if name == token { value = actions[index]; return true; }
-    }
-    return false;
-}
-
-fn replay<Game, Step, GameResult>(game: Game&, input: const u8[:], result: Result&, error_at: i64&) -> bool {
-    var start = 0;
-    while start < input.len {
-        if input[start] <= ' ' { start++; continue; }
-        var end = start + 1;
-        while end < input.len && input[end] > ' ' { end++; }
-        var next = Action.Tick;
-        if !action(input[start..end], next) { error_at = start; return false; }
-        if !GameResult(game).complete { Step(game, Input { action: next, .. }); }
-        start = end;
-    }
-    result = GameResult(game);
-    return true;
-}
+// Uniform integer in 0..n.
+fn below(rng: Rng&, n: i32) -> i32 { return (next_u32(rng) % (n as u32)) as i32; }
