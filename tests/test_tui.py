@@ -32,17 +32,36 @@ class Arcade:
         self.stream = pyte.Stream(self.screen)
         self.decoder = codecs.getincrementaldecoder('utf-8')('replace')
         self.raw = bytearray()
+        self.reports = bytearray()
         self.resize(columns, rows)
 
         def attach_terminal():
             os.setsid()
             fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
-        self.process = subprocess.Popen([BINARY, *args], stdin=self.slave, stdout=self.slave,
-                                        stderr=self.slave, cwd=ROOT, preexec_fn=attach_terminal,
-                                        env=dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir)))
+        self.report, reply = os.pipe()
+        release, self.release = os.pipe()
+        try:
+            self.process = subprocess.Popen(
+                [sys.executable, ROOT / 'tests/pty_session.py', str(reply), str(release), BINARY, *args],
+                stdin=self.slave, stdout=self.slave, stderr=self.slave, cwd=ROOT,
+                preexec_fn=attach_terminal, pass_fds=(reply, release),
+                env=dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir)),
+            )
+        except BaseException:
+            for descriptor in (self.master, self.slave, self.report, self.release):
+                os.close(descriptor)
+            raise
+        finally:
+            os.close(reply)
+            os.close(release)
 
     def __enter__(self):
+        try:
+            self.game_pid = self.wait_for_report()
+        except BaseException:
+            self.__exit__()
+            raise
         return self
 
     def __exit__(self, *_):
@@ -56,6 +75,8 @@ class Arcade:
         finally:
             os.close(self.master)
             os.close(self.slave)
+            os.close(self.report)
+            os.close(self.release)
 
     def resize(self, columns, rows):
         self.screen.resize(lines=rows, columns=columns)
@@ -77,6 +98,22 @@ class Arcade:
         self.stream.feed(self.decoder.decode(data))
         return True
 
+    def wait_for_report(self):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            newline = self.reports.find(b'\n')
+            if newline >= 0:
+                value = int(self.reports[:newline])
+                del self.reports[:newline + 1]
+                return value
+            self.pump()
+            if select.select([self.report], [], [], 0)[0]:
+                data = os.read(self.report, 128)
+                if not data:
+                    break
+                self.reports.extend(data)
+        raise AssertionError(f'Terminal session did not report process state: {self.raw[-500:]!r}')
+
     def contains(self, text):
         end = time.monotonic() + 15
         while time.monotonic() < end:
@@ -88,21 +125,19 @@ class Arcade:
         raise AssertionError(f'Missing {text!r}, exit {self.process.poll()}:\n' + '\n'.join(self.screen.display))
 
     def restored(self, status=0):
-        deadline = time.monotonic() + 10
-        while self.process.poll() is None and time.monotonic() < deadline:
-            self.pump()
-        if self.process.poll() is None:
-            raise AssertionError(f'Termcade exit timed out: {self.raw[-500:]!r}')
+        exit_code = self.wait_for_report()
         # A PTY can stay readable at EOF after its controlling process exits.
         while self.pump(0):
             pass
-        if self.process.returncode != status:
-            raise AssertionError(f'Termcade exited {self.process.returncode}: {self.raw[-500:]!r}')
+        if exit_code != status:
+            raise AssertionError(f'Termcade exited {exit_code}: {self.raw[-500:]!r}')
         if termios.tcgetattr(self.slave) != self.before:
             raise AssertionError('Terminal mode was not restored')
         for sequence in (b'\x1b[?1049l', b'\x1b[?1004l', b'\x1b[<u', b'\x1b[?25h'):
             if sequence not in self.raw:
                 raise AssertionError(f'Missing terminal restoration sequence {sequence!r}')
+        os.write(self.release, b'1')
+        self.process.wait(timeout=5)
 
 
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
@@ -146,7 +181,7 @@ class Journeys(unittest.TestCase):
                 arcade.contains('Spark Run  Score 0')
                 arcade.send(b'\x1b[C')
                 arcade.contains('..@...*...')
-                arcade.process.send_signal(signal.SIGTERM)
+                os.kill(arcade.game_pid, signal.SIGTERM)
                 arcade.restored()
 
     def test_fixed_step_example(self):
