@@ -1,7 +1,6 @@
 """Exercise the actual Loon arcade in a POSIX pseudo-terminal."""
 
 import codecs
-import contextlib
 import os
 from pathlib import Path
 import select
@@ -66,11 +65,17 @@ class Arcade:
         os.write(self.master, data)
 
     def pump(self, timeout=.05):
-        if select.select([self.master], [], [], timeout)[0]:
-            with contextlib.suppress(OSError):
-                data = os.read(self.master, 65536)
-                self.raw.extend(data)
-                self.stream.feed(self.decoder.decode(data))
+        if not select.select([self.master], [], [], timeout)[0]:
+            return False
+        try:
+            data = os.read(self.master, 65536)
+        except OSError:
+            return False
+        if not data:
+            return False
+        self.raw.extend(data)
+        self.stream.feed(self.decoder.decode(data))
+        return True
 
     def contains(self, text):
         end = time.monotonic() + 15
@@ -88,8 +93,9 @@ class Arcade:
             self.pump()
         if self.process.poll() is None:
             raise AssertionError(f'Termcade exit timed out: {self.raw[-500:]!r}')
-        while select.select([self.master], [], [], 0)[0]:
-            self.pump(0)
+        # A PTY can stay readable at EOF after its controlling process exits.
+        while self.pump(0):
+            pass
         if self.process.returncode != status:
             raise AssertionError(f'Termcade exited {self.process.returncode}: {self.raw[-500:]!r}')
         if termios.tcgetattr(self.slave) != self.before:
