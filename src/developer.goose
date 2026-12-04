@@ -1,8 +1,17 @@
 namespace termcade_dev;
 
 import .platform;
+import .version;
 import os;
 import std;
+
+let toolkit_files = [
+    ".termcade-sdk/termcade.goose", ".termcade-sdk/termcade.build",
+    ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/game.goose",
+    ".termcade-sdk/src/platform.c", ".termcade-sdk/src/platform.goose",
+    ".termcade-sdk/src/project.goose", ".termcade-sdk/src/scores.goose",
+    ".termcade-sdk/src/version.goose", "game.goose", "replay.txt",
+];
 
 fn valid_slug(value: const u8[:]) -> bool {
     if value.len == 0 || value.len > 32 || value[0] == '-' || value[value.len - 1] == '-' { return false; }
@@ -26,12 +35,18 @@ fn project_name(value: const u8[:], slug: u8[>..]&) -> bool {
     return true;
 }
 
-fn import_path(path: const u8[:], out: u8[>..]&) -> bool {
-    for byte in path {
-        if byte < 32 || byte == '"' { return false; }
-        out.push(if byte == '\\' { '/' } else { byte });
+fn write_toolkit(slug: const u8[:], packed: const u8[:]) -> bool {
+    if !make_dir(str(slug, "/.termcade-sdk")) || !make_dir(str(slug, "/.termcade-sdk/src")) { return false; }
+    var start = 0;
+    var file = 0;
+    for byte, end in packed {
+        if byte != 0 { continue; }
+        if file >= toolkit_files.len || end == start { return false; }
+        if !write_file_atomic(str(slug, "/", toolkit_files[file]), packed[start..end]) { return false; }
+        file++;
+        start = end + 1;
     }
-    return true;
+    return file == toolkit_files.len && start == packed.len;
 }
 
 fn scaffold(requested: const u8[:]) -> i32 {
@@ -40,17 +55,14 @@ fn scaffold(requested: const u8[:]) -> i32 {
         write_stderr("Use a lowercase game name with letters, digits, and dashes\n");
         return 2;
     }
-    let sdk = str(resource_dir(), "toolkit");
-    var library_path: u8[>..] = [];
-    var starter:      u8[>..] = [];
-    var actions:      u8[>..] = [];
-    if !import_path(sdk, library_path) || !file_exists(str(sdk, "/termcade.goose"))
-        || !read_file(str(sdk, "/starter.goose"), starter) || !read_file(str(sdk, "/replay.txt"), actions) {
-        write_stderr("The Termcade toolkit directory is missing or its path is unsupported\n");
+    let bundle = str(resource_dir(), "termcade-toolkit-v", termcade::VERSION);
+    var packed: u8[>..] = [];
+    if !read_file(bundle, packed) {
+        write_stderr(str("Could not read the Termcade toolkit: ", bundle, "\n"));
         return 1;
     }
     if !termcade_platform::new_dir(slug) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
-    let source = str("import termcade from \"", library_path, "\";\n",
+    let source = str("import termcade from \"./.termcade-sdk\";\n",
         "import loon from \"nicodes/loon@aaba7d3ae31c7530b1ee6b6d7e8d62ef8b24fceb\";\n",
         "import emden from \"aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee\";\n",
         "import .game;\nimport os;\n\n",
@@ -63,12 +75,11 @@ fn scaffold(requested: const u8[:]) -> i32 {
         "    if status != 0 { termcade_platform::exit_code(status); }\n",
         "}\n");
     let entry = str(slug, "/main.goose");
-    let game = str(slug, "/game.goose");
-    let replay = str(slug, "/replay.txt");
-    if !write_file_atomic(entry, source) || !write_file_atomic(game, starter) || !write_file_atomic(replay, actions) {
+    if !write_toolkit(slug, packed) || !write_file_atomic(entry, source) {
         delete_file(entry);
-        delete_file(game);
-        delete_file(replay);
+        for name in toolkit_files { delete_file(str(slug, "/", name)); }
+        delete_dir(str(slug, "/.termcade-sdk/src"));
+        delete_dir(str(slug, "/.termcade-sdk"));
         delete_dir(slug);
         write_stderr(str("Could not write starter files in ", slug, "\n"));
         return 1;

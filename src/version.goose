@@ -1,0 +1,3 @@
+namespace termcade;
+
+const VERSION = "0.2.0";

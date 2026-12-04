@@ -1,10 +1,21 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 304532a29ace05664eae528109954dc61c82f7aa911aac38af18fb38a156a0ca -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 6c0eac261fdcd0f22d9922866a5719bb377822b4049c1b6536dbbfb9cd836255 -->
 
 # Termcade
 
 Termcade is a Goose terminal arcade and game toolkit. The arcade uses Loon, and the toolkit uses Loon for drawing and Emden for game state.
 
-## Build and play
+## Install and play
+
+Use the signed release archives from [GitHub Releases](https://github.com/aviorstudio/termcade/releases). The shell installer checks the archive checksum and installs Termcade on Linux and macOS. Linux requires glibc.
+
+```sh
+curl -fsSL https://termca.de/install | sh
+termcade
+```
+
+On Windows, unpack the ZIP and run `termcade.exe`. Keep the versioned toolkit file next to the executable for game authoring.
+
+## Build from source
 
 Install Mise, a native C compiler, CMake, and Git. The build pins the Goose compiler and its package dependencies.
 
@@ -14,7 +25,7 @@ mise run build
 mise exec -- .artifacts/build/termcade
 ```
 
-On Windows run `.artifacts/build/termcade.exe`. Keep the adjacent `toolkit/` directory with the executable when using the authoring commands. The arcade opens with Spark Run. Press Enter to play, use Left and Right to reach the spark, and press Esc to pause. Enter resumes, R restarts, and Q or Ctrl+C exits.
+On Windows run `.artifacts/build/termcade.exe`. The arcade opens with Spark Run. Press Enter to play, use Left and Right to reach the spark, and press Esc to pause. Enter resumes, R restarts, and Q or Ctrl+C exits.
 
 ## Write a local game
 
@@ -25,6 +36,8 @@ mise exec -- .artifacts/build/termcade dev new my-game
 mise exec -- .artifacts/build/termcade dev play my-game
 mise exec -- .artifacts/build/termcade dev check my-game
 ```
+
+With an installed Termcade and Goose 2026.4, run `termcade dev new my-game` and `goose fetch my-game/main.goose` before `termcade dev play my-game`.
 
 Edit `game.goose` to define rules, drawing and the result. The generated `main.goose` wires the callbacks to the arcade and declares the pinned imports. `replay.txt` contains whitespace-separated actions. Use `left`, `right`, `up`, `down`, `a`, `b`, `start` and `tick`. `dev check` reports the score and whether the game completed. `dev play` executes the chosen local project with the developer's permissions.
 

@@ -27,7 +27,7 @@ fn main() {
     if command == "dev" { termcade_platform::exit_code(termcade_dev::command(arguments[2..])); return; }
     if arguments.len == 2 {
         if command == "help" || command == "--help" || command == "-h" { usage(); return; }
-        if command == "version" || command == "--version" { write_stdout("termcade 0.2.0-dev\n"); return; }
+        if command == "version" || command == "--version" { write_stdout(str("termcade ", termcade::VERSION, "\n")); return; }
     }
     write_stderr("Unknown command. See termcade --help.\n");
     termcade_platform::exit_code(2);

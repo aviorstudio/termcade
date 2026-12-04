@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
+  <meta name="description" content="Play and create Goose games in the Termcade terminal arcade.">
   <meta name="theme-color" content="#101419">
   <meta property="og:title" content="Termcade">
-  <meta property="og:description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
-  <meta property="og:image" content="https://www.termca.de/assets/asteroid.png">
+  <meta property="og:description" content="Play and create Goose games in the Termcade terminal arcade.">
+
   <title>Termcade</title>
   <link rel="canonical" href="https://www.termca.de/">
   <link rel="icon" href="./assets/favicon.svg">
@@ -24,12 +24,21 @@
     </div>
   </header>
   <main id="main">
-<section class="hero wrap"><div class="hero-copy"><h1>Play an arcade <em>in your terminal.</em></h1><p class="lede">Start with Asteroid, Tetris, and Brickough. Find more games in the marketplace, or write a Rust game and run it in the same arcade.</p><div class="actions"><a class="button primary" href="./start/">Get started</a><a class="button secondary" href="./docs/">Read the docs</a><a href="https://app.termca.de/">Play in browser ↗</a></div></div>
-<div role="group" aria-label="Example previews"><div class="showcase"><figure id="showcase-1" class="showcase-panel"><img src="./assets/asteroid.png" width="1000" height="625" alt="A ship flies through a field of space rocks in the Asteroid terminal game" style="aspect-ratio: 900 / 560; object-fit: contain"></figure>
-<figure id="showcase-2" class="showcase-panel" hidden><img src="./assets/tetris.png" width="1000" height="625" alt="Falling blocks and a score display in the Tetris terminal game" loading="lazy" style="aspect-ratio: 900 / 560; object-fit: contain"></figure>
-<figure id="showcase-3" class="showcase-panel" hidden><img src="./assets/brickough.png" width="1000" height="625" alt="A paddle and ball beneath a wall of colored bricks in the Brickough terminal game" loading="lazy" style="aspect-ratio: 900 / 560; object-fit: contain"></figure></div><div class="showcase-controls" role="group" aria-label="Select an example" aria-describedby="showcase-playback" hidden><button type="button" aria-label="Asteroid" title="Asteroid" aria-pressed="true" aria-controls="showcase-1"></button>
-<button type="button" aria-label="Tetris" title="Tetris" aria-pressed="false" aria-controls="showcase-2"></button>
-<button type="button" aria-label="Brickough" title="Brickough" aria-pressed="false" aria-controls="showcase-3"></button></div><p class="visually-hidden" id="showcase-playback">Selecting an example stops automatic rotation.</p></div>
+<section class="hero wrap">
+  <div class="hero-copy">
+    <h1>A Goose arcade <em>in your terminal.</em></h1>
+    <p class="lede">Play Spark Run, then use the Termcade toolkit to write and test your own terminal games.</p>
+    <div class="actions"><a class="button primary" href="./start/">Get started</a><a class="button secondary" href="./docs/">Read the docs</a></div>
+  </div>
+  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>termcade</code></figcaption><pre><code>┌ Termcade ───────────────────────────┐
+│Spark Run  Score 0                   │
+│                                     │
+│..........                           │
+│.@....*...                           │
+│..........                           │
+│                                     │
+│Esc pause · R restart · Q quit       │
+└─────────────────────────────────────┘</code></pre></figure>
 </section>
 
   </main>

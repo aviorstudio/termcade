@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
+  <meta name="description" content="Play and create Goose games in the Termcade terminal arcade.">
   <meta name="theme-color" content="#101419">
   <meta property="og:title" content="Quickstart · Termcade">
-  <meta property="og:description" content="Play WebAssembly games in a Rust terminal arcade and package your own games with the Termcade SDK.">
-  <meta property="og:image" content="https://www.termca.de/assets/asteroid.png">
+  <meta property="og:description" content="Play and create Goose games in the Termcade terminal arcade.">
+
   <title>Quickstart · Termcade</title>
   <link rel="canonical" href="https://www.termca.de/start/">
   <link rel="icon" href="../assets/favicon.svg">
@@ -28,25 +28,29 @@
   <aside class="on-page">
     <nav aria-label="On this page">
       <a href="#install">Install the arcade</a>
-      <a href="#play">Play a bundled game</a>
-      <a href="#library">Take games with you</a>
+      <a href="#play">Play Spark Run</a>
+      <a href="#develop">Make a game</a>
     </nav>
   </aside>
   <article class="article">
     <h1 class="visually-hidden">Quickstart</h1>
 <section>
   <h2 id="install">Install the arcade</h2>
-<p>Use a truecolor terminal at least 80 columns by 24 rows. The shell installer supports Linux and macOS on x86_64 and arm64. It verifies the archive checksum and writes to <code>~/.local/bin</code>. Add that directory to your PATH if needed.</p><div class="listing"><div class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/aviorstudio/termcade/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="Copy install command" title="Copy" hidden></button></div></div><p>Windows x86_64 users can download the ZIP from <a href="https://github.com/aviorstudio/termcade/releases">GitHub Releases</a>.</p>
+  <p>Use a terminal at least 80 columns by 24 rows. The installer supports x86-64 and arm64 on Linux and macOS. Linux requires glibc. The installer verifies the archive checksum and writes to <code>~/.local/bin</code>.</p>
+  <div class="listing"><div class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -fsSL https://termca.de/install | sh -s -- --version 0.2.0</code><button type="button" class="copy" data-copy aria-label="Copy install command" title="Copy" hidden></button></div></div>
+  <p>Windows x86-64 users can unpack the ZIP from <a href="https://github.com/aviorstudio/termcade/releases">GitHub Releases</a>. Keep the toolkit file next to the executable to scaffold games.</p>
 </section>
 <section>
-  <h2 id="play">Play a bundled game</h2>
-<figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>termcade</code><button type="button" class="copy" data-copy aria-label="Copy open the arcade command" title="Copy" hidden></button></figcaption><img src="../assets/asteroid.png" width="1000" height="625" alt="A ship flies through a field of space rocks in the Asteroid terminal game" loading="lazy"></figure><p>Open Library and choose Asteroid, Tetris, or Brickough. Use the arrow keys to move between items, Enter to open, and Esc to go back or pause a game. Press Ctrl+C to quit.</p><p>You can also use the <a href="https://app.termca.de/">browser arcade</a>.</p>
+  <h2 id="play">Play Spark Run</h2>
+  <p>Run <code>termcade</code> and press Enter. Use Left and Right to move to the spark. Esc pauses, Enter resumes, R restarts, and Q or Ctrl+C exits.</p>
 </section>
 <section>
-  <h2 id="library">Take games with you</h2>
-<p>Sign in when you want to add a marketplace game to your account. Login opens a browser approval flow. Sync on another machine to install titles from that account.</p><div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade login
-termcade add aviorstudio/tetris
-termcade sync</code></pre></div><p>Bundled and installed games are available offline.</p>
+  <h2 id="develop">Make a game</h2>
+  <p>Install Goose 2026.4, a native C compiler, CMake, and Git. Then scaffold a game, fetch the pinned dependencies, and open it in the arcade.</p>
+  <div class="listing"><div class="listing-bar"><strong>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy authoring commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade dev new my-game
+goose fetch my-game/main.goose
+termcade dev play my-game
+termcade dev check my-game</code></pre></div>
 </section>
 
   </article>

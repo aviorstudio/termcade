@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,25 +12,38 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / '.artifacts'
 OUTPUT = ARTIFACTS / 'build'
 BINARY = 'termcade.exe' if os.name == 'nt' else 'termcade'
+TOOLKIT_FILES = (
+    'termcade.goose', 'termcade.build', 'src/arcade.goose', 'src/game.goose',
+    'src/platform.c', 'src/platform.goose', 'src/project.goose', 'src/scores.goose',
+    'src/version.goose', 'examples/spark/game.goose', 'examples/spark/replay.txt',
+)
+
+
+def version():
+    data = (ROOT / 'src/version.goose').read_text(encoding='utf-8')
+    match = re.search(r'^const VERSION = "(\d+\.\d+\.\d+)";$', data, re.MULTILINE)
+    if not match:
+        raise ValueError('Invalid Termcade version declaration')
+    return match[1]
 
 
 def main():
     ARTIFACTS.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='build-', dir=ARTIFACTS) as scratch:
         stage = Path(scratch) / 'output'
-        toolkit = stage / 'toolkit'
-        toolkit.mkdir(parents=True)
+        stage.mkdir()
         binary = stage / BINARY
         subprocess.run(['goose', 'build', '--offline', 'app/main.goose', '-o', str(binary)],
                        cwd=ROOT, check=True)
-        subprocess.run([str(binary), '--version'], check=True)
+        actual = subprocess.check_output([str(binary), '--version'], text=True).strip()
+        if actual != f'termcade {version()}':
+            raise ValueError(f'Unexpected built version: {actual}')
         shutil.copyfile(ROOT / 'THIRD_PARTY_NOTICES.txt', stage / 'THIRD_PARTY_NOTICES.txt')
 
-        for name in ('termcade.goose', 'termcade.build'):
-            shutil.copyfile(ROOT / name, toolkit / name)
-        shutil.copytree(ROOT / 'src', toolkit / 'src')
-        for source, name in [('game.goose', 'starter.goose'), ('replay.txt', 'replay.txt')]:
-            shutil.copyfile(ROOT / 'examples/spark' / source, toolkit / name)
+        contents = [(ROOT / name).read_bytes() for name in TOOLKIT_FILES]
+        if any(not item or b'\0' in item for item in contents):
+            raise ValueError('Toolkit sources must be nonempty text files')
+        (stage / f'termcade-toolkit-v{version()}').write_bytes(b'\0'.join(contents) + b'\0')
         previous = Path(scratch) / 'previous'
         if OUTPUT.exists():
             OUTPUT.rename(previous)

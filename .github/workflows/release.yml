@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      validation_run:
+        description: Successful Build and test run for this main commit
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+      artifact: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - name: Require a successful exact-source validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.validation_run }}
+        shell: bash
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          workflow="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-and-test.yml" --jq .id)"
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.workflow_id, .head_sha, .head_branch, .event, .conclusion] | @tsv')"
+          expected="$(printf '%s\t%s\tmain\tpush\tsuccess' "$workflow" "$GITHUB_SHA")"
+          [[ "$actual" == "$expected" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.validation_run }}
+          pattern: termcade-${{ github.sha }}-*
+          path: dist
+          merge-multiple: true
+      - name: Verify the archive set and compute checksums
+        id: metadata
+        shell: bash
+        run: |
+          python3 tools/release.py checksums
+          version="$(python3 tools/release.py version)"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: retain
+        with:
+          name: termcade-release-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: attest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.attest.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Publish the verified archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.attest.outputs.tag }}
+        run: |
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          (cd dist && sha256sum --check checksums.txt)
+          for asset in dist/*; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" >/dev/null
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists"
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "Termcade $RELEASE_TAG" \
+            --notes 'The local Goose arcade and toolkit, with Spark Run and Signal Relay. Linux binaries require glibc.' dist/*
+          [[ "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" == 6 ]]
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

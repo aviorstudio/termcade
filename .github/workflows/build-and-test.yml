@@ -2,6 +2,7 @@ name: Build and test
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   push:
     branches: [main]
@@ -15,13 +16,42 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15, windows-2025]
+        include:
+          - runner: ubuntu-22.04
+            target: Linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: Linux-arm64
+          - runner: macos-15-intel
+            target: Darwin-x86_64
+          - runner: macos-15
+            target: Darwin-arm64
+          - runner: windows-2025
+            target: Windows-x86_64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      MISE_DISABLE_TOOLS: ${{ matrix.target == 'Linux-arm64' && 'github:aardappel/goose' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check out the pinned Goose toolchain source on Linux arm64
+        if: matrix.target == 'Linux-arm64'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aardappel/goose
+          ref: 6c1fbc788f6eb1f17db4cab998353d7540ed825d
+          path: .artifacts/goose-source
+          submodules: recursive
+          persist-credentials: false
+      - name: Build Goose on Linux arm64
+        if: matrix.target == 'Linux-arm64'
+        shell: bash
+        run: |
+          cmake -S .artifacts/goose-source -B .artifacts/goose-compiler -DCMAKE_BUILD_TYPE=Release
+          cmake --build .artifacts/goose-compiler --parallel 3
+          echo "$GITHUB_WORKSPACE/.artifacts/goose-compiler" >> "$GITHUB_PATH"
+          echo "GOOSE_STDLIB=$GITHUB_WORKSPACE/.artifacts/goose-source/stdlib" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         with:
           version: "2026.9.12"
@@ -29,3 +59,14 @@ jobs:
       - run: mise run setup
       - run: mise run build
       - run: mise run test
+      - if: runner.os != 'Windows'
+        run: mise exec -- python tests/test_installer.py
+      - name: Package and verify the archive
+        run: mise exec -- python tools/release.py package
+      - name: Retain final-source release bytes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: termcade-${{ github.sha }}-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

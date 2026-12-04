@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / '.artifacts/build' / ('termcade.exe' if os.name == 'nt' else 'termcade')
+VERSION = re.search(r'^const VERSION = "(\d+\.\d+\.\d+)";$',
+                    (ROOT / 'src/version.goose').read_text(), re.MULTILINE)[1]
 
 
 def termcade(*args, cwd=ROOT):
@@ -21,7 +24,7 @@ class Workflows(unittest.TestCase):
         help_text = termcade('--help')
         self.assertEqual(help_text.returncode, 0, help_text.stderr)
         self.assertIn('dev play', help_text.stdout)
-        self.assertEqual(termcade('--version').stdout.strip(), 'termcade 0.2.0-dev')
+        self.assertEqual(termcade('--version').stdout.strip(), f'termcade {VERSION}')
         self.assertEqual(termcade('publish').returncode, 2)
 
     def test_scaffold_edit_and_replay(self):
