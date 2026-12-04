@@ -6,11 +6,13 @@ import os;
 import std;
 
 let toolkit_files = [
-    ".termcade-sdk/termcade.goose", ".termcade-sdk/termcade.build",
+    ".termcade-sdk/termcade.goose", ".termcade-sdk/termcade.build", ".termcade-sdk/CMakeLists.txt",
     ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/game.goose",
-    ".termcade-sdk/src/platform.c", ".termcade-sdk/src/platform.goose",
+    ".termcade-sdk/src/platform.goose",
     ".termcade-sdk/src/project.goose", ".termcade-sdk/src/scores.goose",
-    ".termcade-sdk/src/version.goose", "game.goose", "replay.txt",
+    ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
+    ".termcade-sdk/src/native/posix.goose.in", ".termcade-sdk/src/native/windows.goose",
+    "game.goose", "replay.txt",
 ];
 
 fn valid_slug(value: const u8[:]) -> bool {
@@ -36,7 +38,8 @@ fn project_name(value: const u8[:], slug: u8[>..]&) -> bool {
 }
 
 fn write_toolkit(slug: const u8[:], packed: const u8[:]) -> bool {
-    if !make_dir(str(slug, "/.termcade-sdk")) || !make_dir(str(slug, "/.termcade-sdk/src")) { return false; }
+    if !make_dir(str(slug, "/.termcade-sdk")) || !make_dir(str(slug, "/.termcade-sdk/src"))
+        || !make_dir(str(slug, "/.termcade-sdk/src/native")) { return false; }
     var start = 0;
     var file = 0;
     for byte, end in packed {
@@ -78,6 +81,7 @@ fn scaffold(requested: const u8[:]) -> i32 {
     if !write_toolkit(slug, packed) || !write_file_atomic(entry, source) {
         delete_file(entry);
         for name in toolkit_files { delete_file(str(slug, "/", name)); }
+        delete_dir(str(slug, "/.termcade-sdk/src/native"));
         delete_dir(str(slug, "/.termcade-sdk/src"));
         delete_dir(str(slug, "/.termcade-sdk"));
         delete_dir(slug);

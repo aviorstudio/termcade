@@ -4,13 +4,24 @@ import os;
 import std;
 import loon;
 
-extern fn process(executable: const u8&, arguments: const u8&, size: i64,
-    recovery: const u8&, recovery_size: i64) -> i32 = "termcade_process";
-extern fn create_dir(path: const u8&) -> bool = "termcade_new_dir";
-extern fn start_signals() = "termcade_start_signals";
-extern fn stop_signals() = "termcade_stop_signals";
-extern fn interrupted() -> bool = "termcade_interrupted";
-extern fn exit_code(code: i32) = "termcade_exit";
+extern fn backend_init(argc: i32, argv: u64) = "termcade_backend_init";
+extern fn process(executable: const u8[:], arguments: const u8[:], recovery: const u8[:]) -> i32 = "termcade_process";
+extern fn create_dir(path: const u8[:]) -> bool = "termcade_new_dir";
+extern fn signal_start() = "termcade_start_signals";
+extern fn signal_stop() = "termcade_stop_signals";
+extern fn signal_pending() -> bool = "termcade_interrupted";
+extern fn finish(code: i32) = "termcade_exit";
+
+var initialized = false;
+
+fn init() {
+    if !initialized { backend_init(0, 0); initialized = true; }
+}
+
+fn start_signals() { init(); signal_start(); }
+fn stop_signals() { signal_stop(); }
+fn interrupted() -> bool { return signal_pending(); }
+fn exit_code(code: i32) { flush_stdout(); init(); finish(code); }
 
 // NUL-separated arguments keep paths and user-provided values out of a shell.
 fn run(executable: const u8[:], args: const u8[:][:], terminal: bool = false) -> i32 {
@@ -20,8 +31,6 @@ fn run(executable: const u8[:], args: const u8[:][:], terminal: bool = false) ->
         packed.append(argument);
         packed.push(0);
     }
-    let size = packed.len;
-    packed.push(0);
     var path: u8[>..] = [];
     path.append(executable);
     path.push(0);
@@ -30,14 +39,14 @@ fn run(executable: const u8[:], args: const u8[:][:], terminal: bool = false) ->
         loon::ansi_end(loon::Viewport { .. }, loon::TerminalSize { 80, 24 }, recovery);
         loon::ansi_input_modes(loon::InputModes { focus: true, extended_keys: true, .. }, false, recovery);
     }
-    let count = recovery.len;
-    recovery.push(0);
-    return process(path[0], packed[0], size, recovery[0], count);
+    init();
+    return process(path, packed, recovery);
 }
 
 fn new_dir(path: const u8[:]) -> bool {
     var terminated: u8[>..] = [];
     terminated.append(path);
     terminated.push(0);
-    return create_dir(terminated[0]);
+    init();
+    return create_dir(terminated);
 }

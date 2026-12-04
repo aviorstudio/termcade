@@ -1,0 +1,11 @@
+import .native;
+
+export fn termcade_process(executable: const u8[:], arguments: const u8[:], recovery: const u8[:]) -> i32 {
+    return termcade_os::process(executable, arguments, recovery);
+}
+
+export fn termcade_new_dir(path: const u8[:]) -> bool { return termcade_os::new_dir(path); }
+export fn termcade_start_signals() { termcade_os::start_signals(); }
+export fn termcade_stop_signals() { termcade_os::stop_signals(); }
+export fn termcade_interrupted() -> bool { return termcade_os::interrupted(); }
+export fn termcade_exit(status: i32) { termcade_os::exit_process(status); }
