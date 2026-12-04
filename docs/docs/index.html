@@ -30,7 +30,9 @@
       <details open><summary>Setup</summary><div class="on-page-subsections" role="group" aria-label="Setup topics"><a href="#setup">Developer tools</a></div></details>
       <details open><summary>Make a game</summary><div class="on-page-subsections" role="group" aria-label="Make a game topics"><a href="#develop">Create and demo a game</a></div></details>
       <details open><summary>Testing</summary><div class="on-page-subsections" role="group" aria-label="Testing topics"><a href="#testing">Replay and verify</a></div></details>
-      <details open><summary>Examples</summary><div class="on-page-subsections" role="group" aria-label="Examples topics"><a href="#examples">Spark Run</a>
+      <details open><summary>Examples</summary><div class="on-page-subsections" role="group" aria-label="Examples topics"><a href="#examples">Built-in games</a>
+<a href="#starter-projects">Starter projects</a>
+<a href="#spark-run">Spark Run</a>
 <a href="#signal-relay">Signal Relay</a></div></details>
     </nav>
   </aside>
@@ -57,6 +59,17 @@ termcade dev play my-game</code></pre></div>
 </section>
 <section>
   <h2 id="examples">Examples</h2>
+  <h3 id="built-in-games">Built-in games</h3>
+  <p>Each game has editable Goose source and a deterministic replay. Run <code>termcade dev play examples/coil</code> from a Termcade checkout to demo Coil Run from source.</p>
+  <ul>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/paddle">Paddle Rally</a>. A two-paddle duel against the CPU. Aim returns with the edge of your paddle.</li>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/downstack">Downstack</a>. Rotate and drop falling pieces to clear eight rows.</li>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/coil">Coil Run</a>. Collect sparks while steering around your growing trail.</li>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/brick">Brick Circuit</a>. Bank shots to break a wall of single- and double-hit bricks.</li>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/drift">Drift Field</a>. Thrust, brake, and fire to clear a drifting rock field.</li>
+    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/siege">Signal Siege</a>. Strafe and dodge return fire through three waves of drones.</li>
+  </ul>
+  <h3 id="starter-projects">Starter projects</h3>
   <div class="docs-sections">
     <section><h3 id="spark-run">Spark Run</h3><p>A turn-based starter. Move to the spark to finish. <a href="https://github.com/aviorstudio/termcade/tree/main/examples/spark">Browse Spark Run</a>.</p></section>
     <section><h3 id="signal-relay">Signal Relay</h3><p>A fixed-step game. Intercept a moving beacon and catch three signals before time runs out. <a href="https://github.com/aviorstudio/termcade/tree/main/examples/signal-relay">Browse Signal Relay</a>.</p></section>

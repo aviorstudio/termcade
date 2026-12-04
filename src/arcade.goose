@@ -8,18 +8,21 @@ import os;
 import std;
 
 enum Screen { Arcade, Playing, Paused, Finished }
+enum GameExit { Back, Quit, Failed }
 let controls = [Action.Left, Action.Right, Action.Up, Action.Down, Action.A, Action.B, Action.Start];
 
 struct Arcade<Game> {
-    info:           GameInfo,
-    game:           Game,
-    seed:           u64,
-    owner:          u64 = 1,
-    screen:         Screen,
-    previous_ns:    i64       = 0,
-    tick_remainder: i64       = 0,
-    held:           bool[7]   = [false; 7],
-    high:           HighScore = HighScore { .. },
+    info:            GameInfo,
+    game:            Game,
+    seed:            u64,
+    owner:           u64 = 1,
+    screen:          Screen,
+    from_library:    bool      = false,
+    back_to_library: bool      = false,
+    previous_ns:     i64       = 0,
+    tick_remainder:  i64       = 0,
+    held:            bool[7]   = [false; 7],
+    high:            HighScore = HighScore { .. },
 }
 
 fn event_input(key: loon_terminal::Key, input: Input&) -> bool {
@@ -108,7 +111,13 @@ fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, key: loon_termi
         match app.screen {
             Arcade => { return loon_terminal::LoopAction.Quit; },
             Playing => { set_screen(app, Screen.Paused, Step); },
-            Paused, Finished => { set_screen(app, Screen.Arcade, Step); },
+            Paused, Finished => {
+                if app.from_library {
+                    app.back_to_library = true;
+                    return loon_terminal::LoopAction.Quit;
+                }
+                set_screen(app, Screen.Arcade, Step);
+            },
         }
         return loon_terminal::LoopAction.Draw;
     }
@@ -163,26 +172,34 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
     }
     let bottom = area.y + max(0, area.height - 2);
     let guidance = match app.screen {
-        Paused => "Paused · Enter resume · Esc arcade · Q quit",
-        Finished => "Game complete · R replay · Esc arcade · Q quit",
+        Paused => if app.from_library { "Paused · Enter resume · Esc library · Q quit" }
+            else { "Paused · Enter resume · Esc arcade · Q quit" },
+        Finished => if app.from_library { "Game complete · R replay · Esc library · Q quit" }
+            else { "Game complete · R replay · Esc arcade · Q quit" },
         _ => "Esc pause · R restart · Q quit",
     };
     loon::text(frame, area, area.x, bottom, guidance, accent);
     loon::text(frame, area, area.x, bottom + 1, app.info.controls);
 }
 
-fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64, open_game: bool) -> bool {
-    if !valid(info) { write_stderr("Invalid game name, controls, or playfield size\n"); return false; }
-    var app = Arcade<Game> { info: info, game: Create(seed, 1), seed: seed,
+fn terminal_options() -> loon::TerminalOptions {
+    var options = loon_terminal::options();
+    options.input = loon::InputModes { focus: true, extended_keys: true, .. };
+    return options;
+}
+
+fn poll_shutdown() -> loon_terminal::EffectCompletion<bool> {
+    return if termcade_platform::interrupted() { loon_terminal::EffectCompletion<bool>.Ready { true } }
+        else { loon_terminal::EffectCompletion<bool>.Pending };
+}
+
+fn run_game<Game, Create, Reset, Step, Paint, GameResult>(session: loon_native::Session&,
+    info: GameInfo, seed: u64, open_game: bool, from_library: bool) -> GameExit {
+    if !valid(info) { write_stderr("Invalid game name, controls, or playfield size\n"); return GameExit.Failed; }
+    var app = Arcade<Game> { info: info, game: Create(seed, 1), seed: seed, from_library: from_library,
         screen: if open_game { Screen.Playing } else { Screen.Arcade }, previous_ns: clock_ns(), high: high_score(info.id), .. };
     var context = loon_terminal::EventLoop { .. };
     if info.timing == Timing.Fixed { loon_terminal::set_timer(context, 1, 8, true); }
-    var options = loon_terminal::options();
-    options.input = loon::InputModes { focus: true, extended_keys: true, .. };
-    fn poll() -> loon_terminal::EffectCompletion<bool> {
-        return if termcade_platform::interrupted() { loon_terminal::EffectCompletion<bool>.Ready { true } }
-            else { loon_terminal::EffectCompletion<bool>.Pending };
-    }
     fn update(app: Arcade<Game>&, _context: loon_terminal::EventLoop&, event: loon_terminal::AppEvent<bool>,
         _text: const u8[:]) -> loon_terminal::LoopAction {
         match event {
@@ -202,9 +219,15 @@ fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64,
         return loon_terminal::LoopAction.Wait;
     }
     fn paint(app: Arcade<Game>&, frame: loon::Frame&) { paint_arcade(app, frame, Paint, GameResult); }
+    session.presentation.known = false;
+    if !loon_terminal::run_effects<bool>(session, app, context, poll_shutdown, update, paint) { return GameExit.Failed; }
+    return if app.back_to_library { GameExit.Back } else { GameExit.Quit };
+}
+
+fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64, open_game: bool) -> bool {
     termcade_platform::start_signals();
-    let ok = loon_terminal::run(options) { session =>
-        loon_terminal::run_effects<bool>(session, app, context, poll, update, paint)
+    let ok = loon_terminal::run(terminal_options()) { session =>
+        run_game<Game>(session, info, seed, open_game, false, Create, Reset, Step, Paint, GameResult) != GameExit.Failed
     };
     let stopped = termcade_platform::interrupted();
     termcade_platform::stop_signals();

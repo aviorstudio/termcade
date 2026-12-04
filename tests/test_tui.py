@@ -27,7 +27,6 @@ if os.name != 'nt':
 class Arcade:
     def __init__(self, *args, columns=80, rows=24, data_dir):
         self.master, self.slave = pty.openpty()
-        self.before = termios.tcgetattr(self.slave)
         self.screen = pyte.Screen(columns, rows)
         self.stream = pyte.Stream(self.screen)
         self.decoder = codecs.getincrementaldecoder('utf-8')('replace')
@@ -126,13 +125,14 @@ class Arcade:
 
     def restored(self, status=0):
         exit_code = self.wait_for_report()
+        restored_mode = self.wait_for_report()
         # A PTY can stay readable at EOF after its controlling process exits.
         while self.pump(0):
             pass
         if exit_code != status:
             raise AssertionError(f'Termcade exited {exit_code}: {self.raw[-500:]!r}')
-        if termios.tcgetattr(self.slave) != self.before:
-            raise AssertionError('Terminal mode was not restored')
+        if not restored_mode:
+            raise AssertionError(f'Terminal mode was not restored: {self.raw[-700:]!r}')
         for sequence in (b'\x1b[?1049l', b'\x1b[?1004l', b'\x1b[<u', b'\x1b[?25h'):
             if sequence not in self.raw:
                 raise AssertionError(f'Missing terminal restoration sequence {sequence!r}')
@@ -142,34 +142,66 @@ class Arcade:
 
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
 class Journeys(unittest.TestCase):
-    def test_builtin_arcade(self):
-        with tempfile.TemporaryDirectory(prefix='termcade-scores-') as data, Arcade(data_dir=data) as arcade:
-            arcade.contains('Local arcade')
-            arcade.send(b'\r')
-            arcade.contains('Spark Run  Score 0')
-            arcade.send(b'\x1b[C' * 5)
-            arcade.contains('Game complete')
-            arcade.contains('Score 1')
-            arcade.contains('Best 1')
-            arcade.send(b'r')
-            arcade.contains('Score 0')
-            arcade.send(b'\x1b[O')
-            arcade.contains('Paused')
-            arcade.send(b'\r')
-            arcade.contains('Esc pause')
-            arcade.resize(42, 5)
-            arcade.contains('Playfield 10x3')
-            arcade.resize(80, 24)
-            arcade.send(b'\x1b')
-            arcade.contains('Paused')
+    def test_bundled_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-library-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            games = [
+                ('Paddle Rally', 'CPU 0'),
+                ('Downstack', 'NEXT'),
+                ('Coil Run', 'Arrow keys to start'),
+                ('Brick Circuit', 'BRICKS 36'),
+                ('Drift Field', 'ROCKS 7'),
+                ('Signal Siege', 'WAVE 1/3'),
+            ]
+            for i, (name, playfield) in enumerate(games):
+                with self.subTest(game=name):
+                    if i:
+                        arcade.send(b'\x1b[B')
+                    arcade.contains(f'› {name}')
+                    arcade.send(b'\r')
+                    arcade.contains(f'{name}  Score 0')
+                    arcade.contains(playfield)
+                    arcade.send(b'\x1b')
+                    arcade.contains('Paused')
+                    arcade.send(b'\x1b')
+                    arcade.contains(f'› {name}')
+            arcade.resize(30, 7)
+            arcade.contains('› Signal Siege')
+            arcade.send(b'\x1b[B')
+            arcade.contains('› Paddle Rally')
             arcade.send(b'\x03')
             arcade.restored()
-            with Arcade(data_dir=data) as next_session:
-                next_session.contains('Local arcade')
-                next_session.send(b'\r')
-                next_session.contains('Best 1')
-                next_session.send(b'q')
-                next_session.restored()
+
+    def test_bundled_score_persists(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-scores-') as data:
+            with Arcade(data_dir=data) as arcade:
+                arcade.contains('Library')
+                arcade.send(b'\x1b[B' * 2)
+                arcade.contains('› Coil Run')
+                arcade.send(b'\r')
+                arcade.contains('Coil Run  Score 0')
+                arcade.send(b'\x1b[C')
+                arcade.contains('Game complete')
+                arcade.contains('Score 2')
+                arcade.contains('Best 2')
+                arcade.send(b'r')
+                arcade.contains('Score 0')
+                arcade.send(b'\x1b[O')
+                arcade.contains('Paused')
+                arcade.send(b'\r')
+                arcade.contains('Esc pause')
+                arcade.resize(42, 5)
+                arcade.contains('Playfield 26x14')
+                arcade.send(b'q')
+                arcade.restored()
+            with Arcade(data_dir=data) as arcade:
+                arcade.contains('Library')
+                arcade.send(b'\x1b[B' * 2)
+                arcade.contains('› Coil Run')
+                arcade.send(b'\r')
+                arcade.contains('Best 2')
+                arcade.send(b'q')
+                arcade.restored()
 
     def test_generated_game_and_signal_cleanup(self):
         with tempfile.TemporaryDirectory(prefix='termcade-pty-') as temporary:

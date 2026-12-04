@@ -54,11 +54,16 @@ class Workflows(unittest.TestCase):
             self.assertIn('Unrecognized replay action at byte 6', invalid.stderr)
 
     def test_examples(self):
-        for name, score in [('spark', 1), ('signal-relay', 3)]:
+        examples = [
+            ('spark', 1, 'yes'), ('signal-relay', 3, 'yes'),
+            ('paddle', 1, 'no'), ('downstack', 128, 'yes'), ('coil', 2, 'yes'),
+            ('brick', 1, 'no'), ('drift', 1, 'no'), ('siege', 2, 'no'),
+        ]
+        for name, score, complete in examples:
             with self.subTest(name=name):
                 checked = termcade('dev', 'check', ROOT / 'examples' / name)
                 self.assertEqual(checked.returncode, 0, checked.stderr)
-                self.assertEqual(checked.stdout.strip(), f'Score {score}\nComplete yes')
+                self.assertEqual(checked.stdout.strip(), f'Score {score}\nComplete {complete}')
 
 
 class ProjectBoundaries(unittest.TestCase):

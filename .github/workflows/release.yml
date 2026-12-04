@@ -101,6 +101,6 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --title "Termcade $RELEASE_TAG" \
-            --notes 'The local Goose arcade and toolkit, with Spark Run and Signal Relay. Linux binaries require glibc.' dist/*
+            --notes 'The Goose arcade and toolkit, with six built-in games ready to play offline. Linux binaries require glibc.' dist/*
           [[ "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" == 6 ]]
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

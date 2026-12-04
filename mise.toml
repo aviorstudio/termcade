@@ -51,6 +51,12 @@ run = [
   "goose check --offline app/main.goose",
   "goose check --offline examples/spark/main.goose",
   "goose check --offline examples/signal-relay/main.goose",
+  "goose check --offline examples/paddle/main.goose",
+  "goose check --offline examples/downstack/main.goose",
+  "goose check --offline examples/coil/main.goose",
+  "goose check --offline examples/brick/main.goose",
+  "goose check --offline examples/drift/main.goose",
+  "goose check --offline examples/siege/main.goose",
 ]
 
 [tasks."test:unit"]

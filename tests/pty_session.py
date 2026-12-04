@@ -3,14 +3,19 @@
 import os
 import subprocess
 import sys
+import termios
 
 
 def main():
     report, release = map(int, sys.argv[1:3])
+    before = termios.tcgetattr(0)
     game = subprocess.Popen(sys.argv[3:])
     os.write(report, f'{game.pid}\n'.encode())
     status = game.wait()
-    os.write(report, f'{status}\n'.encode())
+    after = termios.tcgetattr(0)
+    if before != after:
+        os.write(2, f'Terminal attributes before {before!r}, after {after!r}\n'.encode())
+    os.write(report, f'{status}\n{int(before == after)}\n'.encode())
     os.close(report)
     os.read(release, 1)
     os.close(release)
