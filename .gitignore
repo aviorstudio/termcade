@@ -1,20 +1,3 @@
-# Build artifacts. Binaries and packages never get committed; releases ship
-# from CI, and `termcade dev build` writes into <game>/build/.
-/bin/
-/dist/
-games/*/build/
-*.tcade
-# …except the starter pack, embedded in the Rust binary. These committed
-# content assets come from termcade-games; ABI-v1 packages remain compatible.
-!src/assets/starter/packs/*.tcade
-!crates/plugin/testdata/legacy-starters/*.tcade
-game.wasm
-
 .artifacts/
 __pycache__/
-/.ci-tools/
-
-/target/
-/crates/plugin/testdata/*/target/
-
 .playwright-cli/

@@ -1,0 +1,48 @@
+namespace termcade;
+
+import .arcade;
+import .game;
+import .platform;
+import os;
+import std;
+
+fn local<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, arguments: u8[:][:]) -> i32 {
+    var seed:        u64     = 42;
+    var replay_path: u8[>..] = [];
+    var position = 0;
+    while position < arguments.len {
+        if position + 1 == arguments.len {
+            write_stderr("Expected --seed <integer> or --replay <file>\n");
+            return 2;
+        }
+        let option = arguments[position];
+        if option == "--seed" {
+            if !seed_value(arguments[position + 1], seed) { write_stderr("Invalid seed\n"); return 2; }
+        } else if option == "--replay" {
+            replay_path.clear();
+            replay_path.append(arguments[position + 1]);
+        } else {
+            write_stderr(str("Unknown game option: ", option, "\n"));
+            return 2;
+        }
+        position += 2;
+    }
+    if replay_path.len == 0 {
+        return if play<Game>(info, seed, true, Create, Reset, Step, Paint, GameResult) { 0 } else { 1 };
+    }
+    if !valid(info) { write_stderr("Invalid game name, controls, or playfield size\n"); return 1; }
+    var actions: u8[>..] = [];
+    if !read_file(replay_path, actions) {
+        write_stderr(str("Could not read replay: ", replay_path, "\n"));
+        return 1;
+    }
+    var game = Create(seed, 1);
+    var result = Result { .. };
+    var error_at = 0;
+    if !replay(game, actions, result, error_at, Step, GameResult) {
+        write_stderr(str("Unrecognized replay action at byte ", error_at, "\n"));
+        return 1;
+    }
+    write_stdout(str("Score ", result.score, "\nComplete ", if result.complete { "yes" } else { "no" }, "\n"));
+    return 0;
+}

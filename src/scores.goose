@@ -1,0 +1,63 @@
+namespace termcade;
+
+import .game;
+import os;
+import std;
+
+struct HighScore { value: i64 = 0, failed: bool = false }
+
+fn data_home() -> u8[>..] {
+    var path: u8[>..] = [];
+    if env("XDG_DATA_HOME", path) && path.len > 0 { return path; }
+    if env("LOCALAPPDATA", path) && path.len > 0 { return path; }
+    if env("HOME", path) && path.len > 0 {
+        let mac = str(path, "/Library/Application Support");
+        if is_dir(mac) { return mac; }
+        path.append("/.local/share");
+    }
+    return path;
+}
+
+fn score_directory(id: const u8[:]) -> u8[>..] {
+    let home = data_home();
+    if id.len == 0 || home.len == 0 { return []; }
+    return str(home, "/termcade/goose-scores/game-", id);
+}
+
+fn high_score(id: const u8[:]) -> HighScore {
+    let directory = score_directory(id);
+    var record = HighScore { .. };
+    var entries: u8[>..] = [];
+    if directory.len == 0 || !is_dir(directory) { return record; }
+    if !list_dir(directory, entries) { record.failed = true; return record; }
+    var start = 0;
+    for i in entries.len {
+        if entries[i] != '\n' { continue; }
+        let name = entries[start..i];
+        var value: u64 = 0;
+        if seed_value(name, value) && value <= 9223372036854775807 && file_exists(str(directory, "/", name)) {
+            record.value = max(record.value, value as i64);
+        }
+        start = i + 1;
+    }
+    return record;
+}
+
+recursive fn ensure_directory(path: const u8[:]) -> bool {
+    if is_dir(path) { return true; }
+    var slash = path.len - 1;
+    while slash > 0 && path[slash] != '/' && path[slash] != '\\' { slash--; }
+    if slash > 0 && !ensure_directory(path[..slash]) { return false; }
+    return make_dir(path);
+}
+
+fn record_score(record: HighScore&, id: const u8[:], value: i64) {
+    if value <= record.value { return; }
+    record.value = value;
+    let directory = score_directory(id);
+    if directory.len == 0 { return; }
+    // Independent records preserve the maximum when two arcade sessions finish
+    // concurrently. A lower score never replaces a higher one.
+    record.failed = !ensure_directory(directory)
+        || !write_file_atomic(str(directory, "/", value), "Termcade local high score\n");
+}

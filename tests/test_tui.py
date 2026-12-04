@@ -1,0 +1,168 @@
+"""Exercise the actual Loon arcade in a POSIX pseudo-terminal."""
+
+import codecs
+import contextlib
+import os
+from pathlib import Path
+import select
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from test_cli import BINARY, ROOT, termcade
+
+
+if os.name != 'nt':
+    import fcntl
+    import pty
+    import termios
+
+    sys.path.insert(0, str(ROOT / '.artifacts/pty-python'))
+    import pyte
+
+
+class Arcade:
+    def __init__(self, *args, columns=80, rows=24, data_dir):
+        self.master, self.slave = pty.openpty()
+        self.before = termios.tcgetattr(self.slave)
+        self.screen = pyte.Screen(columns, rows)
+        self.stream = pyte.Stream(self.screen)
+        self.decoder = codecs.getincrementaldecoder('utf-8')('replace')
+        self.raw = bytearray()
+        self.resize(columns, rows)
+
+        def attach_terminal():
+            os.setsid()
+            fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+        self.process = subprocess.Popen([BINARY, *args], stdin=self.slave, stdout=self.slave,
+                                        stderr=self.slave, cwd=ROOT, preexec_fn=attach_terminal,
+                                        env=dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir)))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGKILL)
+            self.process.wait(timeout=5)
+        os.close(self.master)
+        os.close(self.slave)
+
+    def resize(self, columns, rows):
+        self.screen.resize(lines=rows, columns=columns)
+        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
+
+    def send(self, data):
+        os.write(self.master, data)
+
+    def pump(self, timeout=.05):
+        if select.select([self.master], [], [], timeout)[0]:
+            with contextlib.suppress(OSError):
+                data = os.read(self.master, 65536)
+                self.raw.extend(data)
+                self.stream.feed(self.decoder.decode(data))
+
+    def contains(self, text):
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            self.pump()
+            if text in '\n'.join(self.screen.display):
+                return
+            if self.process.poll() is not None:
+                break
+        raise AssertionError(f'Missing {text!r}, exit {self.process.poll()}:\n' + '\n'.join(self.screen.display))
+
+    def restored(self, status=0):
+        self.process.wait(timeout=10)
+        while select.select([self.master], [], [], 0)[0]:
+            self.pump(0)
+        if self.process.returncode != status:
+            raise AssertionError(f'Termcade exited {self.process.returncode}: {self.raw[-500:]!r}')
+        if termios.tcgetattr(self.slave) != self.before:
+            raise AssertionError('Terminal mode was not restored')
+        for sequence in (b'\x1b[?1049l', b'\x1b[?1004l', b'\x1b[<u', b'\x1b[?25h'):
+            if sequence not in self.raw:
+                raise AssertionError(f'Missing terminal restoration sequence {sequence!r}')
+
+
+@unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
+class Journeys(unittest.TestCase):
+    def test_builtin_arcade(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-scores-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Local arcade')
+            arcade.send(b'\r')
+            arcade.contains('Spark Run  Score 0')
+            arcade.send(b'\x1b[C' * 5)
+            arcade.contains('Game complete')
+            arcade.contains('Score 1')
+            arcade.contains('Best 1')
+            arcade.send(b'r')
+            arcade.contains('Score 0')
+            arcade.send(b'\x1b[O')
+            arcade.contains('Paused')
+            arcade.send(b'\r')
+            arcade.contains('Esc pause')
+            arcade.resize(42, 5)
+            arcade.contains('Playfield 10x3')
+            arcade.resize(80, 24)
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x03')
+            arcade.restored()
+            with Arcade(data_dir=data) as next_session:
+                next_session.contains('Local arcade')
+                next_session.send(b'\r')
+                next_session.contains('Best 1')
+                next_session.send(b'q')
+                next_session.restored()
+
+    def test_generated_game_and_signal_cleanup(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-pty-') as temporary:
+            folder = Path(temporary)
+            result = termcade('dev', 'new', 'example', cwd=folder)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            project = folder / 'example'
+            with Arcade('dev', 'play', project, columns=35, rows=10, data_dir=folder / 'data') as arcade:
+                arcade.contains('Spark Run  Score 0')
+                arcade.send(b'\x1b[C')
+                arcade.contains('..@...*...')
+                arcade.process.send_signal(signal.SIGTERM)
+                arcade.restored()
+
+    def test_fixed_step_example(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-fixed-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/signal-relay', data_dir=data) as arcade:
+                arcade.contains('Signal Relay  Score 0')
+                arcade.contains('Time 25s')
+                arcade.send(b'\x1b')
+                arcade.contains('Paused')
+                arcade.send(b'r')
+                arcade.contains('Time 26s')
+                arcade.send(b'q')
+                arcade.restored()
+
+    def test_preview_recovers_terminal_after_game_error(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-failure-') as temporary:
+            folder = Path(temporary)
+            created = termcade('dev', 'new', 'failure', cwd=folder)
+            self.assertEqual(created.returncode, 0, created.stderr)
+            project = folder / 'failure'
+            game = project / 'game.goose'
+            source = game.read_text(encoding='utf-8')
+            edited = source.replace('assert(termcade::move(game.world, game.player, next));', 'assert(false);')
+            self.assertNotEqual(edited, source)
+            game.write_text(edited, encoding='utf-8')
+            with Arcade('dev', 'play', project, data_dir=folder / 'data') as arcade:
+                arcade.contains('Spark Run  Score 0')
+                arcade.send(b'\x1b[C')
+                arcade.restored(status=1)
+                self.assertIn(b'The local game exited with status 1', arcade.raw)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
