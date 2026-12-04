@@ -1,5 +1,6 @@
 name: Build and test
 
+run-name: "${{ case(github.event.pull_request.draft == true, format('Draft PR #{0} \u00b7 ', github.event.pull_request.number), '') }}${{ github.event.pull_request.title || github.event.head_commit.message || github.ref_name }}"
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -13,7 +14,8 @@ permissions:
 
 jobs:
   checks:
-    name: Build and test (${{ matrix.target }})
+    if: "${{ (github.event.pull_request.draft != true) }}"
+    name: "${{ case(github.event.pull_request.draft == true, 'Draft - ', '') }}Build and test (${{ matrix.target }})"
     strategy:
       fail-fast: false
       matrix:
