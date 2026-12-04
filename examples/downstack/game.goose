@@ -34,7 +34,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Downstack", controls: "Left / Right move · Up or X rotate · Down soft drop · Space drop",
+        name:  "Downstack", controls: "← → Move · ↑ / X Rotate · ↓ Soft drop · Space Drop",
         width: 39, height: HEIGHT + 2, timing: termcade::Timing.Fixed, id: "downstack",
     };
 }

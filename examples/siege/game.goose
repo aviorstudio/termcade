@@ -35,7 +35,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Signal Siege", controls: "Left / Right strafe · Space fires · Defend against three waves",
+        name:  "Signal Siege", controls: "← → Strafe · Space Fire · Survive three waves",
         width: WIDTH, height: HEIGHT + 1, timing: termcade::Timing.Fixed, id: "signal-siege",
     };
 }

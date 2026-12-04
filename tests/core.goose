@@ -1,6 +1,7 @@
 import termcade from "..";
 import loon from "nicodes/loon@aaba7d3ae31c7530b1ee6b6d7e8d62ef8b24fceb";
 import emden from "aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee";
+import termcade.examples.coil.game;
 import std;
 import os;
 
@@ -43,6 +44,7 @@ fn main() {
     assert(emden::reset(world, 2) == emden::Status.Ok);
     var position = termcade::Position { 0, 0 };
     assert(!termcade::position(world, entity.entity, position));
+    check_queued_turns();
     write_stdout("Termcade unit checks passed\n");
 }
 
@@ -51,4 +53,14 @@ fn expect_move(world: emden::World<termcade::GridStores>&, entity: emden::Entity
     assert(termcade::position(world, entity, at) && at.x == 2 && at.y == 3);
     assert(termcade::move(world, entity, termcade::Position { 5, 3 }));
     assert(termcade::position(world, entity, at) && at.x == 5 && at.y == 3);
+}
+
+fn check_queued_turns() {
+    var coil = coil_run::create(42, 1);
+    coil_run::step(coil, termcade::Input { action: termcade::Action.Up, .. });
+    coil_run::step(coil, termcade::Input { action: termcade::Action.Left, .. });
+    for _ in 10 { coil_run::step(coil, termcade::Input { action: termcade::Action.Tick, .. }); }
+    assert(coil.trail[0] == termcade::Position { 5, 4 });
+    for _ in 10 { coil_run::step(coil, termcade::Input { action: termcade::Action.Tick, .. }); }
+    assert(coil.trail[0] == termcade::Position { 4, 4 });
 }

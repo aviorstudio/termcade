@@ -12,21 +12,23 @@ const START_X = 5;
 const START_Y = HEIGHT / 2;
 
 struct Game {
-    trail:   termcade::Position[15] = [termcade::Position { 0, 0 }; 15],
-    fruit:   termcade::Position     = termcade::Position { 0, 0 },
-    dx:      i32                    = 1,
-    dy:      i32                    = 0,
-    pending: termcade::Position     = termcade::Position { 1, 0 },
-    length:  i32                    = 3,
-    ticks:   i32                    = 0,
-    order:   u64                    = 0,
-    started: bool                   = false,
-    ended:   bool                   = false,
+    trail: termcade::Position[15] = [termcade::Position { 0, 0 }; 15],
+    fruit: termcade::Position     = termcade::Position { 0, 0 },
+    dx:    i32                    = 1,
+    dy:    i32                    = 0,
+
+    turns:   termcade::Position[2] = [termcade::Position { 0, 0 }; 2],
+    queued:  i32                   = 0,
+    length:  i32                   = 3,
+    ticks:   i32                   = 0,
+    order:   u64                   = 0,
+    started: bool                  = false,
+    ended:   bool                  = false,
 }
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Coil Run", controls: "Arrow keys steer · Collect twelve sparks · Avoid the edges and your trail",
+        name:  "Coil Run", controls: "Arrows steer · Collect 12 sparks · Avoid the trail",
         width: WIDTH + 2, height: HEIGHT + 3, timing: termcade::Timing.Fixed, id: "coil-run",
     };
 }
@@ -54,8 +56,12 @@ fn place_fruit(game: Game&) {
 }
 
 fn advance(game: Game&) {
-    game.dx = game.pending.x;
-    game.dy = game.pending.y;
+    if game.queued > 0 {
+        game.dx = game.turns[0].x;
+        game.dy = game.turns[0].y;
+        game.turns[0] = game.turns[1];
+        game.queued--;
+    }
     let head = termcade::Position { game.trail[0].x + game.dx, game.trail[0].y + game.dy };
     if head.x < 0 || head.x >= WIDTH || head.y < 0 || head.y >= HEIGHT { game.ended = true; return; }
     let growing = same(head, game.fruit);
@@ -88,9 +94,14 @@ fn step(game: Game&, input: termcade::Input) {
         Down => termcade::Position { 0, 1 },
         _ => { return; },
     };
-    if direction.x == -game.dx && direction.y == -game.dy { return; }
-    game.pending = direction;
+    let previous = if game.queued == 0 { termcade::Position { game.dx, game.dy } }
+        else { game.turns[game.queued - 1] };
+    if direction.x == -previous.x && direction.y == -previous.y { return; }
     game.started = true;
+    if !same(direction, previous) && game.queued < game.turns.len {
+        game.turns[game.queued] = direction;
+        game.queued++;
+    }
 }
 
 fn draw(game: const Game&, canvas: termcade::Canvas&) {

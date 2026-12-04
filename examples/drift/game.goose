@@ -31,7 +31,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Drift Field", controls: "Left / Right turn · Up thrust · Down brake · Space fires",
+        name:  "Drift Field", controls: "← → Turn · ↑ Thrust · ↓ Brake · Space Fire",
         width: WIDTH, height: HEIGHT + 1, timing: termcade::Timing.Fixed, id: "drift-field",
     };
 }
