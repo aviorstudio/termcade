@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   checks:
+    name: Build and test (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
