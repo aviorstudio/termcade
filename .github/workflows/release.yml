@@ -95,6 +95,10 @@ jobs:
             echo "Release $RELEASE_TAG already exists"
             exit 1
           fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag $RELEASE_TAG already exists"
+            exit 1
+          fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --title "Termcade $RELEASE_TAG" \
             --notes 'The local Goose arcade and toolkit, with Spark Run and Signal Relay. Linux binaries require glibc.' dist/*

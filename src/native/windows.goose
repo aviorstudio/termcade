@@ -25,7 +25,7 @@ extern "kernel32.dll" {
 fn wide(text: const u8[:]) -> u16[>..] {
     if text.len == 0 || text.len > 131068 { return []; }
     var output: u16[>..] = [];
-    output.resize(text.len + 1);
+    output.resize(text.len + 1, 0);
     let count = MultiByteToWideChar(65001, 8, text[0], text.len as i32, output[0], text.len as i32);
     if count == 0 { return []; }
     output.resize(count + 1);

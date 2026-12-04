@@ -81,7 +81,7 @@ class ProjectBoundaries(unittest.TestCase):
             folder = Path(temporary)
             created = termcade('dev', 'new', 'literal', cwd=folder)
             self.assertEqual(created.returncode, 0, created.stderr)
-            project = folder / 'with spaces & an apostrophe\''
+            project = folder / 'café with spaces & an apostrophe\''
             (folder / 'literal').rename(project)
             checked = termcade('dev', 'check', project)
             self.assertEqual(checked.returncode, 0, checked.stderr)
