@@ -1,0 +1,4 @@
+*.goose text eol=lf
+*.build text eol=lf
+*.sh text eol=lf
+/docs/install text eol=lf

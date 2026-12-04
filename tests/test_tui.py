@@ -47,11 +47,16 @@ class Arcade:
         return self
 
     def __exit__(self, *_):
-        if self.process.poll() is None:
-            os.killpg(self.process.pid, signal.SIGKILL)
-            self.process.wait(timeout=5)
-        os.close(self.master)
-        os.close(self.slave)
+        try:
+            if self.process.poll() is None:
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    self.process.kill()
+                self.process.wait(timeout=5)
+        finally:
+            os.close(self.master)
+            os.close(self.slave)
 
     def resize(self, columns, rows):
         self.screen.resize(lines=rows, columns=columns)
@@ -78,7 +83,11 @@ class Arcade:
         raise AssertionError(f'Missing {text!r}, exit {self.process.poll()}:\n' + '\n'.join(self.screen.display))
 
     def restored(self, status=0):
-        self.process.wait(timeout=10)
+        deadline = time.monotonic() + 10
+        while self.process.poll() is None and time.monotonic() < deadline:
+            self.pump()
+        if self.process.poll() is None:
+            raise AssertionError(f'Termcade exit timed out: {self.raw[-500:]!r}')
         while select.select([self.master], [], [], 0)[0]:
             self.pump(0)
         if self.process.returncode != status:
