@@ -1,4 +1,6 @@
-# BEGIN GENERATED COOKBOOK SOURCE ATTRIBUTES v1
-/mise.toml -text
-/cookbook.toml -text
-# END GENERATED COOKBOOK SOURCE ATTRIBUTES v1
+*.goose text eol=lf
+*.goose.in text eol=lf
+*.build text eol=lf
+*.sh text eol=lf
+*.txt text eol=lf
+/docs/install text eol=lf

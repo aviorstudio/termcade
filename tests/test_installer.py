@@ -14,7 +14,7 @@ class Installer(unittest.TestCase):
         script = Path('install.sh').resolve()
         old = b'previous executable\n'
         payload = b"#!/bin/sh\nprintf 'installed fixture\\n'\n"
-        for scenario in ('valid', 'checksum', 'symlink', 'duplicate', 'missing'):
+        for scenario in ('valid', 'toolkit', 'kit-duplicate', 'checksum', 'symlink', 'duplicate', 'missing'):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 binary, fixture, commands = (root/name for name in ('bin', 'fixture', 'commands'))
@@ -30,6 +30,11 @@ class Installer(unittest.TestCase):
                         if scenario == 'symlink':
                             entry.type, entry.linkname, entry.size = tarfile.SYMTYPE, '/outside', 0
                         archive.addfile(entry, io.BytesIO(payload) if entry.size else None)
+                    if scenario in ('toolkit', 'kit-duplicate'):
+                        for _ in range(2 if scenario == 'kit-duplicate' else 1):
+                            entry = tarfile.TarInfo('termcade-toolkit-v1.2.3')
+                            entry.size = len(b'Goose source\0')
+                            archive.addfile(entry, io.BytesIO(b'Goose source\0'))
                 digest = hashlib.sha256((fixture/'archive').read_bytes()).hexdigest()
                 (fixture/'checksums').write_text(('0'*64 if scenario == 'checksum' else digest)+'  termcade_Linux_x86_64.tar.gz\n')
                 scripts = {
@@ -60,8 +65,14 @@ esac
                 result = subprocess.run(['sh', str(script), '--install-dir', str(binary)],
                                         env=dict(os.environ, PATH=str(commands)+os.pathsep+os.environ['PATH'], INSTALL_FIXTURE=str(fixture)),
                                         capture_output=True, timeout=10)
-                self.assertEqual(result.returncode == 0, scenario == 'valid', result.stderr)
-                self.assertEqual((binary/'termcade').read_bytes(), payload if scenario == 'valid' else old)
+                valid = scenario in ('valid', 'toolkit')
+                self.assertEqual(result.returncode == 0, valid, result.stderr)
+                self.assertEqual((binary/'termcade').read_bytes(), payload if valid else old)
+                installed_kit = binary/'termcade-toolkit-v1.2.3'
+                if scenario == 'toolkit':
+                    self.assertEqual(installed_kit.read_bytes(), b'Goose source\0')
+                else:
+                    self.assertFalse(installed_kit.exists())
 
 
 if __name__ == '__main__':

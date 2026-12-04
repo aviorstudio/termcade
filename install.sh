@@ -86,16 +86,32 @@ else
 fi
 [ "$actual" = "$expected" ] || fail 'Checksum verification failed; the installed binary was not changed.'
 
-# Extract only one regular executable, never the rest of the archive.
-entry_type=$(tar -tvzf "$work_dir/$asset" "$tool" | cut -c1)
-[ "$entry_type" = '-' ] || fail 'The archive must contain exactly one regular executable.'
-tar --no-same-owner -xzf "$work_dir/$asset" -C "$work_dir" "$tool" || fail 'The executable could not be extracted.'
-[ -f "$work_dir/$tool" ] && [ ! -L "$work_dir/$tool" ] || fail 'The archive does not contain a regular executable.'
+# Extract only the designated regular files. Earlier releases contain just the executable.
+extract_regular() {
+    member=$1
+    entry_type=$(tar -tvzf "$work_dir/$asset" "$member" | cut -c1)
+    [ "$entry_type" = '-' ] || fail "The archive must contain one regular $member."
+    tar --no-same-owner -xzf "$work_dir/$asset" -C "$work_dir" "$member" || fail "Could not extract $member."
+    [ -f "$work_dir/$member" ] && [ ! -L "$work_dir/$member" ] || fail "$member is not a regular file."
+}
+extract_regular "$tool"
+kit=termcade-toolkit-$release
+has_kit=false
+if tar -tzf "$work_dir/$asset" "$kit" > /dev/null 2>&1; then
+    extract_regular "$kit"
+    has_kit=true
+fi
 mkdir -p "$install_dir" || fail 'Choose a writable install directory.'
 [ ! -d "$install_dir/$tool" ] || fail 'The install destination is a directory.'
 stage_dir=$(mktemp -d "$install_dir/.$tool-install.XXXXXXXX") || fail 'Could not stage the executable.'
 cp "$work_dir/$tool" "$stage_dir/$tool"
 chmod 755 "$stage_dir/$tool"
+if [ "$has_kit" = true ]; then
+    [ ! -d "$install_dir/$kit" ] || fail 'The toolkit destination is a directory.'
+    cp "$work_dir/$kit" "$stage_dir/$kit"
+    chmod 644 "$stage_dir/$kit"
+    mv -f "$stage_dir/$kit" "$install_dir/$kit"
+fi
 mv -f "$stage_dir/$tool" "$install_dir/$tool"
 printf 'Installed %s %s at %s/%s\n' "$tool" "$release" "$install_dir" "$tool"
 case ":$PATH:" in

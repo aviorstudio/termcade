@@ -1,98 +1,73 @@
-# Generated cookbook caller. Change recipe data and regenerate.
 name: Build and test
-run-name: "Build and test · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || inputs.source || github.ref_name }}"
-'on':
+
+on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
-    types: [checks_requested]
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/build-and-test.yml'
-      - 'cookbook.toml'
-      - 'mise.toml'
-      - '**/Cargo.toml'
-      - '**/Cargo.lock'
-      - '**/.cargo/config.toml'
   workflow_dispatch:
-    inputs:
-      source:
-        description: Exact source commit; defaults to this main revision
-        type: string
-        default: ''
-      cookbook:
-        description: Accepted cookbook commit; defaults to the pinned recipe
-        type: string
-        default: ''
-permissions: {}
-concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.source || 'current' }}
-  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build-test:
-    name: Build and test (${{ matrix.platform }}-${{ matrix.arch }})
+  checks:
+    name: Build and test (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - id: 1-Linux-x86_64
-            runner: ubuntu-24.04
-            platform: Linux
-            arch: x86_64
-            target: x86_64-unknown-linux-musl
-            timeout_minutes: 75
-          - id: 1-Linux-arm64
-            runner: ubuntu-24.04-arm
-            platform: Linux
-            arch: arm64
-            target: aarch64-unknown-linux-musl
-            timeout_minutes: 45
-          - id: 1-Darwin-x86_64
-            runner: macos-15-intel
-            platform: Darwin
-            arch: x86_64
-            target: x86_64-apple-darwin
-            timeout_minutes: 45
-          - id: 1-Darwin-arm64
-            runner: macos-15
-            platform: Darwin
-            arch: arm64
-            target: aarch64-apple-darwin
-            timeout_minutes: 45
-          - id: 1-Windows-x86_64
-            runner: windows-2025
-            platform: Windows
-            arch: x86_64
-            target: x86_64-pc-windows-msvc
-            timeout_minutes: 45
+          - runner: ubuntu-22.04
+            target: Linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: Linux-arm64
+          - runner: macos-15-intel
+            target: Darwin-x86_64
+          - runner: macos-15
+            target: Darwin-arm64
+          - runner: windows-2025
+            target: Windows-x86_64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.timeout_minutes }}
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
+    timeout-minutes: 30
     env:
-      COOKBOOK_VALIDATION_TIMEOUT: '30'
-      COOKBOOK_CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || inputs.source || github.sha }}
+      MISE_DISABLE_TOOLS: ${{ matrix.target == 'Linux-arm64' && 'github:aardappel/goose' || '' }}
     steps:
-      - name: Prepare
-        timeout-minutes: 20
-        uses: nicodes/cookbook/prepare@7020748ab255d1200661e64b554419ac3839e220
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          cookbook-ref: ${{ inputs.cookbook || '7020748ab255d1200661e64b554419ac3839e220' }}
-          source: ${{ inputs.source || github.sha }}
-          target: ${{ matrix.target }}
-      - name: Build
-        timeout-minutes: ${{ matrix.timeout_minutes }}
-        uses: nicodes/cookbook/build@7020748ab255d1200661e64b554419ac3839e220
-      - name: Test
-        timeout-minutes: ${{ matrix.timeout_minutes }}
-        uses: nicodes/cookbook/test@7020748ab255d1200661e64b554419ac3839e220
-      - name: Finish
-        if: always()
-        timeout-minutes: 5
-        uses: nicodes/cookbook/finish@7020748ab255d1200661e64b554419ac3839e220
+          persist-credentials: false
+      - name: Check out the pinned Goose toolchain source on Linux arm64
+        if: matrix.target == 'Linux-arm64'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          status: ${{ job.status }}
-          entry: ${{ matrix.id }}
+          repository: aardappel/goose
+          ref: 6c1fbc788f6eb1f17db4cab998353d7540ed825d
+          path: .artifacts/goose-source
+          submodules: recursive
+          persist-credentials: false
+      - name: Build Goose on Linux arm64
+        if: matrix.target == 'Linux-arm64'
+        shell: bash
+        run: |
+          cmake -S .artifacts/goose-source -B .artifacts/goose-compiler -DCMAKE_BUILD_TYPE=Release
+          cmake --build .artifacts/goose-compiler --parallel 3
+          echo "$GITHUB_WORKSPACE/.artifacts/goose-compiler" >> "$GITHUB_PATH"
+          echo "GOOSE_STDLIB=$GITHUB_WORKSPACE/.artifacts/goose-source/stdlib" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+        with:
+          version: "2026.9.12"
+          cache: false
+      - run: mise run setup
+      - run: mise run build
+      - run: mise run test
+      - if: runner.os != 'Windows'
+        run: mise exec -- python tests/test_installer.py
+      - name: Package and verify the archive
+        run: mise exec -- python tools/release.py package
+      - name: Retain final-source release bytes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: termcade-${{ github.sha }}-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

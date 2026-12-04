@@ -1,0 +1,28 @@
+left left left a
+up left a
+right a
+right right right a
+a
+up left left left left a
+up up right right right right a
+right right a
+up up up left left left a
+left left a
+up right right right right right a
+left left left left a
+up left left left left a
+right right right a
+up up up a
+up up up left a
+up up up right right a
+right right right right a
+right right right right a
+up right right right a
+up right a
+left left a
+up left left a
+up up up left a
+right right a
+up a
+right a
+up left left left a
