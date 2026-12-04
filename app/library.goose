@@ -2,93 +2,76 @@ namespace termcade_library;
 
 import termcade;
 import loon;
-import termcade.examples.paddle.game;
+import math;
+import std;
 import termcade.examples.downstack.game;
-import termcade.examples.coil.game;
-import termcade.examples.brick.game;
-import termcade.examples.drift.game;
-import termcade.examples.siege.game;
 
-const COUNT = 6;
+const COUNT = 1;
+const LIBRARY_TIMER = 2;
+const PREVIEW_WIDTH = 40;
+const PREVIEW_HEIGHT = 28;
+const INK = 0x090b14;
 
 struct Entry {
     game:    termcade::GameInfo,
     summary: const u8[:],
+    detail:  const u8[:],
+    modes:   const u8[:][2],
+    accent:  u32,
 }
 
 struct Library {
-    entries:   Entry[6],
-    size:      loon::TerminalSize,
-    paddle:    termcade::Arcade<paddle_rally::Game>,
-    downstack: termcade::Arcade<downstack::Game>,
-    coil:      termcade::Arcade<coil_run::Game>,
-    brick:     termcade::Arcade<brick_circuit::Game>,
-    drift:     termcade::Arcade<drift_field::Game>,
-    siege:     termcade::Arcade<signal_siege::Game>,
-    selected:  i32  = 0,
-    playing:   bool = false,
+    entries:    Entry[1],
+    size:       loon::TerminalSize,
+    downstack:  termcade::Arcade<downstack::Game>,
+    surface:    loon::Surface&,
+    scratch:    termcade::Scratch&,
+    keys:       loon_terminal::KeyTracker&,
+    selected:   i32    = 0,
+    playing:    bool   = false,
+    started_ns: i64    = 0,
+    bests:      i64[4] = [0; 4],
 }
 
-fn entries() -> Entry[6] {
-    return [
-        Entry { paddle_rally::info(), "Paddle duel against the CPU" },
-        Entry { downstack::info(), "Clear eight rows of falling blocks" },
-        Entry { coil_run::info(), "Collect sparks and avoid your trail" },
-        Entry { brick_circuit::info(), "Break a wall of reinforced bricks" },
-        Entry { drift_field::info(), "Clear a drifting rock field" },
-        Entry { signal_siege::info(), "Defend against three drone waves" },
-    ];
+fn entries() -> Entry[1] {
+    return [Entry { downstack::info(), "Falling-block puzzle", "Stack, clear and chase combos in Marathon or race 40 lines in Sprint.",
+        ["Marathon", "Sprint"], 0xffb347 }];
 }
 
-fn choose<Game, Reset>(arcade: termcade::Arcade<Game>&, size: loon::TerminalSize) {
-    arcade.size = size;
-    arcade.high = termcade::high_score(arcade.info.id);
-    termcade::restart(arcade, Reset);
+fn load_bests(model: Library&) {
+    let game = model.entries[model.selected].game;
+    for i in 4 { model.bests[i] = termcade::high_score(game.id, i as i32).value; }
 }
 
 fn enter(model: Library&) {
-    match model.selected {
-        0 => { choose(model.paddle, model.size, paddle_rally::reset); },
-        1 => { choose(model.downstack, model.size, downstack::reset); },
-        2 => { choose(model.coil, model.size, coil_run::reset); },
-        3 => { choose(model.brick, model.size, brick_circuit::reset); },
-        4 => { choose(model.drift, model.size, drift_field::reset); },
-        _ => { choose(model.siege, model.size, signal_siege::reset); },
-    }
+    model.downstack.size = model.size;
+    model.downstack.loaded = 0;
+    termcade::restart(model.downstack, downstack::reset);
     model.playing = true;
 }
 
-fn update_menu(model: Library&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
+fn update_menu(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
     match event {
+        Tick timer => { return if timer.id == LIBRARY_TIMER { loon_terminal::LoopAction.Draw } else { loon_terminal::LoopAction.Wait }; },
         Key input => {
             let key = input.key;
-            if key.action == loon_terminal::KeyAction.Release { return loon_terminal::LoopAction.Wait; }
-            if termcade::quit_key(key) || (key.code == loon_terminal::KeyCode.Escape && key.action == loon_terminal::KeyAction.Press) {
-                return loon_terminal::LoopAction.Quit;
+            if key.action == loon_terminal::KeyAction.Release || !termcade::plain(key) && !termcade::quit_key(key) {
+                return loon_terminal::LoopAction.Wait;
             }
-            var action = termcade::Input { action: termcade::Action.Tick, .. };
-            if !termcade::event_input(key, action) { return loon_terminal::LoopAction.Wait; }
-            match action.action {
-                Up => { model.selected = (model.selected + COUNT - 1) % COUNT; },
-                Down => { model.selected = (model.selected + 1) % COUNT; },
-                Start => {
-                    if action.phase != termcade::Phase.Press { return loon_terminal::LoopAction.Wait; }
-                    enter(model);
-                },
-                _ => { return loon_terminal::LoopAction.Wait; },
-            }
+            if termcade::quit_key(key) || key.code == loon_terminal::KeyCode.Escape { return loon_terminal::LoopAction.Quit; }
+            let mask = termcade::key_mask(key);
+            if (mask & termcade::bit(termcade::Button.Up)) != 0 { model.selected = (model.selected + COUNT - 1) % COUNT; load_bests(model); }
+            else if (mask & termcade::bit(termcade::Button.Down)) != 0 { model.selected = (model.selected + 1) % COUNT; load_bests(model); }
+            else if key.code == loon_terminal::KeyCode.Enter && key.action == loon_terminal::KeyAction.Press {
+                enter(model);
+                loon_terminal::cancel_timer(context, LIBRARY_TIMER);
+            } else { return loon_terminal::LoopAction.Wait; }
             return loon_terminal::LoopAction.Draw;
         },
+        Resize resize => { return loon_terminal::LoopAction.Draw; },
         _ => {},
     }
     return loon_terminal::LoopAction.Wait;
-}
-
-fn update_active<Game, Reset, Step, GameResult>(arcade: termcade::Arcade<Game>&,
-    context: loon_terminal::EventLoop&, event: loon_terminal::Event, back: bool&) -> loon_terminal::LoopAction {
-    let action = termcade::update_game(arcade, context, event, Reset, Step, GameResult);
-    back = arcade.back_to_library;
-    return action;
 }
 
 fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::AppEvent<bool>,
@@ -102,79 +85,141 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_termi
         Resize resize => { model.size = resize.size; },
         _ => {},
     }
-    if !model.playing { return update_menu(model, terminal); }
-    var back = false;
-    let action = match model.selected {
-        0 => update_active(model.paddle, context, terminal, back, paddle_rally::reset, paddle_rally::step, paddle_rally::result),
-        1 => update_active(model.downstack, context, terminal, back, downstack::reset, downstack::step, downstack::result),
-        2 => update_active(model.coil, context, terminal, back, coil_run::reset, coil_run::step, coil_run::result),
-        3 => update_active(model.brick, context, terminal, back, brick_circuit::reset, brick_circuit::step, brick_circuit::result),
-        4 => update_active(model.drift, context, terminal, back, drift_field::reset, drift_field::step, drift_field::result),
-        _ => update_active(model.siege, context, terminal, back, signal_siege::reset, signal_siege::step, signal_siege::result),
-    };
-    if back {
+    if !model.playing { return update_menu(model, context, terminal); }
+    let action = termcade::update_game(model.downstack, context, terminal, downstack::reset, downstack::step, downstack::result);
+    if model.downstack.back_to_library {
         model.playing = false;
+        load_bests(model);
+        loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
         return loon_terminal::LoopAction.Draw;
     }
     return action;
 }
 
-fn paint_menu(model: Library&, frame: loon::Frame&) {
-    let border = loon::Style { fg: loon::Color.Indexed { 6 }, .. };
+fn style(hex: u32, bold: bool = false) -> loon::Style {
+    var base = termcade::label_color(hex, bold);
+    base.bg = loon::Color.Rgb { (INK >> 16) & 255, (INK >> 8) & 255, INK & 255 };
+    return base;
+}
+
+fn compact(model: Library&, frame: loon::Frame&) {
+    let area = loon::panel(frame, frame.area, " Termcade ", loon::Style { fg: loon::Color.Indexed { 6 }, .. });
     let accent = loon::Style { fg: loon::Color.Indexed { 14 }, bold: true, .. };
-    let dim = loon::Style { dim: true, .. };
-    let area = loon::panel(frame, frame.area, " Termcade ", border);
     loon::text(frame, area, area.x, area.y, "Library", accent);
     if area.height <= 1 { return; }
-    if area.height <= 3 {
-        loon::text(frame, area, area.x, area.y + 1, str("› ", model.entries[model.selected].game.name), accent);
-        return;
+    for i: i32 in COUNT {
+        let selected = i == model.selected;
+        if area.height > 2 + i {
+            loon::text(frame, area, area.x, area.y + 2 + i, str(if selected { "› " } else { "  " }, model.entries[i].game.name),
+                if selected { accent } else { loon::Style { .. } });
+        }
     }
-    let visible = min(COUNT, area.height - 3 - (if area.height >= COUNT + 5 { 2 } else { 0 }));
-    let start = clamp(model.selected - visible + 1, 0, COUNT - visible);
-    for i: i32 in visible {
-        let index = start + i;
-        let selected = index == model.selected;
-        loon::text(frame, area, area.x, area.y + 2 + i,
-            str(if selected { "› " } else { "  " }, model.entries[index].game.name),
-            if selected { accent } else { loon::Style { .. } });
+    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   Esc Quit", loon::Style { dim: true, .. });
+}
+
+// Title letters sweep through the palette while a highlight scans across.
+fn title(c: termcade::Canvas&, ms: i64) {
+    let text = "TERMCADE";
+    let size: i32 = 2;
+    let x0 = c.width / 2 - termcade::text_width_px(text, size) / 2;
+    for i in text.len {
+        let hue = (i as i32 + (ms / 220) as i32) % 7;
+        let x = x0 + i as i32 * 4 * size;
+        termcade::text_px(c, x + 1, 3, text[i..i + 1], termcade::rgb(0x05060f), size);
+        termcade::text_px(c, x, 2, text[i..i + 1], termcade::rgb(downstack::color_of(hue)), size);
     }
-    if area.height >= COUNT + 5 {
-        loon::text(frame, area, area.x, area.y + COUNT + 3, model.entries[model.selected].summary, dim);
+    let sweep = ((ms / 25) % (c.width + 20)) as i32 - 10;
+    for dx: i32 in -3..4 {
+        termcade::fill_rect(c, sweep + dx, 2, 1, 2 * 5, termcade::rgba(0xffffff, (60 - abs(dx) * 16) as u8));
     }
-    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   Q Quit", dim);
+}
+
+fn paint_library(model: Library&, frame: loon::Frame&) {
+    let width = frame.area.width;
+    let height = frame.area.height;
+    if width < 78 || height < 22 { compact(model, frame); return; }
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, style(0xdde3f5));
+    loon::surface_resize(model.surface, width, height * 2);
+    loon::surface_clear(model.surface, termcade::rgb(INK));
+    let ms = (clock_ns() - model.started_ns) / 1000000;
+    var chrome = termcade::Canvas { model.surface, model.scratch, 1, width, height * 2, ms, .. };
+    // Backdrop stars.
+    for i: i32 in 90 {
+        let h = downstack::hash(i * 3);
+        let level = if ((ms / 400 + h) % 6) == 0 { 150 } else { 60 };
+        termcade::plot(chrome, (h % width) as i32, ((h / 131) % (height * 2)) as i32, termcade::rgba(0xaab4ff, level as u8));
+    }
+    title(chrome, ms);
+    let scale: i32 = if width >= 116 && height >= 40 { 2 } else { 1 };
+    let preview_w = PREVIEW_WIDTH * scale;
+    let preview_h = PREVIEW_HEIGHT * scale / 2;
+    let left: i32 = 3;
+    let px = width - preview_w - 3;
+    let py = (height - preview_h + 8) / 2 + 1;
+    let card = loon::Rect { px - 2, py - 1, preview_w + 4, preview_h + 2 };
+    loon::surface_fill_rect(model.surface, loon::Rect { card.x, card.y * 2, card.width, card.height * 2 }, termcade::rgb(0x12163a));
+    var preview = termcade::Canvas { model.surface, model.scratch, scale, PREVIEW_WIDTH, PREVIEW_HEIGHT, ms,
+        px / scale, py * 2 / scale };
+    let entry = model.entries[model.selected];
+    downstack::preview(preview, ms);
+    loon::render_surface(frame, loon::Rect { 0, 0, width, height }, model.surface, loon::SurfaceMode.HalfBlock);
+
+    termcade::label_centered(chrome, width / 2, 14, "Library", style(0x8a93c8));
+    let info = entry.game;
+    loon::text(frame, frame.area, left, 9, "› ", style(0xffd166, true));
+    loon::text(frame, frame.area, left + 2, 9, info.name, style(entry.accent, true));
+    loon::text(frame, frame.area, left + 2, 10, entry.summary, style(0xdde3f5));
+    var row: i32 = 12;
+    let words = entry.detail;
+    // Wrap the description to the left column.
+    let column = px - left - 6;
+    var start = 0;
+    while start < words.len {
+        var end = min(words.len, start + column);
+        if end < words.len { while end > start && words[end] != ' ' { end--; } if end == start { end = min(words.len, start + column); } }
+        loon::text(frame, frame.area, left + 2, row, words[start..end], style(0x8a93c8));
+        row++;
+        start = end;
+        while start < words.len && words[start] == ' ' { start++; }
+    }
+    row++;
+    for i in 2 {
+        let name = entry.modes[i];
+        loon::text(frame, frame.area, left + 2, row, str("Best ", name), style(0x8a93c8));
+        let best: u8[>..] = if model.bests[i] > 0 { str(model.bests[i]) } else { str("-") };
+        loon::text(frame, frame.area, left + 16, row, best, style(0xf4f6ff, true));
+        row++;
+    }
+    loon::text(frame, frame.area, left + 2, row + 1, "Enter to play", style(0xffd166, true));
+    termcade::flush_labels(frame, model.scratch, 0, 0);
+    loon::text(frame, frame.area, 0, height - 1, "  ↑ ↓ Select   Enter Play   Esc Quit", style(0x8a93c8));
 }
 
 fn paint(model: Library&, frame: loon::Frame&) {
-    if !model.playing { paint_menu(model, frame); return; }
-    match model.selected {
-        0 => { termcade::paint_arcade(model.paddle, frame, paddle_rally::draw, paddle_rally::result); },
-        1 => { termcade::paint_arcade(model.downstack, frame, downstack::draw, downstack::result); },
-        2 => { termcade::paint_arcade(model.coil, frame, coil_run::draw, coil_run::result); },
-        3 => { termcade::paint_arcade(model.brick, frame, brick_circuit::draw, brick_circuit::result); },
-        4 => { termcade::paint_arcade(model.drift, frame, drift_field::draw, drift_field::result); },
-        _ => { termcade::paint_arcade(model.siege, frame, signal_siege::draw, signal_siege::result); },
-    }
+    if !model.playing { paint_library(model, frame); return; }
+    termcade::paint_arcade(model.downstack, frame, downstack::draw, downstack::result);
 }
 
 fn open() -> bool {
     termcade_platform::start_signals();
+    var keys = loon_terminal::KeyTracker { .. };
+    var surface = loon::Surface { .. };
+    var game_surface = loon::Surface { .. };
+    var scratch = termcade::Scratch { .. };
     let ok = loon_terminal::run(termcade::terminal_options()) { session =>
         const SEED: u64 = 42;
         let size = session.options.size;
         let catalog = entries();
-        let ready = termcade::Screen.Ready;
         var model = Library {
-            entries:   catalog, size: size,
-            paddle:    termcade::new_arcade<paddle_rally::Game>(catalog[0].game, SEED, ready, true, size, paddle_rally::create),
-            downstack: termcade::new_arcade<downstack::Game>(catalog[1].game, SEED, ready, true, size, downstack::create),
-            coil:      termcade::new_arcade<coil_run::Game>(catalog[2].game, SEED, ready, true, size, coil_run::create),
-            brick:     termcade::new_arcade<brick_circuit::Game>(catalog[3].game, SEED, ready, true, size, brick_circuit::create),
-            drift:     termcade::new_arcade<drift_field::Game>(catalog[4].game, SEED, ready, true, size, drift_field::create),
-            siege:     termcade::new_arcade<signal_siege::Game>(catalog[5].game, SEED, ready, true, size, signal_siege::create),
+            entries:    catalog, size: size,
+            downstack:  termcade::new_arcade<downstack::Game>(catalog[0].game, SEED, true, size, keys, game_surface, scratch, downstack::create),
+            surface:    surface, scratch: scratch, keys: keys,
+            started_ns: clock_ns(),
             .. };
-
+        load_bests(model);
         var context = loon_terminal::EventLoop { .. };
+        loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
         loon_terminal::run_effects<bool>(session, model, context, termcade::poll_shutdown, update, paint)
     };
     let stopped = termcade_platform::interrupted();
