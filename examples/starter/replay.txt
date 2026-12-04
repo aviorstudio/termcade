@@ -1,0 +1,7 @@
+# One token per run: an optional tick count, then the held buttons (L R U D A B S P) or -.
+14L 4U      # first orb, top left
+28R         # top right
+10D         # bottom right
+26L         # bottom left
+12R 3U      # center
+8U          # top center

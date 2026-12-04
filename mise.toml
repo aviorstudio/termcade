@@ -49,18 +49,13 @@ description = "Check Goose formatting and type-check the app and examples"
 run = [
   "goose format --check .",
   "goose check --offline app/main.goose",
-  "goose check --offline examples/spark/main.goose",
-  "goose check --offline examples/signal-relay/main.goose",
-  "goose check --offline examples/paddle/main.goose",
+  "goose check --offline examples/starter/main.goose",
   "goose check --offline examples/downstack/main.goose",
-  "goose check --offline examples/coil/main.goose",
-  "goose check --offline examples/brick/main.goose",
-  "goose check --offline examples/drift/main.goose",
-  "goose check --offline examples/siege/main.goose",
+  "goose check --offline tests/downstack_autoplay.goose",
 ]
 
 [tasks."test:unit"]
-description = "Check game state, action translation and fixed-step timing"
+description = "Check input, timing, effects and Downstack rules headlessly"
 run = "goose run --offline --debug tests/core.goose"
 
 [tasks."test:security"]
