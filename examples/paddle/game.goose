@@ -25,7 +25,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Paddle Rally", controls: "Up / Down move · Space serves · First to five wins",
+        name:  "Paddle Rally", controls: "↑ ↓ Move · Space serve · First to five",
         width: WIDTH, height: HEIGHT + 1, timing: termcade::Timing.Fixed, id: "paddle-rally",
     };
 }
@@ -72,8 +72,8 @@ fn rally(game: Game&) {
 fn step(game: Game&, input: termcade::Input) {
     if input.phase == termcade::Phase.Release || finished(game) { return; }
     match input.action {
-        Up => { game.player = max(PADDLE, game.player - 1); },
-        Down => { game.player = min(HEIGHT - PADDLE - 1, game.player + 1); },
+        Up => { game.player = max(PADDLE, game.player - 2); },
+        Down => { game.player = min(HEIGHT - PADDLE - 1, game.player + 2); },
         A, Start => { game.serving = false; },
         Tick => { if !game.serving { rally(game); } },
         _ => {},

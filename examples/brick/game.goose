@@ -26,7 +26,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo {
-        name:  "Brick Circuit", controls: "Left / Right move · Space launches · Purple bricks take two hits",
+        name:  "Brick Circuit", controls: "← → Move · Space Launch · Purple bricks take two hits",
         width: WIDTH, height: HEIGHT + 1, timing: termcade::Timing.Fixed, id: "brick-circuit",
     };
 }
