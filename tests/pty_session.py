@@ -13,6 +13,11 @@ def main():
     os.write(report, f'{game.pid}\n'.encode())
     status = game.wait()
     after = termios.tcgetattr(0)
+    if sys.platform == 'darwin':
+        # XNU sets PENDIN on the switch back to canonical mode. It reflects
+        # line-discipline state until the next input read, not a mode setting.
+        before[3] &= ~termios.PENDIN
+        after[3] &= ~termios.PENDIN
     if before != after:
         os.write(2, f'Terminal attributes before {before!r}, after {after!r}\n'.encode())
     os.write(report, f'{status}\n{int(before == after)}\n'.encode())
