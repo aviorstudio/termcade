@@ -270,6 +270,24 @@ class Journeys(unittest.TestCase):
                 arcade.send(b'\x03')
                 arcade.restored()
 
+
+    def test_gloamdeep_plays_from_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-gloamdeep-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            arcade.send(b'\x1b[A')
+            arcade.contains('› Gloamdeep')
+            arcade.send(b'\r')
+            arcade.contains('Gloamdeep  Score 0')
+            arcade.contains('DESCENT')
+            arcade.send(b'\r')
+            arcade.contains('HEALTH')
+            arcade.contains('FLOOR 1')
+            arcade.send(b'\x1b[C')
+            arcade.send(b'x')
+            arcade.contains('EQUIPPED')
+            arcade.send(b'\x03')
+            arcade.restored()
+
     def test_library_preserves_queued_keys(self):
         with tempfile.TemporaryDirectory(prefix='termcade-input-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
