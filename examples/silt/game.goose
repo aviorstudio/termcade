@@ -91,7 +91,7 @@ struct Game {
 }
 
 fn info() -> termcade::GameInfo {
-    return termcade::GameInfo { name: "Silt", controls: "Move: arrows/WASD · Pour: Space/Enter · Material: 1-9 [ ] · Brush: +/- · R retry · M menu",
+    return termcade::GameInfo { name: "Silt", controls: "Arrows/WASD move · Space pour · 1-9 [ ] material · +/- brush · R retry · M menu",
         width: 80, height: 44, id: "silt",
         // The world prefers Octant (one cell per pixel, steps down to Sextant, Quadrant or HalfBlock);
         // the HUD stays exact HalfBlock on top.
