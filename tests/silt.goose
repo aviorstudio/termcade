@@ -206,7 +206,7 @@ fn check_replay() {
     var at: i64 = 0;
     // The fixture format starts from the title, so select the first level with Enter twice.
     var text: u8[>..] = [];
-    text.append("S - S - ");
+    text.append("S - U - U - U - L - L - L - S - ");
     text.append(replay);
     // Replays started from the title reach the same score once the level is entered.
     var seq = quiet();
@@ -281,7 +281,7 @@ fn record(path: const u8[:]) {
     assert(r.outcome == 1);
     var text: u8[>..] = [];
     text.append("# Played by examples/silt/autoplay.goose: opens the first challenge and pours sand into the cup.\n");
-    text.append("S - S - ");
+    text.append("S - U - U - U - L - L - L - S - ");
     text.append(replay);
     text.append("\n");
     assert(write_file_atomic(path, text));
