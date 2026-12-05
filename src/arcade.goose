@@ -37,6 +37,7 @@ struct Arcade<Game> {
     clock_running:   bool               = false,
     focus_paused:    bool               = false,
     held:            u32                = 0,
+    raw_held:        u64                = 0,
     text:            Input              = Input { .. },
     highs:           HighScore[4]       = [HighScore { .. }; 4],
     loaded:          u32                = 0,
@@ -99,6 +100,7 @@ fn begin_session<Game>(app: Arcade<Game>&) {
     loon_terminal::tracker_end_frame(app.keys);
     app.keys.timeouts = held_timeouts();
     app.held = 0;
+    app.raw_held = 0;
     app.text = Input { .. };
     app.pointer.pressed = 0;
     app.pointer.released = 0;
@@ -179,6 +181,10 @@ fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
     var input = tick_input(mask, app.held, app.text);
     input.inferred = !app.keys.release_keys;
     fill_pointer(app, input);
+    input.raw = tracker_raw(app.keys, true);
+    input.raw_pressed = input.raw & ~app.raw_held;
+    input.raw_events = app.text.raw_events;
+    app.raw_held = input.raw;
     app.held = mask;
     app.text = Input { .. };
     loon_terminal::tracker_end_frame(app.keys);
@@ -274,6 +280,7 @@ fn note_key<Game>(app: Arcade<Game>&, event: loon_terminal::Event, key: loon_ter
     for i in 8 {
         if (mask & (1 << i)) != 0 && app.text.steps[i] < 255 { app.text.steps[i]++; }
     }
+    app.text.raw_events |= raw_key(key);
     let scalar = typed_scalar(key);
     if scalar != 0 { type_char(app.text, scalar); }
 }

@@ -146,7 +146,7 @@ fn shake_offset(fx: const Fx&) -> i32, i32 {
 
 fn round(value: f64) -> i32 { return (if value < 0.0 { value - 0.5 } else { value + 0.5 }) as! i32; }
 
-// `map_x`, `map_y` and `shift_y` map particle positions (not sizes) for games that lay a fixed
+// `map_x`, `map_y`, `shift_x` and `shift_y` map particle positions (not sizes) for games that lay a fixed
 // field out over a bigger view: x' = x * map_x + shift_x, y' = y * map_y + shift_y. Particles are drawn at
 // the layer's own device resolution (positions are fractional logical pixels), so a finer layer
 // shows them in finer places. `size_mul` scales the particle size (0.5 is one device pixel in

@@ -62,6 +62,8 @@ run = [
   "goose check --offline tests/cinderwake.goose",
   "goose check --offline examples/wardline/main.goose",
   "goose check --offline tests/wardline.goose",
+  "goose check --offline examples/gravwell/main.goose",
+  "goose check --offline tests/gravwell.goose",
 ]
 
 [tasks."test:unit"]
@@ -72,6 +74,7 @@ run = [
   "goose run --offline --debug tests/hollowrun.goose",
   "goose run --offline --debug tests/cinderwake.goose",
   "goose run --offline --debug tests/wardline.goose",
+  "goose run --offline --debug tests/gravwell.goose",
 ]
 
 [tasks."test:security"]

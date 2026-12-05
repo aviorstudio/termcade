@@ -47,6 +47,14 @@ struct Input {
     // clickable controls the same way `draw` does. Zero before the first tick.
     view_w: i32 = 0,
     view_h: i32 = 0,
+    // Raw keys for games that need to tell keys apart (two players on one keyboard, or letters
+    // that the logical buttons fold together). One bit per key, see `raw_bit`: `raw` is what is
+    // held this tick, `raw_pressed` the keys newly down since the previous tick and `raw_events`
+    // the keys that got a press or auto-repeat event this tick (the only signal on a terminal
+    // without key releases, where `raw` is the tracker's guess). Replays carry no raw keys.
+    raw:         u64 = 0,
+    raw_pressed: u64 = 0,
+    raw_events:  u64 = 0,
 }
 
 enum PointerButton { Left, Middle, Right }
@@ -100,6 +108,50 @@ let buttons = [Button.Left, Button.Right, Button.Up, Button.Down, Button.A, Butt
 fn down(input: const Input&, button: Button) -> bool { return (input.held & bit(button)) != 0; }
 fn pressed(input: const Input&, button: Button) -> bool { return (input.pressed & bit(button)) != 0; }
 fn released(input: const Input&, button: Button) -> bool { return (input.released & bit(button)) != 0; }
+
+// Raw keys. Bits 0 to 25 are the letters a to z (either case), 26 to 29 the arrows, 30 to 33 the
+// punctuation , . / ; and 34 Space, 35 Enter, 36 to 45 the digits 0 to 9.
+const RAW_COUNT = 46;
+const RAW_LEFT:  u64 = 1 << 26;
+const RAW_RIGHT: u64 = 1 << 27;
+const RAW_UP:    u64 = 1 << 28;
+const RAW_DOWN:  u64 = 1 << 29;
+const RAW_SPACE: u64 = 1 << 34;
+const RAW_ENTER: u64 = 1 << 35;
+
+// The bit of a typed key (letter, digit, one of `,./;` or Space), or 0.
+fn raw_bit(scalar: i64) -> u64 {
+    if scalar >= 'a' && scalar <= 'z' { return 1 << (scalar - 'a'); }
+    if scalar >= 'A' && scalar <= 'Z' { return 1 << (scalar - 'A'); }
+    if scalar >= '0' && scalar <= '9' { return 1 << (36 + scalar - '0'); }
+    return match scalar { ',' => 1 << 30, '.' => 1 << 31, '/' => 1 << 32, ';' => 1 << 33, ' ' => RAW_SPACE, _ => 0 };
+}
+
+fn raw_key(key: loon_terminal::Key) -> u64 {
+    return match key.code {
+        Left => RAW_LEFT,
+        Right => RAW_RIGHT,
+        Up => RAW_UP,
+        Down => RAW_DOWN,
+        Enter => RAW_ENTER,
+        Character => raw_bit(key.scalar),
+        _ => 0,
+    };
+}
+
+fn raw_id(index: i32) -> loon_terminal::KeyId {
+    if index < 26 { return loon_terminal::char_id('a' + index); }
+    if index < 30 { return loon_terminal::key_id([loon_terminal::KeyCode.Left, loon_terminal::KeyCode.Right,
+        loon_terminal::KeyCode.Up, loon_terminal::KeyCode.Down][index - 26]); }
+    if index < 34 { return loon_terminal::char_id(",./;"[index - 30]); }
+    if index == 34 { return loon_terminal::char_id(' '); }
+    if index == 35 { return loon_terminal::key_id(loon_terminal::KeyCode.Enter); }
+    return loon_terminal::char_id('0' + index - 36);
+}
+
+fn raw_down(input: const Input&, key: u64) -> bool { return (input.raw & key) != 0; }
+fn raw_pressed(input: const Input&, key: u64) -> bool { return (input.raw_pressed & key) != 0; }
+fn raw_event(input: const Input&, key: u64) -> bool { return (input.raw_events & key) != 0; }
 
 // True when this tick typed the character (case-insensitive for ASCII letters).
 fn typed(input: const Input&, scalar: i64) -> bool {
@@ -162,6 +214,16 @@ fn tracker_mask(keys: const loon_terminal::KeyTracker&, include_pressed: bool) -
         if loon_terminal::key_down(keys, ids[i]) || (include_pressed && loon_terminal::key_pressed(keys, ids[i])) {
             mask |= bits[i];
         }
+    }
+    return mask;
+}
+
+// The raw keys the tracker holds, plus those pressed since the last frame when `include_pressed`.
+fn tracker_raw(keys: const loon_terminal::KeyTracker&, include_pressed: bool) -> u64 {
+    var mask: u64 = 0;
+    for i: i32 in RAW_COUNT {
+        let id = raw_id(i);
+        if loon_terminal::key_down(keys, id) || (include_pressed && loon_terminal::key_pressed(keys, id)) { mask |= 1 << i; }
     }
     return mask;
 }
