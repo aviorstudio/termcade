@@ -205,9 +205,6 @@ fn react(game: Game&) {
                 }
             },
             Fire => { burst(game, e.x, e.y + 2.0, 0xffe28a, 6, 0.5, 18); },
-            Spawn => {
-                if e.a == 6 { return; }
-            },
             Start => {
                 termcade::fx_flash(game.fx, 0x7ce8ff, 60, 14);
                 game.ended = termcade::Tween { .. };
@@ -796,7 +793,7 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
     }
     let words = ["swift", "ember", "tide", "glow", "raven", "spark"];
     let kinds:  i32[6] = [1, 0, 4, 3, 1, 0];
-    let period: i64    = 7200;
+    let period: i64    = 4800;
     let base_y = h - 8;
     // The base wall.
     termcade::fill_rect(c, 0, base_y + 2, w, 3, termcade::rgb(0x3b4684));
@@ -806,16 +803,18 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
     let count: i32 = if w >= 60 { 6 } else { 4 };
     var combo: i32 = 0;
     for i: i32 in count {
-        let word = words[i];
+        let shifted = ms + i * period / count + 400;
+        let pick = ((shifted / period) * 5 + i) % 6;
+        let word = words[pick];
         let len = word.len as i32;
-        let age = (ms + i * 1200 + 400) % period;
+        let age = shifted % period;
         let lane_w = w / count;
         let x = lane_w / 2 + i * lane_w;
-        let start = 800;
-        let strip_ms = 260;
-        let typed = if age < start + 800 { 0 } else { min(len, ((age - start - 800) / strip_ms) as! i32) };
-        let done_at = start + 800 + len * strip_ms;
-        let y = 4 + (min(age, done_at + 200) * (base_y - 14) / (period - 1400)) as! i32;
+        let start = 300;
+        let strip_ms = 230;
+        let typed = if age < start + 500 { 0 } else { min(len, ((age - start - 500) / strip_ms) as! i32) };
+        let done_at = start + 500 + len * strip_ms;
+        let y = 4 + (min(age, done_at) * (base_y - 12) / done_at) as! i32;
         if age >= done_at {
             // Burst: shards fly out from the word.
             let t = (age - done_at) / 40.0;
@@ -828,14 +827,14 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
                     let py = y + sin(angle) * speed * t * 0.8 + 0.02 * t * t;
                     termcade::plot(c, px as! i32, py as! i32, termcade::rgba(kind_color((hh % 9) as i32), ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8)));
                 }
-                termcade::text_px_centered(c, x, y - 4 - (t / 4.0) as! i32, str("+", len * 10), termcade::rgba(0xfff1a8, ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8)), 1);
+                if labels { termcade::text_px_centered(c, x, y - 4 - (t / 4.0) as! i32, str("+", len * 10), termcade::rgba(0xfff1a8, ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8)), 1); }
             }
             combo += 1;
             continue;
         }
-        sprite(c, kinds[i], x, y, kind_color(kinds[i]), 0);
+        sprite(c, kinds[pick], x, y, kind_color(kinds[pick]), 0);
         let remaining = len - typed;
-        if typed > 0 || age >= start + 800 {
+        if typed > 0 || age >= start + 500 {
             // Lock-on bracket and the beam for the letter just typed.
             for sx: i32 in 2 {
                 for sy: i32 in 2 {
@@ -845,7 +844,7 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
                     termcade::fill_rect(c, bx, by - (if sy == 0 { 0 } else { 1 }), 1, 2, termcade::rgba(0xffffff, 200));
                 }
             }
-            let since = (age - start - 800) % strip_ms;
+            let since = (age - start - 500) % strip_ms;
             if since < 90 && typed < len + 1 {
                 termcade::line(c, w / 2, base_y - 3, x, y, termcade::rgba(0xffffff, 220));
                 termcade::fill_rect(c, x - 1, y - 1, 3, 3, termcade::rgba(0xffffff, 220));
