@@ -20,7 +20,7 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Starter", controls: "Arrows / WASD move · collect every orb",
-        width: WIDTH, height: HEIGHT, id: "starter", .. };
+        width: WIDTH, height: HEIGHT, id: "starter", fit: termcade::Fit.Board, max_zoom: 2, .. };
 }
 
 fn create(seed: u64, owner: u64) -> Game { return Game { fx: termcade::fx_create(seed, owner), .. }; }

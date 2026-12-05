@@ -15,7 +15,7 @@ termcade
 
 On Windows, unpack the ZIP and run `termcade.exe`. Keep the versioned toolkit file next to the executable for game authoring.
 
-Termcade opens to the Library, a pixel-art screen with an animated preview of the selected game. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
+Termcade opens to the Library, a pixel-art screen with all four bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
 
 ## Build from source
 
@@ -47,9 +47,9 @@ The starter is a sprite moved with held keys that collects orbs with a particle 
 
 A game provides `create`, `reset`, `step`, `draw` and `result` and passes them to `termcade::local`.
 
-- **Input.** `step(game, input)` receives a `termcade::Input` each tick. `down`, `pressed` and `released` read the logical buttons Left, Right, Up, Down, A (Space or Z), B (X), Start (Enter) and Pause (Esc). Arrows and WASD both map. `typed(input, 'c')` and `input.typed` carry the text typed that tick for typing games.
+- **Input.** `step(game, input)` receives a `termcade::Input` each tick. `down`, `pressed` and `released` read the logical buttons Left, Right, Up, Down, A (Space or Z), B (X), Start (Enter) and Pause (Esc). Arrows and WASD both map. `typed(input, 'c')` and `input.typed` carry the text typed that tick for typing games, with Tab as 9 and Backspace as 8.
 - **Timing.** `Timing.Fixed` runs the simulation at exactly 60 Hz, decoupled from drawing, with at most five catch-up ticks. `Timing.Turn` calls `step` once per key press and has no clock. Both are deterministic for a seed and an input stream.
-- **Resolution.** A game declares a logical size in pixels. The arcade draws HalfBlock, so one pixel is one terminal column and half a row. At 1x the game needs `width` columns and `ceil(height / 2) + 2` rows, because it adds a status row and a controls row. Larger terminals scale by whole numbers (2x, 3x) with centering, and `Canvas.scale` tells the game. Smaller terminals show "Terminal too small" and pause. Downstack is 70x44, so it fits 80x24 at 1x and gets 2x from 140x46.
+- **Resolution.** `GameInfo.width` and `height` are the smallest playable size in pixels. The arcade draws HalfBlock, so one pixel is one terminal column and half a row: a game needs `width` columns and `ceil(height / 2) + 2` rows, because it adds a status row and a controls row. Smaller terminals show "Terminal too small" and pause. A `Viewport` game (the default) gets the whole terminal as its drawing area and reads `Canvas.width` and `Canvas.height`, so a bigger terminal shows more or finer content, never bigger pixels. A `Board` game (`fit: Fit.Board`) is a fixed layout that the arcade zooms by whole numbers up to `max_zoom` and centres with a quiet frame; Downstack and the starter use 2. The simulation never reads the terminal size, so replays are identical at every size.
 - **Drawing.** `draw(game, canvas)` uses `fill_rect`, `plot`, `outline`, `gradient`, `line`, `draw_art` and the pixel font `text_px` in logical pixels, plus `label` for the text layer, which keeps the pixels' background. `Canvas.dx` and `dy` offset everything for shake.
 - **Juice.** `fx_create`, `fx_update`, `fx_emit`, `fx_emit_rect` and `fx_draw_particles` (Emden-backed particles), `fx_shake` with `shake_offset`, `fx_flash`, `fx_freeze` (hit-stop), the easing functions and `Tween`.
 - **Results.** `result` returns the score, whether the run is complete, an optional category (0 to 3, for example a game mode) and whether the run is `ranked`. Best scores are stored per game id and category. Categories set in `GameInfo.timed` rank by elapsed 1/60 s ticks in `score`, lower is better, and show as `m:ss.cc`.
@@ -61,12 +61,40 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 
 ## Games
 
-| Game | Goal |
+The Library lists these in order. Esc pauses, a second Esc returns to the Library, Ctrl+C exits.
+
+| Game | Genre | Goal |
+| --- | --- | --- |
+| [Downstack](examples/downstack) | Falling-block puzzle | Hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
+| [Glyphstorm](examples/glyphstorm) | Typing defense | Lock onto falling words, type them apart, break shields, chain streaks and survive a boss every wave. |
+| [Hollowrun](examples/hollowrun) | Cave flyer | Hop through endless caves on a three-hit hull, grab power-ups, graze walls for multipliers and race the Daily ghost. |
+| [Cinderwake](examples/cinderwake) | Swarm survival | Ten minute run: auto-fire, dash, weapon evolutions, wardens and a final boss against a thousand enemies. |
+| [Starter](examples/starter) | Scaffold | The `dev new` scaffold: collect orbs with held keys. |
+
+| Game | Controls |
 | --- | --- |
-| [Downstack](examples/downstack) | Falling-block puzzle with hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
-| [Starter](examples/starter) | The `dev new` scaffold: collect orbs with held keys. |
+| Downstack | Left and Right move (hold to auto-shift), Down soft drop, Space hard drop, Up rotate, Z or X rotate back, C or Enter hold. |
+| Glyphstorm | A to Z type, Space for boss phrases, Tab or Backspace drops the lock, Enter starts and continues. |
+| Hollowrun | Tap Space, Z or Up to hop (hold to climb), X dash, Left and Right pick Run or Daily, Enter or Space launches and retries. |
+| Cinderwake | Arrows or WASD move, Space, Z or X dash, Left and Right then Enter or 1 to 3 pick upgrades. |
+
+### Downstack
 
 Downstack controls are Left and Right to move (hold to auto-shift; terminals without key releases shift once per key repeat), Down to soft drop, Space to hard drop, Up to rotate clockwise, Z or X to rotate back, and C or Enter to hold. Marathon ranks by points and Sprint by completion time; only a cleared Sprint is recorded. Marathon levels up every 10 lines and plays until the stack tops out. Sprint is 40 lines against the clock. Replays retired with the old format, and `examples/downstack/replay.txt` is a Sprint played by `examples/downstack/autoplay.goose` (rebuild it with `goose run --offline tests/downstack_autoplay.goose -- examples/downstack/replay.txt`).
+
+### Glyphstorm
+
+Glyphstorm is played with the whole keyboard. Words fall on your base. Type the first letter of a word to lock onto the closest enemy that starts with it, then keep typing: every correct letter fires a shot that strips one letter and a finished word bursts apart. A wrong key breaks your streak (multiplier x1 to x5 every 12 correct letters in a row) but keeps the lock; Tab or Backspace drops the lock, and a letter nobody carries is a miss. Scouts are short and fast, tanks long and slow, splitters leave smaller words behind, shielded drones need their cyan prefix first, gunners and bosses fire bolts of one or two letters you can intercept, and every wave ends with a boss carrying a phrase (use the space bar). Gold power words give Stasis (freeze), Nova (blast the swarm) or Mend (repair the base). The base has ten integrity points; enemies that reach it cost one or more. Each wave ends with a summary (WPM, accuracy, longest streak, bonus). Enter continues and retries, Esc pauses. `examples/glyphstorm/replay.txt` is played by `examples/glyphstorm/autoplay.goose` (rebuild it with `goose run --offline tests/glyphstorm_autoplay.goose -- examples/glyphstorm/replay.txt`); the bot types the space bar as the A button because a space cannot be a replay token. Difficulty is tuned for a typist of about 40 WPM early and 100 WPM late. The typing speed a wave asks for (`demand_wpm` in `examples/glyphstorm/rules.goose`) is about 17 WPM at wave 1, 28 at wave 5, 44 at wave 10, 72 at wave 18 and 115 at wave 23, where spawns reach their floor of one every 40 ticks. Spawns start 3.4 s apart and fall speed grows 6% per wave. Gunners, whose bolts need Tab to drop the current word, wait for wave 7. A steady 40 WPM typist clears the first four waves untouched and falls around wave 8 or 9, and a steady 100 WPM typist lasts past wave 20 (`goose run --offline tests/glyphstorm_autoplay.goose -- --pace 18` prints the curve for a typist with that many ticks per letter).
+
+### Hollowrun
+
+Hollowrun is a cave flyer on a three-hit hull. Each tap of Space, Z or Up is an immediate hop (a fixed upward impulse under constant gravity with a capped fall speed), and holding the key repeats it; X dashes through mines, jaws and gates with a cooldown; Left and Right pick Run or Daily on the title; Enter or Space launches and retries; Esc pauses. A wall scrape or hazard costs one hull, with sparks, a knock toward the corridor centre and about a second of invulnerability; the run ends at zero hull. Every Run is a new random cave; Daily flies one course per UTC date and keeps the best-run ghost for that day. Caves start wide and slow and speed up each 400 m zone, each biome has a set piece (lantern gem ribbons, falling rocks, a crystal field, gale gusts, gate chicanes), and every hazard is telegraphed. Pickups: gems, fuel cells, shield bubble, gem magnet, slow-time and occasional hull repairs. Grazing builds a multiplier chain, and the results screen lists three run goals. The world is 100 px tall and drawn 1:1 with a smooth vertical camera, so larger terminals show more of the cave. The cave and every hazard are pure functions of the seed (`--seed` fixes Run too), and the autopilot in `examples/hollowrun/bot.goose` validates fairness. The Daily ghost is stored as its input stream in `goose-scores/game-hollowrun-mode1/ghost`. `examples/hollowrun/replay.txt` is a flight by the autopilot (rebuild it with `goose run --offline tests/hollowrun_autoplay.goose -- examples/hollowrun/replay.txt`); headless replays never touch the stored ghost.
+
+### Cinderwake
+
+Cinderwake draws one pixel per terminal column, so a bigger terminal shows more of the 240x144 arena around you. Move with the arrows or WASD, dash with Space, Z or X, and the ember fires at the nearest foe by itself. Terminals that never report key releases keep you moving while auto-repeat continues and for a moment after the last repeat. Collect shards for XP; each level offers three upgrades (Left and Right then Enter, or 1 to 3): three weapon slots (Ember Bolt, Halo Blades, Chain Arc, Seed Mines), four stat slots, and an evolution when a weapon is maxed with its partner stat at level 2. The run is ten minutes: gnat swarms, ramming Rams that telegraph, splitting Spores, Spitters with readable bullet patterns, wardens at 1:40, 4:10 and 6:40, and the Hollow Crown at 9:00. Kill it to win, or die trying. The score is kills, time survived, level and a victory bonus. `examples/cinderwake/replay.txt` is a run played by `examples/cinderwake/autoplay.goose` (rebuild it with `goose run --offline --debug tests/cinderwake.goose -- --record examples/cinderwake/replay.txt`). The simulation is Emden entities throughout (enemies, bullets, shards, particles) with a spatial hash; `goose run --offline --debug tests/cinderwake.goose -- --bench` prints entity counts against milliseconds per tick, and `goose run examples/cinderwake/main.goose -- --bench` does the same natively. Balance: the first minutes are gentle (about 18 gnats alive after 20 s with nothing killed, no rams before 1:00, spores before 1:30 or spitters before 2:00), you start with 120 health, damage taken grows by at most a quarter over the run, hits leave 1.1 s of invulnerability, every level restores 8 health and weapon damage grows with weapon level and 2% per player level. Late the swarm arrives roughly five times faster than before until about a thousand foes are alive, and wardens and the Crown draw weapon fire from three times as far. The Crown has 2400 health. A competent run reaches it around 9:00 and can take it down within a minute or two.
+
+A bundled game is registered in `app/games.goose`: one row in the catalog (name, summary, description, best-score labels), one field and constructor in the shelf, and one line each for running, painting and previewing it. The Library layout works from that list.
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
 
@@ -79,4 +107,4 @@ mise run build
 mise run test
 ```
 
-The tests cover input, timing, effects, Downstack rules, the scaffold and example replays, and real terminal behavior on Linux and macOS. `mise run fmt` formats the Goose sources.
+The tests cover input, timing, effects, every bundled game's rules, the scaffold and example replays, and real terminal behavior on Linux and macOS, including opening each game from the Library. `mise run fmt` formats the Goose sources.

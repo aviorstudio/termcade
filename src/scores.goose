@@ -1,5 +1,6 @@
 namespace termcade;
 
+import .game;
 import os;
 import std;
 
@@ -68,3 +69,33 @@ fn record_score(record: HighScore&, id: const u8[:], value: i64, category: i32 =
     record.failed = !ensure_directory(directory)
         || !write_file_atomic(str(directory, "/", value), "Termcade local high score\n");
 }
+
+// ---- Settings ----
+
+// The arcade's settings live next to the scores in the local data directory.
+fn detail_directory() -> u8[>..] {
+    let home = data_home();
+    return if home.len == 0 { [] } else { str(home, "/termcade") };
+}
+
+fn detail_file(directory: const u8[:]) -> u8[>..] { return if directory.len == 0 { [] } else { str(directory, "/pixel-detail") }; }
+
+// The saved Pixel detail setting in `directory`; Auto when none is saved or the file is not a setting.
+fn load_detail_from(directory: const u8[:]) -> Detail {
+    var text: u8[>..] = [];
+    var detail = Detail.Auto;
+    let path = detail_file(directory);
+    if path.len == 0 || !read_file(path, text) { return Detail.Auto; }
+    var end = text.len;
+    while end > 0 && (text[end - 1] == '\n' || text[end - 1] == '\r' || text[end - 1] == ' ') { end--; }
+    if !detail_from_name(text[..end], detail) { return Detail.Auto; }
+    return detail;
+}
+
+fn save_detail_to(directory: const u8[:], detail: Detail) -> bool {
+    let path = detail_file(directory);
+    return path.len > 0 && ensure_directory(directory) && write_file_atomic(path, str(detail_name(detail), "\n"));
+}
+
+fn load_detail() -> Detail { return load_detail_from(detail_directory()); }
+fn save_detail(detail: Detail) -> bool { return save_detail_to(detail_directory(), detail); }

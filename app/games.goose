@@ -1,0 +1,100 @@
+namespace termcade_library;
+
+import termcade;
+import loon;
+import std;
+import termcade.examples.downstack.game;
+import termcade.examples.glyphstorm.game;
+import termcade.examples.hollowrun.game;
+import termcade.examples.hollowrun.draw;
+import termcade.examples.cinderwake.game;
+import termcade.examples.cinderwake.view;
+import termcade.examples.cinderwake.preview;
+
+// The bundled games. Goose has no trait objects or stored function values, so a game is
+// registered in this file only, in three adjacent places:
+//   1. a row in `catalog` (what the Library shows, in display order),
+//   2. a field in `Shelf` with its constructor in `shelf` (the game's live state),
+//   3. one line each in `drive`, `paint` and `preview` (the game's functions).
+// Everything else in the Library works from `COUNT` and the catalog.
+
+const COUNT = 4;
+const SEED: u64 = 42;
+const MODES = 2;
+
+struct Entry {
+    game: termcade::GameInfo,
+    // One line under the name, and a short description wrapped in the list column.
+    summary: const u8[:],
+    detail:  const u8[:],
+    // Names of the two best-score categories shown for the game; "" hides a line.
+    modes:  const u8[:][MODES],
+    accent: u32,
+}
+
+fn catalog() -> Entry[COUNT] {
+    return [
+        Entry { downstack::info(), "Falling-block puzzle",
+            "Stack, clear and chase combos in Marathon, or race 40 lines in Sprint.", ["Marathon", "Sprint"], 0xffb347 },
+        Entry { glyphstorm::info(), "Typing defense",
+            "Type the words falling on your base before they land. Streaks, shields, bosses.", ["Score", ""], 0x7ce8ff },
+        Entry { hollowrun::info(), "Cave flyer",
+            "Hop through endless caves on a three-hit hull, grab power-ups, graze the rock for multipliers and race the Daily ghost.", ["Score", "Daily"], 0x6dffb0 },
+        Entry { cinderwake::info(), "Swarm survival",
+            "Kite a swarm, evolve your weapons and bring down the Hollow Crown in ten minutes.", ["Survive", ""], 0xff5c7a },
+    ];
+}
+
+struct Shelf {
+    downstack:  termcade::Arcade<downstack::Game>,
+    glyphstorm: termcade::Arcade<glyphstorm::Game>,
+    hollowrun:  termcade::Arcade<hollowrun::Game>,
+    cinderwake: termcade::Arcade<cinderwake::Game>,
+}
+
+fn shelf(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&, scratch: termcade::Scratch&) -> Shelf {
+    return Shelf {
+        downstack:  termcade::new_arcade<downstack::Game>(downstack::info(), SEED, true, size, keys, surface, scratch, downstack::create),
+        glyphstorm: termcade::new_arcade<glyphstorm::Game>(glyphstorm::info(), SEED, true, size, keys, surface, scratch, glyphstorm::create),
+        hollowrun:  termcade::new_arcade<hollowrun::Game>(hollowrun::info(), SEED, true, size, keys, surface, scratch, hollowrun::create_live),
+        cinderwake: termcade::new_arcade<cinderwake::Game>(cinderwake::info(), SEED, true, size, keys, surface, scratch, cinderwake::create),
+    };
+}
+
+// Starts a fresh run when `start`, otherwise forwards `event`. `back` reports that the game
+// handed control back to the Library.
+fn run<Game, Reset, Step, GameResult>(app: termcade::Arcade<Game>&, start: bool, size: loon::TerminalSize,
+    context: loon_terminal::EventLoop&, event: loon_terminal::Event, back: bool&) -> loon_terminal::LoopAction {
+    if start {
+        app.size = size;
+        app.loaded = 0;
+        termcade::restart(app, Reset);
+        return loon_terminal::LoopAction.Draw;
+    }
+    let action = termcade::update_game(app, context, event, Reset, Step, GameResult);
+    back = app.back_to_library;
+    return action;
+}
+
+fn drive(shelf: Shelf&, index: i32, start: bool, size: loon::TerminalSize, context: loon_terminal::EventLoop&,
+    event: loon_terminal::Event, back: bool&) -> loon_terminal::LoopAction {
+    if index == 0 { return run(shelf.downstack, start, size, context, event, back, downstack::reset, downstack::step, downstack::result); }
+    if index == 1 { return run(shelf.glyphstorm, start, size, context, event, back, glyphstorm::reset, glyphstorm::step, glyphstorm::result); }
+    if index == 2 { return run(shelf.hollowrun, start, size, context, event, back, hollowrun::reset, hollowrun::step, hollowrun::result); }
+    return run(shelf.cinderwake, start, size, context, event, back, cinderwake::reset, cinderwake::step, cinderwake::result);
+}
+
+fn paint(shelf: Shelf&, index: i32, frame: loon::Frame&) {
+    if index == 0 { termcade::paint_arcade(shelf.downstack, frame, downstack::draw, downstack::result); }
+    else if index == 1 { termcade::paint_arcade(shelf.glyphstorm, frame, glyphstorm::draw, glyphstorm::result); }
+    else if index == 2 { termcade::paint_arcade(shelf.hollowrun, frame, hollowrun::draw, hollowrun::result); }
+    else { termcade::paint_arcade(shelf.cinderwake, frame, cinderwake::draw, cinderwake::result); }
+}
+
+// The animated card in the Library: a 40x24 logical attract scene.
+fn preview(index: i32, c: termcade::Canvas&, ms: i64) {
+    if index == 0 { downstack::preview(c, ms); }
+    else if index == 1 { glyphstorm::preview(c, ms); }
+    else if index == 2 { hollowrun::preview(c, ms); }
+    else { cinderwake::preview(c, ms); }
+}

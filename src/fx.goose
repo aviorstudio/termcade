@@ -146,8 +146,17 @@ fn shake_offset(fx: const Fx&) -> i32, i32 {
 
 fn round(value: f64) -> i32 { return (if value < 0.0 { value - 0.5 } else { value + 0.5 }) as! i32; }
 
-fn fx_draw_particles(fx: const Fx&, c: Canvas&) {
+// `map_x`, `map_y` and `shift_y` map particle positions (not sizes) for games that lay a fixed
+// field out over a bigger view: x' = x * map_x, y' = y * map_y + shift_y. Particles are drawn at
+// the layer's own device resolution (positions are fractional logical pixels), so a finer layer
+// shows them in finer places. `size_mul` scales the particle size (0.5 is one device pixel in
+// Octant or Braille). On a layer that starts transparent translucency is dropped, so particles
+// there stay fully opaque for most of their life and then vanish instead of fading.
+fn fx_draw_particles(fx: const Fx&, c: Canvas&, map_x: f64 = 1.0, map_y: f64 = 1.0, shift_y: f64 = 0.0,
+    size_mul: f64 = 1.0) {
     var cursor = emden::join(fx.world, fx.world.stores.motion, fx.world.stores.look);
+    let fx_w = (c.scale * c.px_w) as f64;
+    let fx_h = (c.scale * c.px_h) / 2.0;
     while true {
         let row = emden::next(fx.world, cursor, fx.world.stores.motion, fx.world.stores.look);
         if row.status == emden::Status.Done { break; }
@@ -155,10 +164,13 @@ fn fx_draw_particles(fx: const Fx&, c: Canvas&) {
         var look = Look { 0, 0, 0, 0.0 };
         assert(emden::read(fx.world, fx.world.stores.motion, row.entity, motion) == emden::Status.Ok);
         assert(emden::read(fx.world, fx.world.stores.look, row.entity, look) == emden::Status.Ok);
-        let alpha = clamp(look.life * 512 / look.total, 0, 255) as u8;
-        let size = max(1, (look.size * c.scale) as! i32);
-        fill_device(c, ((motion.x + c.dx) * c.scale) as! i32, ((motion.y + c.dy) * c.scale) as! i32,
-            size, size, rgba(look.color, alpha));
+        var alpha = clamp(look.life * 512 / look.total, 0, 255) as u8;
+        if !c.backed { if look.life * 4 < look.total { continue; } alpha = 255; }
+        let w = max(1, (look.size * size_mul * fx_w) as! i32);
+        let h = max(1, (look.size * size_mul * fx_h) as! i32);
+        let x = ((motion.x * map_x + c.dx) * fx_w) as! i32 - c.origin_x * c.px_w;
+        let y = ((motion.y * map_y + shift_y + c.dy) * fx_h) as! i32 - c.origin_y * c.px_h;
+        fill_device(c, x, y, w, h, rgba(look.color, alpha));
     }
 }
 

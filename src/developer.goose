@@ -66,13 +66,13 @@ fn scaffold(requested: const u8[:]) -> i32 {
     }
     if !termcade_platform::new_dir(slug) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
     let source = str("import termcade from \"./.termcade-sdk\";\n",
-        "import loon from \"nicodes/loon@b659cb110a0701ef895392ba55d73ae57879848b\";\n",
+        "import loon from \"nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb\";\n",
         "import emden from \"aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
         "    let base = starter::info();\n",
         "    let info = termcade::GameInfo { name: base.name, controls: base.controls,\n",
-        "        width: base.width, height: base.height, timing: base.timing, id: \"", slug, "\" };\n",
+        "        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: \"", slug, "\" };\n",
         "    let status = termcade::local<starter::Game>(info, args()[1..],\n",
         "        starter::create, starter::reset, starter::step, starter::draw, starter::result);\n",
         "    if status != 0 { termcade_platform::exit_code(status); }\n",
