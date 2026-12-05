@@ -52,11 +52,17 @@ run = [
   "goose check --offline examples/starter/main.goose",
   "goose check --offline examples/downstack/main.goose",
   "goose check --offline tests/downstack_autoplay.goose",
+  "goose check --offline examples/hollowrun/main.goose",
+  "goose check --offline tests/hollowrun.goose",
+  "goose check --offline tests/hollowrun_autoplay.goose",
 ]
 
 [tasks."test:unit"]
 description = "Check input, timing, effects and Downstack rules headlessly"
-run = "goose run --offline --debug tests/core.goose"
+run = [
+  "goose run --offline --debug tests/core.goose",
+  "goose run --offline --debug tests/hollowrun.goose",
+]
 
 [tasks."test:security"]
 description = "Check local project path and overwrite boundaries"
