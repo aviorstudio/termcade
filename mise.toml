@@ -49,19 +49,27 @@ description = "Check Goose formatting and type-check the app and examples"
 run = [
   "goose format --check .",
   "goose check --offline app/main.goose",
-  "goose check --offline examples/spark/main.goose",
-  "goose check --offline examples/signal-relay/main.goose",
-  "goose check --offline examples/paddle/main.goose",
+  "goose check --offline examples/starter/main.goose",
   "goose check --offline examples/downstack/main.goose",
-  "goose check --offline examples/coil/main.goose",
-  "goose check --offline examples/brick/main.goose",
-  "goose check --offline examples/drift/main.goose",
-  "goose check --offline examples/siege/main.goose",
+  "goose check --offline examples/glyphstorm/main.goose",
+  "goose check --offline tests/downstack_autoplay.goose",
+  "goose check --offline tests/glyphstorm.goose",
+  "goose check --offline tests/glyphstorm_autoplay.goose",
+  "goose check --offline examples/hollowrun/main.goose",
+  "goose check --offline tests/hollowrun.goose",
+  "goose check --offline tests/hollowrun_autoplay.goose",
+  "goose check --offline examples/cinderwake/main.goose",
+  "goose check --offline tests/cinderwake.goose",
 ]
 
 [tasks."test:unit"]
-description = "Check game state, action translation and fixed-step timing"
-run = "goose run --offline --debug tests/core.goose"
+description = "Check input, timing, effects and every game's rules headlessly"
+run = [
+  "goose run --offline --debug tests/core.goose",
+  "goose run --offline --debug tests/glyphstorm.goose",
+  "goose run --offline --debug tests/hollowrun.goose",
+  "goose run --offline --debug tests/cinderwake.goose",
+]
 
 [tasks."test:security"]
 description = "Check local project path and overwrite boundaries"

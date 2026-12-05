@@ -7,10 +7,10 @@ import std;
 
 let toolkit_files = [
     ".termcade-sdk/termcade.goose", ".termcade-sdk/termcade.build", ".termcade-sdk/CMakeLists.txt",
-    ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/game.goose",
-    ".termcade-sdk/src/platform.goose",
-    ".termcade-sdk/src/project.goose", ".termcade-sdk/src/scores.goose",
-    ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
+    ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/canvas.goose", ".termcade-sdk/src/font.goose",
+    ".termcade-sdk/src/fx.goose", ".termcade-sdk/src/game.goose", ".termcade-sdk/src/input.goose",
+    ".termcade-sdk/src/platform.goose", ".termcade-sdk/src/project.goose", ".termcade-sdk/src/replay.goose",
+    ".termcade-sdk/src/scores.goose", ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
     ".termcade-sdk/src/native/posix.goose.in", ".termcade-sdk/src/native/windows.goose",
     "game.goose", "replay.txt",
 ];
@@ -66,15 +66,15 @@ fn scaffold(requested: const u8[:]) -> i32 {
     }
     if !termcade_platform::new_dir(slug) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
     let source = str("import termcade from \"./.termcade-sdk\";\n",
-        "import loon from \"nicodes/loon@aaba7d3ae31c7530b1ee6b6d7e8d62ef8b24fceb\";\n",
+        "import loon from \"nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb\";\n",
         "import emden from \"aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
-        "    let starter = spark_run::info();\n",
-        "    let info = termcade::GameInfo { name: starter.name, controls: starter.controls,\n",
-        "        width: starter.width, height: starter.height, timing: starter.timing, id: \"", slug, "\" };\n",
-        "    let status = termcade::local<spark_run::Game>(info, args()[1..],\n",
-        "        spark_run::create, spark_run::reset, spark_run::step, spark_run::draw, spark_run::result);\n",
+        "    let base = starter::info();\n",
+        "    let info = termcade::GameInfo { name: base.name, controls: base.controls,\n",
+        "        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: \"", slug, "\" };\n",
+        "    let status = termcade::local<starter::Game>(info, args()[1..],\n",
+        "        starter::create, starter::reset, starter::step, starter::draw, starter::result);\n",
         "    if status != 0 { termcade_platform::exit_code(status); }\n",
         "}\n");
     let entry = str(slug, "/main.goose");
