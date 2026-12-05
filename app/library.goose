@@ -5,6 +5,7 @@ import loon;
 import math;
 import std;
 import .games;
+import .splash;
 import termcade.examples.downstack.game;
 
 const LIBRARY_TIMER = 2;
@@ -28,6 +29,8 @@ struct Library {
     screen:     i32    = 0,
     started_ns: i64    = 0,
     bests:      i64[4] = [0; 4],
+    // The start-up splash is playing; it hands over to the Library after TOTAL_MS or any key.
+    splash: bool = false,
 }
 
 fn new_library(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&,
@@ -103,6 +106,38 @@ fn update_detail(model: Library&, event: loon_terminal::Event) -> loon_terminal:
     return loon_terminal::LoopAction.Wait;
 }
 
+const SPLASH_TIMER_MS = 40;
+
+fn end_splash(model: Library&, context: loon_terminal::EventLoop&) {
+    model.splash = false;
+    loon_terminal::cancel_timer(context, LIBRARY_TIMER);
+    loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
+}
+
+// Any key skips the splash and is consumed (Ctrl-C still quits); the Library never sees it.
+fn update_splash(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
+    match event {
+        Key input => {
+            let key = input.key;
+            if key.action == loon_terminal::KeyAction.Release { return loon_terminal::LoopAction.Wait; }
+            if key.modifiers.control && termcade::quit_key(key) { return loon_terminal::LoopAction.Quit; }
+            end_splash(model, context);
+            return loon_terminal::LoopAction.Draw;
+        },
+        Tick timer => {
+            if timer.id != LIBRARY_TIMER { return loon_terminal::LoopAction.Wait; }
+            if (clock_ns() - model.started_ns) / 1000000 >= termcade_splash::TOTAL_MS { end_splash(model, context); }
+            return loon_terminal::LoopAction.Draw;
+        },
+        Resize resize => {
+            if !termcade_splash::fits(resize.size.width, resize.size.height) { end_splash(model, context); }
+            return loon_terminal::LoopAction.Draw;
+        },
+        _ => {},
+    }
+    return loon_terminal::LoopAction.Wait;
+}
+
 fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::AppEvent<bool>,
     _text: const u8[:]) -> loon_terminal::LoopAction {
     var terminal = loon_terminal::Event.Idle;
@@ -114,6 +149,7 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_termi
         Resize resize => { model.size = resize.size; },
         _ => {},
     }
+    if model.splash && !model.playing { return update_splash(model, context, terminal); }
     if !model.playing && model.screen == 1 { return update_detail(model, terminal); }
     if !model.playing { return update_menu(model, context, terminal); }
     var back = false;
@@ -395,12 +431,16 @@ fn paint_detail(model: Library&, frame: loon::Frame&) {
 }
 
 fn paint_screen(model: Library&, frame: loon::Frame&) {
+    if model.splash && !model.playing {
+        termcade_splash::paint(frame, model.scratch, (clock_ns() - model.started_ns) / 1000000);
+        return;
+    }
     if !model.playing && model.screen == 1 { paint_detail(model, frame); return; }
     if !model.playing { paint_library(model, frame); return; }
     paint(model.shelf, model.selected, frame);
 }
 
-fn open() -> bool {
+fn open(splash: bool) -> bool {
     termcade_platform::start_signals();
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
@@ -411,7 +451,8 @@ fn open() -> bool {
     let ok = loon_terminal::run(termcade::terminal_options()) { session =>
         var model = new_library(session.options.size, keys, surface, game_surface, scratch);
         var context = loon_terminal::EventLoop { .. };
-        loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
+        model.splash = splash && termcade_splash::fits(model.size.width, model.size.height);
+        loon_terminal::set_timer(context, LIBRARY_TIMER, if model.splash { SPLASH_TIMER_MS } else { 50 }, true);
         loon_terminal::run_effects<bool>(session, model, context, termcade::poll_shutdown, update, paint_screen)
     };
     let stopped = termcade_platform::interrupted();

@@ -25,7 +25,7 @@ if os.name != 'nt':
 
 
 class Arcade:
-    def __init__(self, *args, columns=80, rows=24, data_dir):
+    def __init__(self, *args, columns=80, rows=24, data_dir, splash=False):
         self.master, self.slave = pty.openpty()
         self.screen = pyte.Screen(columns, rows)
         self.stream = pyte.Stream(self.screen)
@@ -45,7 +45,7 @@ class Arcade:
                 [sys.executable, ROOT / 'tests/pty_session.py', str(reply), str(release), BINARY, *args],
                 stdin=self.slave, stdout=self.slave, stderr=self.slave, cwd=ROOT,
                 preexec_fn=attach_terminal, pass_fds=(reply, release),
-                env=dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir)),
+                env=self.environment(data_dir, splash),
             )
         except BaseException:
             for descriptor in (self.master, self.slave, self.report, self.release):
@@ -54,6 +54,15 @@ class Arcade:
         finally:
             os.close(reply)
             os.close(release)
+
+    @staticmethod
+    def environment(data_dir, splash):
+        env = dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir))
+        if splash:
+            env.pop('TERMCADE_NO_SPLASH', None)
+        else:
+            env['TERMCADE_NO_SPLASH'] = '1'
+        return env
 
     def __enter__(self):
         try:
@@ -166,6 +175,33 @@ def choose(arcade, index):
 
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
 class Journeys(unittest.TestCase):
+    def test_splash_plays_skips_and_hands_off(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-splash-') as data:
+            # Left alone it shows the name and the studio, then lands in the Library.
+            with Arcade(data_dir=data, splash=True) as arcade:
+                arcade.contains('Termcade v')
+                arcade.contains('A V I O R   S T U D I O')
+                arcade.contains('› Downstack')
+                arcade.send(b'q')
+                arcade.restored()
+            # A key skips it and is not passed on: Enter must not start the game.
+            with Arcade(data_dir=data, splash=True) as arcade:
+                arcade.contains('A V I O R')
+                arcade.send(b'\r')
+                arcade.contains('› Downstack')
+                end = time.monotonic() + 1
+                while time.monotonic() < end:
+                    arcade.pump()
+                self.assertNotIn('Score 0', '\n'.join(arcade.screen.display))
+                arcade.send(b'q')
+                arcade.restored()
+            # The flag turns it off from the start.
+            with Arcade('--no-splash', data_dir=data, splash=True) as arcade:
+                arcade.contains('› Downstack')
+                self.assertNotIn('A V I O R', '\n'.join(arcade.screen.display))
+                arcade.send(b'q')
+                arcade.restored()
+
     def test_bundled_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-library-') as data, Arcade(data_dir=data) as arcade:
             score_file(data, 'downstack', 1234)
