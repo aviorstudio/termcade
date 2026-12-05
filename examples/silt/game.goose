@@ -391,7 +391,7 @@ fn handle_keys(g: Game&, input: termcade::Input) {
         else if (ch == 'e' || ch == 'E') && g.screen == Screen.Sandbox { g.emit = (g.emit + 1) % EMIT_N; }
         else if ch == 'x' || ch == 'X' { select(g, g.sel + 1); }
     }
-    if termcade::pressed(input, termcade::Button.B) { select(g, g.sel + 1); }
+    if tapped(input, termcade::Button.B) { select(g, g.sel + 1); }
 }
 
 // Evaluate the goal conditions on the live grid. Returns true when all hold.
@@ -467,7 +467,7 @@ fn play_step(g: Game&, input: termcade::Input) {
     let challenge = g.screen == Screen.Challenge;
     if challenge && g.outcome != Outcome.Playing {
         sim_step(g.sim);
-        if termcade::pressed(input, termcade::Button.Start) && g.ended.time > 25 {
+        if tapped(input, termcade::Button.Start) && g.ended.time > 25 {
             if g.outcome == Outcome.Won && g.level + 1 < LEVELS { start_level(g, g.level + 1); }
             else if g.outcome == Outcome.Won { g.screen = Screen.Levels; scene(g); }
             else { start_level(g, g.level); }
@@ -494,11 +494,16 @@ fn play_step(g: Game&, input: termcade::Input) {
     if g.idle >= 300 { lose(g, L_STUCK); }
 }
 
+// A press this tick, counting repeated presses on terminals that never report key releases.
+fn tapped(input: termcade::Input, button: termcade::Button) -> bool {
+    return termcade::pressed(input, button) || termcade::steps(input, button) > 0;
+}
+
 fn menu_step(g: Game&, input: termcade::Input) {
     sim_step(g.sim);
     if g.screen == Screen.Title {
-        if termcade::pressed(input, termcade::Button.Up) || termcade::pressed(input, termcade::Button.Down) { g.menu = 1 - g.menu; }
-        if termcade::pressed(input, termcade::Button.Start) || termcade::pressed(input, termcade::Button.A) {
+        if tapped(input, termcade::Button.Up) || tapped(input, termcade::Button.Down) { g.menu = 1 - g.menu; }
+        if tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A) {
             if g.menu == 0 {
                 g.screen = Screen.Levels;
                 g.pick = min(cleared(g), LEVELS - 1);
@@ -508,15 +513,15 @@ fn menu_step(g: Game&, input: termcade::Input) {
     }
     // Level select: a 4 wide grid.
     var p = g.pick;
-    if termcade::pressed(input, termcade::Button.Left) { p--; }
-    if termcade::pressed(input, termcade::Button.Right) { p++; }
-    if termcade::pressed(input, termcade::Button.Up) { p -= 4; }
-    if termcade::pressed(input, termcade::Button.Down) { p += 4; }
+    if tapped(input, termcade::Button.Left) { p--; }
+    if tapped(input, termcade::Button.Right) { p++; }
+    if tapped(input, termcade::Button.Up) { p -= 4; }
+    if tapped(input, termcade::Button.Down) { p += 4; }
     if p >= 0 && p < LEVELS { g.pick = p; }
     for i in input.typed_count {
         if input.typed[i] == 'm' || input.typed[i] == 'M' || input.typed[i] == 8 { enter_title(g); return; }
     }
-    if termcade::pressed(input, termcade::Button.Start) || termcade::pressed(input, termcade::Button.A) {
+    if tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A) {
         if unlocked(g, g.pick) { start_level(g, g.pick); }
         else { g.toast = T_LOCKED; g.toast_t = 90; }
     }

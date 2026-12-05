@@ -373,30 +373,32 @@ fn draw_outcome(g: Game&, world: termcade::Canvas&) {
     if t < 0.15 { return; }
     let won = g.outcome == Outcome.Won;
     let accent: u32 = if won { 0xffd166 } else { 0xff5c7a };
-    let w:      i32 = 40;
-    let h:      i32 = if won { 18 } else { 12 };
+    let big = world.height >= 90;
+    let u: i32 = if big { 2 } else { 1 };
+    let w: i32 = if big { 60 } else { 34 };
+    let h: i32 = if won { 18 * u } else { 12 * u };
     let px_x, px_y = panel(world, w, h, accent);
     let cx = px_x + w / 2;
     if won {
-        termcade::text_px_centered(world, cx, px_y + 2, "CLEARED", loon::pixel(0xffd166), 2);
+        termcade::text_px_centered(world, cx, px_y + 2, "CLEARED", loon::pixel(0xffd166), u);
         let shown = clamp((t * 6.0) as! i32 - 1, 0, 3);
         var row: u8[>..] = [];
         for i in 3 { row.append(if i < min(shown, g.won_stars) { "★ " } else { "☆ " }); }
-        termcade::label_centered(world, cx, px_y + 8, row, lc(0xffd166, true));
-        termcade::label_centered(world, cx, px_y + 10, str("Material ", g.won_mat, "%   par ", g.lvl.par_mat, "%   ", if g.won_mat <= g.lvl.par_mat { "★" } else { "-" }),
+        termcade::label_centered(world, cx, px_y + 7 * u, row, lc(0xffd166, true));
+        termcade::label_centered(world, cx, px_y + 9 * u, str("Material ", g.won_mat, "%   par ", g.lvl.par_mat, "%   ", if g.won_mat <= g.lvl.par_mat { "★" } else { "-" }),
             lc(0xdde3f5));
-        termcade::label_centered(world, cx, px_y + 12, str("Time ", clock(g.won_secs), "   par ", clock(g.lvl.par_time), "   ", if g.won_secs <= g.lvl.par_time { "★" } else { "-" }),
+        termcade::label_centered(world, cx, px_y + 11 * u, str("Time ", clock(g.won_secs), "   par ", clock(g.lvl.par_time), "   ", if g.won_secs <= g.lvl.par_time { "★" } else { "-" }),
             lc(0xdde3f5));
-        termcade::label_centered(world, cx, px_y + 14, if g.new_best { "New best!" } else { "" }, lc(0x7ce8ff, true));
-        termcade::label_centered(world, cx, px_y + 16, if g.level + 1 < LEVELS { "Enter next   R retry   M levels" } else { "Enter levels   R retry   M levels" },
+        termcade::label_centered(world, cx, px_y + 13 * u, if g.new_best { "New best!" } else { "" }, lc(0x7ce8ff, true));
+        termcade::label_centered(world, cx, px_y + 15 * u, if g.level + 1 < LEVELS { "Enter next   R retry   M levels" } else { "Enter levels   R retry   M levels" },
             lc(0xffffff, true));
     } else {
-        termcade::text_px_centered(world, cx, px_y + 2, "FAILED", loon::pixel(0xff5c7a), 2);
+        termcade::text_px_centered(world, cx, px_y + 2, "FAILED", loon::pixel(0xff5c7a), u);
         let reason: const u8[:] = if g.why == L_BUD { "A bud was destroyed." }
             else if g.why == L_LOST { "Something you needed burned or dissolved." }
             else { "Out of material, and nothing is changing." };
-        termcade::label_centered(world, cx, px_y + 8, reason, lc(0xdde3f5));
-        termcade::label_centered(world, cx, px_y + 10, "Enter or R retry   M levels", lc(0xffffff, true));
+        termcade::label_centered(world, cx, px_y + 7 * u, reason, lc(0xdde3f5));
+        termcade::label_centered(world, cx, px_y + 9 * u, "Enter or R retry   M levels", lc(0xffffff, true));
     }
 }
 
