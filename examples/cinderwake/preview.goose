@@ -70,15 +70,16 @@ fn preview(c: termcade::Canvas&, ms: i64) {
         }
     }
     // The ember, with a dark disc so it reads inside the swarm.
-    termcade::fill_rect(c, cx - 4, cy - 4, 9, 9, termcade::rgba(0x05060f, 150));
+    termcade::fill_rect(c, cx - 3, cy - 3, 7, 7, termcade::rgba(0x05060f, 190));
     termcade::fill_rect(c, cx - 2, cy - 2, 5, 5, termcade::rgb(0xeafcff));
     termcade::fill_rect(c, cx - 1, cy - 1, 3, 3, termcade::rgb(0x7ce8ff));
+    termcade::plot(c, cx, cy, termcade::rgb(0xffffff));
     // Halo blades.
     for b: i32 in 3 {
         let a = t * 4.0 + b * 2.094;
         let bx = cx + (cos(a) * 8.0 * min(k, 1.6)) as! i32;
         let by = cy + (sin(a) * 6.0 * min(k, 1.6)) as! i32;
-        termcade::fill_rect(c, bx - 1, by - 1, 3, 3, termcade::rgb(0xffd166));
+        termcade::fill_rect(c, bx - 1, by - 1, 2, 2, termcade::rgb(0xffd166));
     }
     // HUD hint.
     termcade::fill_rect(c, 0, 0, w, 3, termcade::rgba(0x05060f, 170));

@@ -119,13 +119,13 @@ fn draw_pickups(g: const Game&, c: termcade::Canvas&, cam: Cam) {
                 blot(c, cam, x, y, 1, 1, pix(if lit { 0xe8fffb } else { 0x7ceee0 }));
             },
             1 => {
-                blot(c, cam, x, y, 5, 5, pixa(0x05060f, 150));
+                blot(c, cam, x, y, 3, 3, pixa(0x05060f, 150));
                 blot(c, cam, x, y, 3, 1, pix(0xff5c7a));
                 blot(c, cam, x, y, 1, 3, pix(0xff5c7a));
                 blot(c, cam, x, y, 1, 1, pix(0xffffff));
             },
             _ => {
-                circle(c, cam, x, y, (3 + blink) * FP, pixa(0xffd166, 200));
+                circle(c, cam, x, y, (2 + blink) * FP, pixa(0xffd166, 200));
                 blot(c, cam, x, y, 3, 3, pix(0xffd166));
                 blot(c, cam, x, y, 1, 1, pix(0xffffff));
             },
@@ -144,8 +144,8 @@ fn draw_mines(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         if row.shot.kind != 1 || !on_screen(c, cam, x, y, 4) { continue; }
         let armed = row.shot.life < 870;
         let pulse = ((c.ms / 220) % 2) as i32;
-        if armed { circle(c, cam, x, y, (3 + pulse) * FP, pixa(0x9be86a, 110)); }
-        blot(c, cam, x, y, 4, 4, pixa(0x05060f, 160));
+        if armed { circle(c, cam, x, y, (2 + pulse) * FP, pixa(0x9be86a, 110)); }
+        blot(c, cam, x, y, 5, 5, pixa(0x05060f, 140));
         blot(c, cam, x, y, 3, 3, pix(if armed { 0xb8ff7a } else { 0x5b8a3a }));
         blot(c, cam, x, y, 1, 1, pix(0xffffff));
     }
@@ -190,7 +190,7 @@ fn draw_foe(c: termcade::Canvas&, cam: Cam, body: Body, foe: Foe, ms: i64) {
         },
         SPORE => {
             let swell = ((ms / 260 + foe.seed) % 2) as i32;
-            blot(c, cam, x, y, 6 + swell, 6 + swell, pixa(0x7fe05a, 70));
+            blot(c, cam, x, y, 6 + swell, 6 + swell, pixa(0x05060f, 110));
             blot(c, cam, x, y, 5, 5, pix(if white { 0xffffff } else { 0x6fcf4a }));
             blot(c, cam, x, y, 3, 3, pix(if white { 0xffffff } else { 0xc4ff9a }));
         },
@@ -252,9 +252,9 @@ fn draw_spits(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         let o = emden::next(g.world, cursor, row);
         if o.status != emden::Status.Ok { break; }
         if !on_screen(c, cam, row.body.x, row.body.y, 3) { continue; }
-        blot(c, cam, row.body.x, row.body.y, 5, 5, pixa(0x05060f, 200));
-        blot(c, cam, row.body.x, row.body.y, 4, 4, pix(0xff2fa8));
-        blot(c, cam, row.body.x, row.body.y, 2, 2, pix(0xfff0fa));
+        blot(c, cam, row.body.x, row.body.y, 5, 5, pixa(0x05060f, 170));
+        blot(c, cam, row.body.x, row.body.y, 3, 3, pix(0xff2fa8));
+        blot(c, cam, row.body.x, row.body.y, 1, 1, pix(0xfff0fa));
     }
 }
 
@@ -279,10 +279,10 @@ fn draw_player(g: const Game&, c: termcade::Canvas&, cam: Cam) {
     let y = r.py;
     if r.phase == Phase.Dead { return; }
     let blink = r.iframes > 0 && r.dash_t == 0 && ((r.ticks / 3) % 2) == 0;
-    // A dark disc and a bright rim keep the player readable inside any swarm.
-    blot(c, cam, x, y, 11, 11, pixa(0x05060f, 150));
-    blot(c, cam, x, y, 9, 9, pixa(0x05060f, 120));
-    circle(c, cam, x, y, 6 * FP, pixa(0x7ce8ff, if r.dash_t > 0 { 255 } else { 150 }));
+    // A one pixel dark outline and a bright core keep the player readable inside any swarm,
+    // at about the size of its hitbox (PLAYER_R is under two pixels).
+    blot(c, cam, x, y, 7, 7, pixa(0x05060f, 190));
+    if r.dash_t > 0 { circle(c, cam, x, y, 5 * FP, pixa(0x7ce8ff, 255)); }
     // Halo blades.
     if r.lv[U_HALO] > 0 {
         let evolved = r.lv[U_HALO + U_EVOLVE] > 0;
@@ -293,17 +293,16 @@ fn draw_player(g: const Game&, c: termcade::Canvas&, cam: Cam) {
             let a = (r.halo_a >> 4) + b * 256 / blades;
             let bx = x + cos_a(a) * radius / 1024;
             let by = y + sin_a(a) * radius / 1024;
-            blot(c, cam, bx, by, 5, 5, pixa(0xff8a3d, 90));
-            blot(c, cam, bx, by, 3, 3, pix(if evolved { 0xffd166 } else { 0xffe9a8 }));
-            blot(c, cam, bx, by, 1, 1, pix(0xffffff));
+            blot(c, cam, bx, by, 4, 4, pixa(0xff8a3d, 100));
+            blot(c, cam, bx, by, 2, 2, pix(if evolved { 0xffd166 } else { 0xffe9a8 }));
         }
     }
     let flash = r.hurt > 8;
     let body: u32 = if flash { 0xff6677 } else if blink { 0x7ce8ff } else { 0xeafcff };
-    blot(c, cam, x, y, 7, 7, pix(if flash { 0xff6677 } else { 0xffffff }));
     blot(c, cam, x, y, 5, 5, pix(body));
     blot(c, cam, x, y, 3, 3, pix(if flash { 0xffd0d8 } else { 0x7ce8ff }));
-    blot(c, cam, x + r.face_x * 2 * FP, y + r.face_y * 2 * FP, 1, 1, pix(0xffffff));
+    blot(c, cam, x, y, 1, 1, pix(0xffffff));
+    blot(c, cam, x + r.face_x * 3 * FP, y + r.face_y * 3 * FP, 1, 1, pix(0xffffff));
 }
 
 fn draw_effects(g: const Game&, c: termcade::Canvas&, cam: Cam) {
