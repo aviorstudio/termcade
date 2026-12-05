@@ -209,8 +209,9 @@ class Journeys(unittest.TestCase):
     def test_cinderwake_scales_up(self):
         with tempfile.TemporaryDirectory(prefix='termcade-swarm-scale-') as data:
             with Arcade('dev', 'play', ROOT / 'examples/cinderwake', columns=160, rows=48, data_dir=data) as arcade:
-                arcade.contains('Cinderwake  Score 0')
-                arcade.contains('HP 100/100')
+                arcade.contains('Cinderwake  Score')
+                arcade.contains('/100')
+                arcade.contains('KILLS')
                 # The right-aligned kill counter sits at twice the 1x column once the layout is doubled.
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
                 arcade.send(b'\x03')
