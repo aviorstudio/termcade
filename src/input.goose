@@ -26,6 +26,53 @@ struct Input {
     // crisp taps and hold-to-repeat should step once per event (`steps`) instead of timing a hold.
     steps:    u8[8] = [0; 8],
     inferred: bool  = false,
+    // The pointer, for games that want a mouse (always optional: a terminal without mouse
+    // reporting simply never sets `pointer_seen`). `pointer_x` and `pointer_y` are logical canvas
+    // pixels, the same coordinates `draw` uses at any layer mode and zoom: the pixel at the
+    // middle of the terminal cell under the pointer (a cell is one pixel wide and two tall at
+    // 1x), -1 before the first report. `pointer_inside` is false over the status rows or the
+    // margin around a Board game. `pointer_held`, `pointer_pressed` and `pointer_released` are
+    // PointerButton bits like `held`; the edges are those seen since the previous tick, so a
+    // click shorter than a tick still registers once. `wheel` is the net scroll this tick (up is
+    // positive). Replays never carry the pointer. Turn timing games do not receive it.
+    pointer_x:        i32  = -1,
+    pointer_y:        i32  = -1,
+    pointer_inside:   bool = false,
+    pointer_seen:     bool = false,
+    pointer_held:     u32  = 0,
+    pointer_pressed:  u32  = 0,
+    pointer_released: u32  = 0,
+    wheel:            i32  = 0,
+    // The drawing area in logical pixels (`Canvas.width` and `height`), so a game can lay out
+    // clickable controls the same way `draw` does. Zero before the first tick.
+    view_w: i32 = 0,
+    view_h: i32 = 0,
+}
+
+enum PointerButton { Left, Middle, Right }
+
+fn pointer_bit(button: PointerButton) -> u32 {
+    return match button { Left => 1, Middle => 2, Right => 4 };
+}
+
+fn pointer_down(input: const Input&, button: PointerButton) -> bool { return (input.pointer_held & pointer_bit(button)) != 0; }
+fn pointer_pressed(input: const Input&, button: PointerButton) -> bool { return (input.pointer_pressed & pointer_bit(button)) != 0; }
+fn pointer_released(input: const Input&, button: PointerButton) -> bool { return (input.pointer_released & pointer_bit(button)) != 0; }
+
+// Where the pointer is in the game's drawing area, given its terminal cell. `x0` and `y0` are
+// the cell of the area's top-left pixel and `scale` its zoom. Returns the logical pixel at the
+// middle of the cell (so a tile test lands on the cell's own tile) and whether it is inside
+// the `width` x `height` pixel area.
+fn pointer_pixel(cell_x: i32, cell_y: i32, x0: i32, y0: i32, scale: i32, width: i32, height: i32) -> i32, i32, bool {
+    let device_x = cell_x - x0;
+    let device_y = (cell_y - y0) * 2 + 1;
+    let px = if device_x < 0 { -1 - (-device_x - 1) / scale } else { device_x / scale };
+    let py = if device_y < 0 { -1 - (-device_y - 1) / scale } else { device_y / scale };
+    return px, py, device_x >= 0 && device_y >= 0 && px < width && py < height;
+}
+
+fn pointer_button_of(button: loon_terminal::MouseButton) -> u32 {
+    return match button { Left => 1, Middle => 2, Right => 4, _ => 0 };
 }
 
 fn bit(button: Button) -> u32 {
