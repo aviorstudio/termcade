@@ -161,6 +161,7 @@ LIBRARY = [
     ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
     ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
     ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
+    ('Wardline', 'Tower defense', 'Wardline  Score'),
 ]
 
 
@@ -344,6 +345,41 @@ class Journeys(unittest.TestCase):
                 arcade.contains('KILLS')
                 # The right-aligned kill counter sits at twice the 1x column once the layout is doubled.
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_wardline_from_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-wardline-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            choose(arcade, 4)
+            arcade.send(b'\r')
+            arcade.contains('Wardline  Score')
+            arcade.contains('GOLD')
+            arcade.contains('LIVES 20')
+            # Pick the Bolt tower, move the cursor and build with Space; gold drops and the tower row shows.
+            arcade.send(b'2')
+            arcade.send(b'd')
+            arcade.send(b' ')
+            arcade.contains('GOLD  13')
+            arcade.send(b'u')
+            arcade.send(b'n')
+            arcade.contains('WAVE 1/20')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Wardline')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_wardline_mouse_click_builds(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-wardline-mouse-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/wardline', columns=120, rows=36, data_dir=data) as arcade:
+                arcade.contains('Wardline  Score')
+                arcade.send(b'2')
+                # SGR press and release on a field cell (column 21, row 8 are 1-based).
+                arcade.send(b'\x1b[<0;21;8M')
+                arcade.send(b'\x1b[<0;21;8m')
+                arcade.contains('GOLD  13')
                 arcade.send(b'\x03')
                 arcade.restored()
 

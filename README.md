@@ -17,7 +17,7 @@ On Windows, unpack the ZIP and run `termcade.exe`. Keep the versioned toolkit fi
 
 A start-up splash shows the TERMCADE letters assembling above the Avior Studio name and holds there until you press a key (a key during the intro jumps to the held frame; the key is not passed on), then glides into the Library. Skip it with `termcade --no-splash` or `TERMCADE_NO_SPLASH=1`; it also never plays on terminals smaller than 78x22.
 
-Termcade opens to the Library, a pixel-art screen with all four bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
+Termcade opens to the Library, a pixel-art screen with all five bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
 
 ## Build from source
 
@@ -71,6 +71,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | [Glyphstorm](examples/glyphstorm) | Typing defense | Lock onto falling words, type them apart, break shields, chain streaks and survive a boss every wave. |
 | [Hollowrun](examples/hollowrun) | Cave flyer | Hop through endless caves on a three-hit hull, grab power-ups, graze walls for multipliers and race the Daily ghost. |
 | [Cinderwake](examples/cinderwake) | Swarm survival | Ten minute run: auto-fire, dash, weapon evolutions, wardens and a final boss against a thousand enemies. |
+| [Wardline](examples/wardline) | Tower defense | Twenty waves on an open field: your towers are the maze. Wall, Bolt, Mortar, Frost, Arc and Lance, upgrades, flyers, splitters, armor and a boss every fifth wave. |
 | [Starter](examples/starter) | Scaffold | The `dev new` scaffold: collect orbs with held keys. |
 
 | Game | Controls |
@@ -79,6 +80,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | Glyphstorm | A to Z type, Space for boss phrases, Tab or Backspace drops the lock, Enter starts and continues. |
 | Hollowrun | Tap Space, Z or Up to hop (hold to climb), X dash, Left and Right pick Run or Daily, Enter or Space launches and retries. |
 | Cinderwake | Arrows or WASD move, Space, Z or X dash, Left and Right then Enter or 1 to 3 pick upgrades. |
+| Wardline | Arrows or WASD move the cursor, 0 to 6 or Tab pick a tower, Space or Enter build (or upgrade a tower under the cursor), U upgrade, X sell, N call the next wave early, P or Esc pause. Mouse is optional: hover moves the cursor, click builds, selects or presses panel buttons, right click inspects, the wheel switches tower. |
 
 ### Downstack
 
@@ -110,3 +112,11 @@ mise run test
 ```
 
 The tests cover input, timing, effects, every bundled game's rules, the scaffold and example replays, and real terminal behavior on Linux and macOS, including opening each game from the Library. `mise run fmt` formats the Goose sources.
+
+### Wardline
+
+Wardline is a tower defense on an open 30x16 field. Enemies enter at the west gate and walk to the keep in the east along a flow field that is recomputed on every placement, so your towers (and cheap Walls) are the maze. A placement that would seal the route, sit on a rock, the gate or an enemy is refused with a red flash and a message. Towers: Wall (shapes the route), Bolt (rapid homing shots, weak against armor), Mortar (lobbed ground splash, cannot hit flyers), Frost (slows everything in range), Arc (chain lightning) and Lance (a piercing beam that ignores armor). Each of the five can be upgraded three times and sold for 70% of what you put in. Enemies: Grunts, fast Swarmers, armored Brutes, Splitters, Flyers that ignore the maze and a Colossus boss with escorts every fifth wave; the twentieth wave ends the run. Kills pay bounties, a cleared wave pays a bonus with interest, and calling the next wave early during the countdown pays the unused seconds. Twenty lives; leaks cost 1, a Brute 2 and the Colossus 10. The score is waves cleared, kills, lives left and a win bonus. Keyboard and mouse both work; `Input` carries the pointer (see below). Layers: the field is Sextant, projectiles and sparks are Braille, and the panel is HalfBlock. A tile is 2 to 5 pixels depending on the terminal, and bigger tiles add barrels, level pips and health bars. `examples/wardline/replay.txt` is a keyboard run played by `examples/wardline/bot.goose` (rebuild it with `goose run --offline --debug tests/wardline.goose -- --record examples/wardline/replay.txt`); `goose run --offline tests/wardline.goose -- --bot 42 x 0 1` plays a full run with the build bot and prints a line per cleared wave. Enemy hit points grow 23% per wave and each wave after the fourth brings 10% more bodies; the bot that only builds towers and spends everything wins with lives to spare, while the Colossus at wave 5 punishes a defence made only of Bolts (armor 5). The simulation is Emden throughout (enemies, towers, shots, particles), with Emden's `Spatial` index for range queries and tower lookups and `despawn_many` for bulk removal.
+
+### Pointer input
+
+`Input` also carries an optional mouse for any game: `pointer_x` and `pointer_y` are canvas pixels (the cell under the pointer, at any layer mode and zoom), `pointer_inside`, `pointer_held`, `pointer_pressed` and `pointer_released` (PointerButton bits, edges accumulate between ticks), `wheel`, and `view_w` and `view_h` so a game can lay clickable controls out as `draw` does. Terminals enable hover reporting; terminals without a mouse never set `pointer_seen`. Replays never carry the pointer. `GameInfo.pause_key` lets P pause and resume.

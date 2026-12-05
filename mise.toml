@@ -60,6 +60,8 @@ run = [
   "goose check --offline tests/hollowrun_autoplay.goose",
   "goose check --offline examples/cinderwake/main.goose",
   "goose check --offline tests/cinderwake.goose",
+  "goose check --offline examples/wardline/main.goose",
+  "goose check --offline tests/wardline.goose",
 ]
 
 [tasks."test:unit"]
@@ -69,6 +71,7 @@ run = [
   "goose run --offline --debug tests/glyphstorm.goose",
   "goose run --offline --debug tests/hollowrun.goose",
   "goose run --offline --debug tests/cinderwake.goose",
+  "goose run --offline --debug tests/wardline.goose",
 ]
 
 [tasks."test:security"]

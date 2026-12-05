@@ -67,7 +67,7 @@ fn scaffold(requested: const u8[:]) -> i32 {
     if !termcade_platform::new_dir(slug) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
     let source = str("import termcade from \"./.termcade-sdk\";\n",
         "import loon from \"nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb\";\n",
-        "import emden from \"aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee\";\n",
+        "import emden from \"aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
         "    let base = starter::info();\n",

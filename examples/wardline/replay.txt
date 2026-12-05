@@ -1,0 +1,2 @@
+# Run played by examples/wardline/bot.goose: builds a tower line by keyboard through the first waves.
+ - '2 R - R - R - D A 21- '4 - R - R - R - R - U A 18- '3 - R - R A 25- L - L - L - L - L - L - D 'u 1755- '2 - R A 926- 'u 180- R - R - R - U 'u 171- '6 - L - L - L - L - L - L - L - U - U A 1000- '5 - R - R - R A 112- '2 - L - L - L - D A 50- '3 - R - U A 1135- L - D 'u 86- R - R - R - R - R - R - R - R - R - D 'u 280- L - L - L - L - L - L - L - L - L - U - U 'u 698- R - R - R 'u 203- '6 - R A 385-

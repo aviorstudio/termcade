@@ -187,6 +187,8 @@ struct GameInfo {
     // Optional pixel layers; none means one HalfBlock layer over the whole game area.
     layers:      LayerSpec[MAX_LAYERS] = [LayerSpec { .. }; MAX_LAYERS],
     layer_count: i32                   = 0,
+    // Whether P also pauses and resumes (Esc always pauses). Off for games that read typed letters.
+    pause_key: bool = false,
 }
 
 fn valid(info: GameInfo) -> bool {
