@@ -77,11 +77,13 @@ let KINDS: Kind[7] = [
     Kind { hp: 22, speed: 13, radius: 170, damage: 8, xp: 3, size: 5 },
     Kind { hp: 4, speed: 31, radius: 100, damage: 4, xp: 1, size: 3 },
     Kind { hp: 11, speed: 17, radius: 130, damage: 6, xp: 5, size: 4 },
-    Kind { hp: 520, speed: 13, radius: 330, damage: 20, xp: 80, size: 10 },
-    Kind { hp: 4600, speed: 9, radius: 580, damage: 28, xp: 400, size: 18 },
+    Kind { hp: 300, speed: 13, radius: 330, damage: 20, xp: 80, size: 10 },
+    Kind { hp: 5000, speed: 9, radius: 580, damage: 28, xp: 400, size: 18 },
 ];
 
 const PLAYER_R: i32 = 118;
+
+let KILLERS: const u8[:][8] = ["a gnat swarm", "a ram", "a spore", "a bud", "a spitter", "the Warden", "the Hollow Crown", "a bullet"];
 
 // Upgrade ids. 0-3 weapons, 4-11 stats, 12-15 evolutions of the weapon at the same index.
 const U_SPARK:   i32 = 0;
@@ -164,6 +166,7 @@ struct Run {
     dash_dy: i32  = 0,
     regen:   i32  = 0,
     god:     bool = false,
+    killer:  i32  = 0,
     nova_r:  i32  = 0,
     nova_x:  i32  = 0,
     nova_y:  i32  = 0,
@@ -184,6 +187,7 @@ struct Run {
     seed_t:    i32    = 0,
     halo_a:    i32    = 0,
     spawn_t:   i32    = 0,
+    budget:    i32    = 0,
     surge_at:  i32    = 0,
     elites:    i32    = 0,
     boss:      i32    = 0,
@@ -227,7 +231,7 @@ fn stores() -> Stores {
 fn has(game: const Game&, id: i32) -> bool { return game.run.lv[id] > 0; }
 
 // Level-ups needed: xp to go from `level` to `level + 1`.
-fn xp_need(level: i32) -> i32 { return 9 + level * 7 + level * level / 2; }
+fn xp_need(level: i32) -> i32 { return (8 + 6 * level + level * level / 3 + level * level * level / 40) * 17 / 10; }
 
 fn seconds(game: const Game&) -> i32 { return game.run.ticks / TICKS_PER_SECOND; }
 

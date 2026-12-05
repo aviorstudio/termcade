@@ -8,7 +8,9 @@ import std;
 import math;
 
 fn new_run(seed: u64, owner: u64) -> Run {
-    return Run { rng: termcade::rng(seed), seed: seed, owner: owner, banner: termcade::Tween { .. }, ended: termcade::Tween { .. }, .. };
+    var run = Run { rng: termcade::rng(seed), seed: seed, owner: owner, banner: termcade::Tween { .. }, ended: termcade::Tween { .. }, .. };
+    run.lv[U_SPARK] = 1;
+    return run;
 }
 
 fn new_world(owner: u64) -> emden::World<Stores> {
@@ -47,13 +49,13 @@ fn announce(g: Game&, id: i32, ticks: i32) {
 fn roll(g: Game&, n: i32) -> i32 { return termcade::below(g.run.rng, n); }
 
 fn scaled_hp(kind: i32, sec: i32) -> i32 {
-    return max(1, KINDS[kind].hp * (100 + sec * 3 / 10) / 100);
+    return max(1, KINDS[kind].hp * (100 + sec * 6 / 5 + sec * sec / 260) / 100);
 }
 
 // Add one enemy. Returns false when the world is full.
 fn spawn_foe(g: Game&, kind: i32, x: i32, y: i32, vx: i32 = 0, vy: i32 = 0) -> bool {
     let sec = seconds(g);
-    let hp = if kind == WARDEN { KINDS[kind].hp * (100 + 70 * g.run.elites) / 100 } else { scaled_hp(kind, sec) };
+    let hp = if kind == WARDEN { KINDS[kind].hp * (100 + 80 * g.run.elites) / 100 } else if kind == CROWN { KINDS[kind].hp } else { scaled_hp(kind, sec) };
     let foe = Foe { kind: kind, hp: hp, flash: 0, state: 0, timer: 30 + roll(g, 60), aim_x: 0, aim_y: 0,
         seed: roll(g, 1024), cool: 0 };
     let row = FoeRow { body: Body { x: clamp(x, 128, WORLD_UW - 128), y: clamp(y, 128, WORLD_UH - 128), vx: vx, vy: vy }, foe: foe };
@@ -116,8 +118,11 @@ fn spawn_surge(g: Game&, kind: i32, count: i32, distance: i32) {
     }
 }
 
-// How many gnats the director wants alive after `sec` seconds: a slow start and a steep late climb.
-fn want_gnats(sec: i32) -> i32 { return min(1020, 8 + sec * sec / 330 + sec * 7 / 20); }
+// Gnats arrive at a rate that climbs with the clock, in hundredths of a gnat per tick, until
+// `want_gnats` are alive. Kill them faster than they arrive and the field thins; fall behind
+// and the swarm builds toward a thousand.
+fn gnat_rate(sec: i32) -> i32 { return 3 + sec * 10 / 100 + sec * sec / 1500; }
+fn want_gnats(sec: i32) -> i32 { return 1020; }
 fn want_rams(sec: i32) -> i32 { return clamp((sec - 30) / 12, 0, 26); }
 fn want_spores(sec: i32) -> i32 { return clamp((sec - 60) / 16, 0, 16); }
 fn want_spitters(sec: i32) -> i32 { return clamp((sec - 90) / 14, 0, 22); }
@@ -133,9 +138,13 @@ fn director(g: Game&) {
     let sec = seconds(g);
     let t = r.ticks;
     if t < 60 { return; }
-    if t % 6 == 0 && r.counts[GNAT] < want_gnats(sec) {
-        spawn_flock(g, GNAT, min(24, 2 + (want_gnats(sec) - r.counts[GNAT]) / 5));
+    r.budget += gnat_rate(sec);
+    if r.budget >= 600 && r.counts[GNAT] < want_gnats(sec) {
+        let flock = min(r.budget / 100, 24);
+        r.budget -= flock * 100;
+        spawn_flock(g, GNAT, flock);
     }
+    if r.budget > 3000 { r.budget = 3000; }
     if t % 90 == 0 && r.counts[RAM] < want_rams(sec) { spawn_flock(g, RAM, 1 + sec / 200); }
     if t % 140 == 0 && r.counts[SPORE] < want_spores(sec) { spawn_flock(g, SPORE, 1 + sec / 240); }
     if t % 150 == 0 && r.counts[SPITTER] < want_spitters(sec) { spawn_flock(g, SPITTER, 1 + sec / 220); }

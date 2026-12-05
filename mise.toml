@@ -52,11 +52,16 @@ run = [
   "goose check --offline examples/starter/main.goose",
   "goose check --offline examples/downstack/main.goose",
   "goose check --offline tests/downstack_autoplay.goose",
+  "goose check --offline examples/cinderwake/main.goose",
+  "goose check --offline tests/cinderwake.goose",
 ]
 
 [tasks."test:unit"]
-description = "Check input, timing, effects and Downstack rules headlessly"
-run = "goose run --offline --debug tests/core.goose"
+description = "Check input, timing, effects, Downstack rules and Cinderwake headlessly"
+run = [
+  "goose run --offline --debug tests/core.goose",
+  "goose run --offline --debug tests/cinderwake.goose",
+]
 
 [tasks."test:security"]
 description = "Check local project path and overwrite boundaries"

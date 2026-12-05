@@ -31,7 +31,7 @@ fn mask_of(dx: i32, dy: i32) -> u32 {
 }
 
 // How bad standing at (x, y) is: nearby foes by damage and closeness, bullets, walls.
-fn danger(g: const Game&, x: i32, y: i32) -> i32 {
+fn danger(g: const Game&, x: i32, y: i32, chargers: i32[:]) -> i32 {
     let r .= g.run;
     var total: i32 = 0;
     let reach = 20 * FP;
@@ -53,6 +53,16 @@ fn danger(g: const Game&, x: i32, y: i32) -> i32 {
             }
         }
     }
+    // Stay off the lane of anything that is winding up a charge.
+    for c in chargers {
+        if c < 0 { continue; }
+        let m .= r.mobs[c];
+        let dx = x - m.b.x;
+        let dy = y - m.b.y;
+        let along = (dx * m.f.aim_x + dy * m.f.aim_y) / 1024;
+        let across = abs(dx * m.f.aim_y - dy * m.f.aim_x) / 1024;
+        if along > -3 * FP && along < 60 * FP && across < 9 * FP { total += 140; }
+    }
     let n = r.spits.len as i32;
     for i in n {
         let s .= r.spits[i];
@@ -67,8 +77,8 @@ fn danger(g: const Game&, x: i32, y: i32) -> i32 {
 fn pick_target(g: const Game&) -> i32, i32, bool {
     let r .= g.run;
     var best: i32 = 60 * FP;
-    var tx: i32 = 0;
-    var ty: i32 = 0;
+    var tx:   i32 = 0;
+    var ty:   i32 = 0;
     var found = false;
     let n = r.picks.len as i32;
     for i in n {
@@ -80,11 +90,9 @@ fn pick_target(g: const Game&) -> i32, i32, bool {
     return tx, ty, found;
 }
 
-const ORDER: i32[17] = [14, 13, 12, 11, 1, 2, 0, 3, 5, 4, 8, 11 + 5, 7, 6, 10, 9, 16];
-
 fn upgrade_rank(id: i32) -> i32 {
     let prefs: i32[17] = [12, 13, 14, 15, 1, 2, 5, 0, 4, 8, 11, 3, 7, 6, 10, 9, 16];
-    for i in 17 { if prefs[i] == id { return 17 - i; } }
+    for i in 17 { if prefs[i] == id { return 17 - i as i32; } }
     return 0;
 }
 
@@ -94,7 +102,7 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
     let r .= g.run;
     if r.phase == Phase.Choosing {
         if r.lock > 0 { return Press { mask: 0, key: 0 }; }
-        var best: i32 = 0;
+        var best:      i32 = 0;
         var best_rank: i32 = -1;
         for k: i32 in r.choices {
             let rank = upgrade_rank(r.choice[k]);
@@ -109,13 +117,24 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
     if bot.since >= 4 {
         bot.since = 0;
         let tx, ty, found = pick_target(g);
-        var best: i32 = 1000000000;
+        var chargers: i32[12] = [-1; 12];
+        var seen:     i32     = 0;
+        let count = r.mobs.len as i32;
+        for j in count {
+            let m .= r.mobs[j];
+            if seen < 12 && !m.dead && ((m.f.kind == RAM && (m.f.state == 1 || m.f.state == 2)) || (m.f.kind == WARDEN && m.f.state == 2)) {
+                chargers[seen] = j;
+                seen++;
+            }
+        }
+        var best:    i32 = 1000000000;
         var heading: i32 = 8;
         for h: i32 in 9 {
-            let speed = 56 * 10;
-            let x = clamp(r.px + DX[h] * speed * (if DX[h] != 0 && DY[h] != 0 { 181 } else { 256 }) / 256, 0, WORLD_UW);
-            let y = clamp(r.py + DY[h] * speed * (if DX[h] != 0 && DY[h] != 0 { 181 } else { 256 }) / 256, 0, WORLD_UH);
-            var score = danger(g, x, y) * 4;
+            let speed: i32 = 56 * 10;
+            let diag:  i32 = if DX[h] != 0 && DY[h] != 0 { 181 } else { 256 };
+            let x:     i32 = clamp(r.px + DX[h] * speed * diag / 256, 0, WORLD_UW);
+            let y:     i32 = clamp(r.py + DY[h] * speed * diag / 256, 0, WORLD_UH);
+            var score = danger(g, x, y, chargers[..]) * 4;
             if found { score += hypot(tx - x, ty - y) / 24; }
             if h == bot.heading { score -= 6; }
             // Stay out of the corners and lean toward the middle of the arena.
@@ -126,7 +145,7 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
         bot.heading = heading;
         mask = mask_of(DX[heading], DY[heading]);
         // Dash out of a crush.
-        if r.dash_cd == 0 && danger(g, r.px, r.py) > 700 { mask |= termcade::bit(termcade::Button.A); }
+        if r.dash_cd == 0 && danger(g, r.px, r.py, chargers[..]) > 700 { mask |= termcade::bit(termcade::Button.A); }
     } else {
         mask &= ~termcade::bit(termcade::Button.A);
     }
@@ -134,7 +153,7 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
 }
 
 // Play `limit` ticks (or until the run ends) from a fresh game. `presses` records every tick.
-fn autoplay(g: Game&, limit: i32, presses: Press[>..]&) {
+fn autoplay(g: Game&, limit: i32, presses: Press[>..]&, trace: bool = false) {
     var bot = Bot { .. };
     var previous: u32 = 0;
     for _ in limit {
@@ -142,17 +161,20 @@ fn autoplay(g: Game&, limit: i32, presses: Press[>..]&) {
         // The grid is only valid after a tick has run; the bot reads the previous tick's state.
         let press = think_bot(g, bot, previous);
         var input = termcade::Input { .. };
-        if press.key != 0 { termcade::type_char(input, press.key as i64); }
+        if press.key != 0 { termcade::type_char(input, press.key); }
         input = termcade::tick_input(press.mask, previous, input);
         previous = press.mask;
         step(g, input);
         presses.push(press);
+        if trace && g.run.ticks % 3600 == 0 && press.key == 0 {
+            print("t ", g.run.ticks / 60, " kills ", g.run.kills, " level ", g.run.level, " foes ", total_foes(g), " hp ", g.run.hp, "/", g.run.max_hp, " lv ", g.run.lv);
+        }
     }
 }
 
 fn encode(presses: const Press[:], out: u8[>..]&) {
     var count: i64 = 0;
-    var held: u32 = 0;
+    var held:  u32 = 0;
     for press in presses {
         if press.key != 0 {
             if count > 0 { termcade::format_run(count, held, "", out); }

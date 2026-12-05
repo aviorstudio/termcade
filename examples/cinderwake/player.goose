@@ -147,8 +147,8 @@ fn weapon_spark(g: Game&) {
     if target < 0 { r.spark_t = 4; return; }
     let evolved = r.lv[U_SPARK + U_EVOLVE] > 0;
     let count = if evolved { 6 } else { 1 + level / 2 + (if level == 5 { 0 } else { 0 }) };
-    let damage = dmg_scale(g, if evolved { 11 } else { 5 + level });
-    r.spark_t = if evolved { interval(g, 15) } else { interval(g, 36 - 3 * level) };
+    let damage = dmg_scale(g, if evolved { 9 } else { 5 + level });
+    r.spark_t = if evolved { interval(g, 15) } else { interval(g, 30 - 3 * level) };
     let m .= r.mobs[target];
     let ux, uy = aim(m.b.x - r.px, m.b.y - r.py, 200);
     let pierce: i32 = (if level >= 3 { 1 } else { 0 }) + (if evolved { 2 } else { 0 });
@@ -167,7 +167,7 @@ fn weapon_halo(g: Game&) {
     r.halo_a = (r.halo_a + 50 + level * 5) & 4095;
     let blades = if evolved { 8 } else { 1 + level };
     let radius = (12 + level + 2 * r.lv[U_REACH] + (if evolved { 6 } else { 0 })) * FP;
-    let damage = dmg_scale(g, (if evolved { 9 } else { 3 }) + level);
+    let damage = dmg_scale(g, (if evolved { 5 } else { 2 }) + level);
     for b: i32 in blades {
         let a = (r.halo_a >> 4) + b * 256 / blades;
         let bx = r.px + cos_a(a) * radius / 1024;
@@ -185,7 +185,7 @@ fn weapon_halo(g: Game&) {
                     if m.f.cool == 0 && !m.dead && dx * dx + dy * dy < reach * reach {
                         let kx, ky = aim(m.b.x - r.px, m.b.y - r.py, 22);
                         hit_foe(g, j, damage, kx, ky);
-                        m.f.cool = 9;
+                        m.f.cool = 14;
                     }
                     j = g.grid.link[j];
                 }
@@ -247,11 +247,11 @@ fn weapon_seeds(g: Game&) {
     r.seed_t--;
     if r.seed_t > 0 { return; }
     let evolved = r.lv[U_SEEDS + U_EVOLVE] > 0;
-    let cap = 3 + level + (if evolved { 3 } else { 0 });
-    r.seed_t = if evolved { interval(g, 70) } else { interval(g, 176 - 18 * level) };
+    let cap = 2 + level + (if evolved { 2 } else { 0 });
+    r.seed_t = if evolved { interval(g, 100) } else { interval(g, 220 - 22 * level) };
     if r.mines >= cap { return; }
-    let radius = 15 + 2 * level + 2 * r.lv[U_REACH] + (if evolved { 8 } else { 0 });
-    let damage = dmg_scale(g, (if evolved { 34 } else { 18 }) + 6 * level);
+    let radius = 13 + level + r.lv[U_REACH] + (if evolved { 4 } else { 0 });
+    let damage = dmg_scale(g, (if evolved { 22 } else { 12 }) + 4 * level);
     spawn_shot(g, 1, r.px - r.pvx * 3, r.py - r.pvy * 3, 0, 0, damage, 900, radius);
     burst(g, r.px, r.py, 4, 0x9be86a, 0xe6ffc0, 0.4, 16);
 }
@@ -389,7 +389,7 @@ fn update_spits(g: Game&) {
         let dx = s.b.x - r.px;
         let dy = s.b.y - r.py;
         if dx * dx + dy * dy < reach * reach && r.iframes == 0 && r.dash_t == 0 {
-            hurt(g, s.s.damage);
+            hurt(g, s.s.damage, 7);
             s.gone = true;
         }
     }

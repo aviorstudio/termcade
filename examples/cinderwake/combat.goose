@@ -102,16 +102,18 @@ fn blast(g: Game&, x: i32, y: i32, radius: i32, damage: i32, knock: i32) {
 }
 
 // Hurt the player. Dashing and recent hits grant invulnerability.
-fn hurt(g: Game&, damage: i32) {
+fn hurt(g: Game&, damage: i32, source: i32) {
     let r .= g.run;
     if r.iframes > 0 || r.dash_t > 0 || r.phase != Phase.Playing { return; }
-    if !r.god { r.hp -= damage; }
+    let scaled = damage * (100 + seconds(g) / 6) / 100;
+    if !r.god { r.hp -= scaled; }
+    r.killer = source;
     r.iframes = 50;
     r.hurt = 14;
-    termcade::fx_shake(g.fx, min(3.0, 1.2 + damage / 14.0), 12);
+    termcade::fx_shake(g.fx, min(3.0, 1.2 + scaled / 14.0), 12);
     termcade::fx_flash(g.fx, 0xff2244, 70, 10);
-    termcade::fx_freeze(g.fx, if damage >= 14 { 4 } else { 2 });
-    add_pop(g, r.px, r.py, damage, 0xff6677);
+    termcade::fx_freeze(g.fx, if scaled >= 14 { 4 } else { 2 });
+    add_pop(g, r.px, r.py, scaled, 0xff6677);
     burst(g, r.px, r.py, 14, 0xff4466, 0xffd0d8, 1.1, 24);
     if r.hp <= 0 { die(g); }
 }
@@ -271,8 +273,7 @@ fn think_warden(g: Game&, i: i32, m: Mob&, dx: i32, dy: i32, d: i32) {
         steer(m, 0, 0, 4);
         m.f.timer--;
         if m.f.timer <= 0 {
-            fire_ring(g, m.b.x, m.b.y, 20, m.f.aim_y, 30, 9);
-            fire_ring(g, m.b.x, m.b.y, 20, m.f.aim_y + 6, 22, 9);
+            fire_ring(g, m.b.x, m.b.y, 16, m.f.aim_y, 26, 8);
             m.f.aim_y += 7;
             for k: i32 in 8 {
                 let a = k * 32;
@@ -353,7 +354,8 @@ fn contact(g: Game&) {
     let r .= g.run;
     let cx = grid_column(g.grid, r.px);
     let cy = grid_row(g.grid, r.py);
-    var worst: i32 = 0;
+    var worst:      i32 = 0;
+    var worst_kind: i32 = 0;
     for ry in cy - 1..cy + 2 {
         for rx in cx - 1..cx + 2 {
             var j = grid_first(g.grid, rx, ry);
@@ -363,7 +365,7 @@ fn contact(g: Game&) {
                 let dy = m.b.y - r.py;
                 let reach = KINDS[m.f.kind].radius + PLAYER_R;
                 if !m.dead && dx * dx + dy * dy < reach * reach {
-                    worst = max(worst, KINDS[m.f.kind].damage);
+                    if KINDS[m.f.kind].damage > worst { worst = KINDS[m.f.kind].damage; worst_kind = m.f.kind; }
                     let kx, ky = aim(dx, dy, 60);
                     m.b.vx += kx;
                     m.b.vy += ky;
@@ -372,7 +374,7 @@ fn contact(g: Game&) {
             }
         }
     }
-    if worst > 0 { hurt(g, worst); }
+    if worst > 0 { hurt(g, worst, worst_kind); }
 }
 
 // Write survivors back to Emden and pay out the dead.
