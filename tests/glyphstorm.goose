@@ -516,6 +516,12 @@ fn check_presentation_events() {
     assert(termcade::valid(glyphstorm::info()));
     assert(glyphstorm::info().id == "glyphstorm");
     assert(termcade::fits(glyphstorm::info(), loon::TerminalSize { 80, 24 }));
+    // Tab and Backspace reach the game as typed 9 and 8, ordinary keys as themselves.
+    assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Tab, .. }) == 9);
+    assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Backspace, .. }) == 8);
+    assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Character, scalar: 'g', .. }) == 'g');
+    assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Character, scalar: 3, .. }) == 0);
+    assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Left, .. }) == 0);
     // Game over is reported once as complete; a score of zero before then.
     let fresh = glyphstorm::create(5, 1);
     assert(!glyphstorm::result(fresh).complete && glyphstorm::result(fresh).score == 0);

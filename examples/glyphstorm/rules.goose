@@ -294,7 +294,7 @@ fn spawn_power(core: Core&) {
     let slot = find_free(core);
     if slot < 0 { return; }
     let mask = taken_letters(core);
-    var e = Enemy { alive: true, kind: Kind.Power, x: x, y: (TOP + 3) * ONE, .. };
+    var e = Enemy { alive: true, kind: Kind.Power, x: x, y: (TOP + 4) * ONE, .. };
     var power = termcade::below(core.rng, 3);
     if core.hull <= 5 && termcade::below(core.rng, 100) < 60 { power = POWER_MEND; }
     e.power = power;
@@ -322,14 +322,14 @@ fn spawn_regular(core: Core&) -> bool {
     }
     if lane < 0 { return false; }
     let kind = roll_kind(core);
-    return spawn_enemy(core, kind, lane_x(lane), (TOP + 3) * ONE) >= 0;
+    return spawn_enemy(core, kind, lane_x(lane), (TOP + 4) * ONE) >= 0;
 }
 
 fn spawn_boss(core: Core&) {
-    if spawn_enemy(core, Kind.Boss, lane_x(3), (TOP + 3) * ONE) < 0 { return; }
+    if spawn_enemy(core, Kind.Boss, lane_x(3), (TOP + 6) * ONE) < 0 { return; }
     core.boss_out = true;
     core.bosses++;
-    emit(core, Ev.Boss, 40, TOP + 3);
+    emit(core, Ev.Boss, 40, TOP + 6);
 }
 
 fn fire_bolt(core: Core&, from: Enemy) {
@@ -341,7 +341,7 @@ fn call_escort(core: Core&) {
     let lanes: i32[4] = [0, 1, 5, 6];
     let lane = lanes[termcade::below(core.rng, 4)];
     if lane_blocked(core, lane) { return; }
-    spawn_enemy(core, Kind.Scout, lane_x(lane), (TOP + 3) * ONE);
+    spawn_enemy(core, Kind.Scout, lane_x(lane), (TOP + 4) * ONE);
 }
 
 fn spawn_interval(wave: i32) -> i32 { return max(32, 170 - 12 * wave); }
