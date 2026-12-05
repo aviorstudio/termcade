@@ -203,6 +203,9 @@ fn check_geometry() {
     assert(termcade::pick_scale(70, 44, 140, 43) == 1);
     assert(termcade::pick_scale(70, 44, 69, 22) == 0);
     assert(termcade::pick_scale(70, 44, 1000, 1000) == 8);
+    // Board games cap their zoom; Viewport games never zoom and default to a limit of one.
+    assert(termcade::pick_scale(70, 44, 1000, 1000, 2) == 2);
+    assert(info.fit == termcade::Fit.Viewport && info.max_zoom == 1);
     var seed: u64 = 0;
     assert(termcade::seed_value("18446744073709551615", seed) && !termcade::seed_value("18446744073709551616", seed));
 }

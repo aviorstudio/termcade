@@ -15,6 +15,9 @@ enum Screen { Playing, Paused, Finished }
 const GAME_TIMER = 1;
 const CATEGORIES = 4;
 const BACKGROUND = 0x090b14;
+// The largest drawable area, in pixels. Terminals beyond it get the area centred.
+const MAX_VIEW_W = 320;
+const MAX_VIEW_H = 200;
 
 struct Arcade<Game> {
     info:            GameInfo,
@@ -272,6 +275,19 @@ fn put(frame: loon::Frame&, x: i32, y: i32, text: const u8[:], style: loon::Styl
     loon::text(frame, frame.area, x, y, text, style);
 }
 
+// Quiet star dots in the margins around a Board game, so a roomy terminal looks framed
+// rather than empty. They are a function of the cell, so they never move.
+fn backdrop(frame: loon::Frame&, x0: i32, y0: i32, board_w: i32, board_rows: i32) {
+    for row: i32 in 1..frame.area.height - 1 {
+        for column: i32 in 0..frame.area.width {
+            if column >= x0 - 1 && column <= x0 + board_w && row >= y0 - 1 && row <= y0 + board_rows { continue; }
+            let h = ((column * 7919 + row * 104729 + 12345) as u64 * 2654435761) % 4294967296;
+            if (h >> 8) % 37 != 0 { continue; }
+            put(frame, column, row, if (h >> 3) % 3 == 0 { "+" } else { "·" }, text_style(if (h >> 5) % 2 == 0 { 0x2a3156 } else { 0x1c2140 }));
+        }
+    }
+}
+
 fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&) {
     let width = frame.area.width;
     let height = frame.area.height;
@@ -300,13 +316,21 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         put(frame, max(0, (width - loon::text_width(line1) as i32) / 2), height / 2 - 1, line1, text_style(0xffd166, true));
         put(frame, max(0, (width - loon::text_width(line2) as i32) / 2), height / 2, line2, text_style(0x8a93b8));
     } else {
-        let scale = pick_scale(app.info.width, app.info.height, width, height - 2);
-        let pixel_rows = (app.info.height * scale + 1) / 2;
-        let x0 = (width - app.info.width * scale) / 2;
+        var scale: i32 = 1;
+        var surface_w = min(width, MAX_VIEW_W);
+        var surface_h = min((height - 2) * 2, MAX_VIEW_H);
+        if app.info.fit == Fit.Board {
+            scale = clamp(pick_scale(app.info.width, app.info.height, width, height - 2, app.info.max_zoom), 1, max(1, app.info.max_zoom));
+            surface_w = app.info.width * scale;
+            surface_h = app.info.height * scale;
+        }
+        let pixel_rows = (surface_h + 1) / 2;
+        let x0 = (width - surface_w) / 2;
         let y0 = 1 + (height - 2 - pixel_rows) / 2;
-        loon::surface_resize(app.surface, app.info.width * scale, app.info.height * scale);
+        if app.info.fit == Fit.Board { backdrop(frame, x0, y0, surface_w, pixel_rows); }
+        loon::surface_resize(app.surface, surface_w, surface_h);
         loon::surface_clear(app.surface, rgb(BACKGROUND));
-        var canvas = Canvas { app.surface, app.scratch, scale, app.info.width, app.info.height,
+        var canvas = Canvas { app.surface, app.scratch, scale, surface_w / scale, surface_h / scale,
             (clock_ns() - app.started_ns) / 1000000, .. };
         for i in CATEGORIES { canvas.bests[i] = high(app, i as i32).value; }
         Paint(app.game, canvas);
@@ -316,9 +340,9 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
             loon::surface_fill_rect(app.surface, loon::Rect { 0, 0, app.surface.width, app.surface.height }, rgba(0x05060c, 190));
             canvas.dx = 0;
             canvas.dy = 0;
-            text_px_centered(canvas, app.info.width / 2, app.info.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
+            text_px_centered(canvas, canvas.width / 2, canvas.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
         }
-        loon::render_surface(frame, loon::Rect { x0, y0, app.info.width * scale, pixel_rows }, app.surface, loon::SurfaceMode.HalfBlock);
+        loon::render_surface(frame, loon::Rect { x0, y0, surface_w, pixel_rows }, app.surface, loon::SurfaceMode.HalfBlock);
         flush_labels(frame, app.scratch, x0, y0);
         hint = match app.screen {
             Playing => str(app.info.controls),

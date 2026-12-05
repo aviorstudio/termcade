@@ -16,10 +16,17 @@ struct Result {
     ranked: bool = true,
 }
 
-// Logical resolution: `width` x `height` are pixels at 1x. The arcade draws HalfBlock,
-// one pixel per terminal column and two pixels per row, so at 1x the game needs `width`
-// columns and `ceil(height / 2) + 2` rows (one status row above and one controls row below).
-// Roomier terminals scale by 2x, 3x and so on, and games draw at `Canvas.scale`.
+// How a game uses a terminal larger than its minimum.
+//   Viewport: the surface fills the terminal at one pixel per column and two per row, and the
+//     game draws into `Canvas.width` x `Canvas.height`, showing more or finer content.
+//   Board:    a fixed `width` x `height` board, integer-zoomed up to `max_zoom` and centred.
+enum Fit { Viewport, Board }
+
+// `width` x `height` is the smallest playable size in pixels. The arcade draws HalfBlock, one
+// pixel per terminal column and two pixels per row, so a game needs `width` columns and
+// `ceil(height / 2) + 2` rows (one status row above and one controls row below); smaller
+// terminals show a resize notice and pause. Rendering adapts to the space but the simulation
+// never reads it, so replays are independent of the terminal size.
 struct GameInfo {
     name:     const u8[:],
     controls: const u8[:],
@@ -28,7 +35,9 @@ struct GameInfo {
     timing:   Timing      = Timing.Fixed,
     id:       const u8[:] = "",
     // Bit n set means category n ranks by `Result.score` as elapsed 1/60 s ticks, lower is better.
-    timed: u32 = 0,
+    timed:    u32 = 0,
+    fit:      Fit = Fit.Viewport,
+    max_zoom: i32 = 1,
 }
 
 fn valid(info: GameInfo) -> bool {
@@ -60,9 +69,9 @@ fn fits(info: GameInfo, size: loon::TerminalSize) -> bool {
 }
 
 // Largest integer scale whose pixels fit `columns` x `rows` cells, or 0 when even 1x does not.
-fn pick_scale(width: i32, height: i32, columns: i32, rows: i32) -> i32 {
+fn pick_scale(width: i32, height: i32, columns: i32, rows: i32, limit: i32 = 8) -> i32 {
     var scale: i32 = 0;
-    while scale < 8 && width * (scale + 1) <= columns && (height * (scale + 1) + 1) / 2 <= rows { scale++; }
+    while scale < limit && width * (scale + 1) <= columns && (height * (scale + 1) + 1) / 2 <= rows { scale++; }
     return scale;
 }
 

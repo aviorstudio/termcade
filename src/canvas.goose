@@ -19,8 +19,11 @@ root struct Scratch {
     replay: u8[>..]    = [],
 }
 
-// What a game draws into. All primitives take logical pixels and scale them by `scale`;
-// `dx` and `dy` offset everything (set them from `shake_offset` for screen shake).
+// What a game draws into. `width` x `height` is the drawable area in logical pixels. For a
+// Viewport game that is the whole terminal at one pixel per column and two per row, so it grows
+// with the terminal; for a Board game it is the fixed board. All primitives take logical pixels
+// and multiply them by `scale` (1 unless a Board game is zoomed); `dx` and `dy` offset
+// everything (set them from `shake_offset` for screen shake).
 // `ms` is a cosmetic wall clock for animations that are not part of the simulation.
 struct Canvas {
     surface: loon::Surface&,

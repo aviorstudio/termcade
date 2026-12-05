@@ -8,8 +8,11 @@ import .games;
 import termcade.examples.downstack.game;
 
 const LIBRARY_TIMER = 2;
-const PREVIEW_WIDTH = 40;
-const PREVIEW_HEIGHT = 24;
+// The preview card grows with the terminal in fine pixels (one per column, two per row) up
+// to these limits, so a big terminal shows a bigger scene and never bigger pixels.
+const PREVIEW_MIN_WIDTH = 38;
+const PREVIEW_MAX_WIDTH = 170;
+const PREVIEW_MAX_HEIGHT = 110;
 const INK = 0x090b14;
 
 struct Library {
@@ -150,15 +153,6 @@ fn wrapped(frame: loon::Frame&, x: i32, row: i32, column: i32, words: const u8[:
     return y;
 }
 
-// Largest preview scale (1 to 3) that leaves room for the title, the list column and the footer.
-fn preview_scale(width: i32, height: i32) -> i32 {
-    var scale: i32 = 1;
-    for s: i32 in 2..4 {
-        if PREVIEW_WIDTH * s + 38 <= width && 8 + PREVIEW_HEIGHT * s / 2 + 4 <= height { scale = s; }
-    }
-    return scale;
-}
-
 fn paint_library(model: Library&, frame: loon::Frame&) {
     let width = frame.area.width;
     let height = frame.area.height;
@@ -169,19 +163,16 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     loon::surface_clear(model.surface, termcade::rgb(INK));
     let ms = (clock_ns() - model.started_ns) / 1000000;
     var chrome = termcade::Canvas { model.surface, model.scratch, 1, width, height * 2, ms, .. };
-    let scale = preview_scale(width, height);
-    let preview_w = PREVIEW_WIDTH * scale;
-    let preview_h = PREVIEW_HEIGHT * scale / 2;
     let left: i32 = if width >= 116 { 4 } else { 2 };
-    let px = (width - preview_w - 3) / scale * scale;
-    var py: i32 = 8 + max(0, (height - 8 - 4 - preview_h) / 2);
-    while (py * 2) % scale != 0 { py++; }
+    let preview_w = clamp(width - 44, PREVIEW_MIN_WIDTH, PREVIEW_MAX_WIDTH);
+    let preview_h = clamp((height - 12) * 2, 24, PREVIEW_MAX_HEIGHT) / 2 * 2;
+    let px = width - preview_w - 3;
+    let py: i32 = 8 + max(0, (height - 8 - 4 - preview_h / 2) / 2);
     // The card in device pixels (two per row). Previews draw first and anything they spill
     // outside the card is painted over before the backdrop goes on.
-    let card = loon::Rect { px - 2, (py - 1) * 2, preview_w + 4, (preview_h + 2) * 2 };
+    let card = loon::Rect { px - 2, (py - 1) * 2, preview_w + 4, preview_h + 4 };
     loon::surface_fill_rect(model.surface, card, termcade::rgb(0x12163a));
-    var canvas = termcade::Canvas { model.surface, model.scratch, scale, PREVIEW_WIDTH, PREVIEW_HEIGHT, ms,
-        px / scale, py * 2 / scale };
+    var canvas = termcade::Canvas { model.surface, model.scratch, 1, preview_w, preview_h, ms, px, py * 2 };
     let entry = model.entries[model.selected];
     preview(model.selected, canvas, ms);
     let ink = termcade::rgb(INK);

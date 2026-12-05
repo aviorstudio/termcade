@@ -40,7 +40,7 @@ struct Game {
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Downstack",
         controls: "←→ Move · ↓ Soft · Space Drop · ↑ Rotate · Z/X Rotate back · C Hold",
-        width: WIDTH, height: HEIGHT, id: "downstack", timed: 2, .. };
+        width: WIDTH, height: HEIGHT, id: "downstack", timed: 2, fit: termcade::Fit.Board, max_zoom: 2, .. };
 }
 
 fn create(seed: u64, owner: u64) -> Game {

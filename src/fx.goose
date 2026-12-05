@@ -146,7 +146,9 @@ fn shake_offset(fx: const Fx&) -> i32, i32 {
 
 fn round(value: f64) -> i32 { return (if value < 0.0 { value - 0.5 } else { value + 0.5 }) as! i32; }
 
-fn fx_draw_particles(fx: const Fx&, c: Canvas&) {
+// `map_x`, `map_y` and `shift_y` map particle positions (not sizes) for games that lay a fixed
+// field out over a bigger view: x' = x * map_x, y' = y * map_y + shift_y.
+fn fx_draw_particles(fx: const Fx&, c: Canvas&, map_x: f64 = 1.0, map_y: f64 = 1.0, shift_y: f64 = 0.0) {
     var cursor = emden::join(fx.world, fx.world.stores.motion, fx.world.stores.look);
     while true {
         let row = emden::next(fx.world, cursor, fx.world.stores.motion, fx.world.stores.look);
@@ -157,7 +159,7 @@ fn fx_draw_particles(fx: const Fx&, c: Canvas&) {
         assert(emden::read(fx.world, fx.world.stores.look, row.entity, look) == emden::Status.Ok);
         let alpha = clamp(look.life * 512 / look.total, 0, 255) as u8;
         let size = max(1, (look.size * c.scale) as! i32);
-        fill_device(c, ((motion.x + c.dx) * c.scale) as! i32, ((motion.y + c.dy) * c.scale) as! i32,
+        fill_device(c, ((motion.x * map_x + c.dx) * c.scale) as! i32, ((motion.y * map_y + shift_y + c.dy) * c.scale) as! i32,
             size, size, rgba(look.color, alpha));
     }
 }

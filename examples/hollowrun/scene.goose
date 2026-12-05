@@ -11,11 +11,32 @@ import std;
 // drawn at device resolution with fractional edges blended in, so the camera scrolls
 // smoothly even at 1x where one pixel is a whole terminal column.
 
-// The part of the canvas the world shows: `top` and `h` in logical pixels, `shift` is the
-// world y drawn at the top of the view.
-struct View { top: i64, w: i64, h: i64, shift: i64 }
+// The part of the canvas the world shows. `top` and `h` are the screen rows (device pixels) the
+// cave may use and `w` the screen columns. The world is drawn at zoom `z` (1024 is 1x; the
+// arcade never draws more than 1.7x, so edges stay smooth rather than blocky): world x runs
+// from the camera and world y from `shift`, both scaled by `z`. A view taller than the cave
+// centres it, `off` being the gap above it. Positions are plain world coordinates; the
+// drawing primitives below do the mapping.
+struct View { top: i64, w: i64, h: i64, shift: i64, z: i64, off: i64 }
 
-fn ys(v: const View&, wy: i64) -> i64 { return v.top * U + wy - v.shift; }
+// World y stays itself: `frect`, `vspan` and `disc` map it to the screen.
+fn ys(v: const View&, wy: i64) -> i64 { return wy; }
+
+// How many world units (1/U px) fit across the view.
+fn vw(v: const View&) -> i64 { return v.w * U * 1024 / v.z; }
+
+// The view for a canvas whose rows from `top` down show the cave.
+fn view_for(c: termcade::Canvas&, top: i64, focus: i64) -> View {
+    let region = c.height - top;
+    let z = clamp(region * 1024 / PH, 1024, 1700);
+    let visible = region * 1024 / z;
+    // A region shorter than the cave scrolls to follow `shift`; a taller one centres the cave.
+    let off = if visible >= PH { (region * U - PH * U * z / 1024) / 2 } else { 0 };
+    let shift = if visible >= PH { 0 } else { clamp(focus - visible * U / 2, 0, (PH - visible) * U) };
+    return View { top, c.width, region, shift, z, off };
+}
+
+fn screen_y(v: const View&, wy: i64) -> i64 { return v.top * U + v.off + (wy - v.shift) * v.z / 1024; }
 
 fn pal(b: const Blend&, field: i64) -> loon::Pixel {
     return termcade::mix(termcade::rgb(palettes[b.a][field]), termcade::rgb(palettes[b.b][field]), b.t as i32);
@@ -49,14 +70,18 @@ fn runs_of(a0: i64, a1: i64) -> Runs {
 // Fractional rectangle in logical pixels (fixed point), clipped to the view, with every edge
 // blended by its pixel coverage.
 fn frect(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: loon::Pixel) {
-    let s = c.scale as i64;
+    frect_screen(c, v, x0 * v.z / 1024, screen_y(v, y0), x1 * v.z / 1024, screen_y(v, y1), p);
+}
+
+// The same with screen coordinates (device pixels in 1/U), for shapes laid out on the screen.
+fn frect_screen(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: loon::Pixel) {
     let ax0 = max(x0, 0);
     let ax1 = min(x1, v.w * U);
     let ay0 = max(y0, v.top * U);
     let ay1 = min(y1, (v.top + v.h) * U);
     if ax1 <= ax0 || ay1 <= ay0 { return; }
-    let cols = runs_of(max(0, (ax0 + c.dx * U) * s), max(1, (ax1 + c.dx * U) * s));
-    let rows = runs_of(max(0, (ay0 + c.dy * U) * s), max(1, (ay1 + c.dy * U) * s));
+    let cols = runs_of(max(0, ax0 + c.dx * U), max(1, ax1 + c.dx * U));
+    let rows = runs_of(max(0, ay0 + c.dy * U), max(1, ay1 + c.dy * U));
     let a = p.alpha as i64;
     for i in cols.count {
         for j in rows.count {
@@ -68,12 +93,11 @@ fn frect(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i6
 }
 
 // A one device pixel wide vertical span between fixed point screen y values, edges blended.
-fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, y0: i64, y1: i64, p: loon::Pixel) {
-    let s = c.scale as i64;
+fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, wy0: i64, wy1: i64, p: loon::Pixel) {
     // The canvas origin (shake, or the Library card) shifts every column.
-    let col = (dcol + c.dx * s) as i32;
-    let b0 = (max(y0, v.top * U) + c.dy * U) * s;
-    let b1 = (min(y1, (v.top + v.h) * U) + c.dy * U) * s;
+    let col = (dcol + c.dx) as i32;
+    let b0 = max(screen_y(v, wy0), v.top * U) + c.dy * U;
+    let b1 = min(screen_y(v, wy1), (v.top + v.h) * U) + c.dy * U;
     if b1 <= b0 { return; }
     let iy0 = (b0 + 1023) / 1024;
     let iy1 = b1 / 1024;
@@ -87,41 +111,44 @@ fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, y0: i64, y1: i64, p: l
     if b1 > iy1 * 1024 { termcade::fill_device(c, col, iy1 as i32, 1, 1, lit(p, a * (b1 - iy1 * 1024) / 1024)); }
 }
 
-// Filled disc with blended edges, built from device row slices.
+// Filled disc with blended edges, built from device row slices. Centre and radius are world units.
 fn disc(c: termcade::Canvas&, v: const View&, cx: i64, cy: i64, r: i64, p: loon::Pixel) {
-    let s = c.scale as i64;
-    let first = (cy - r) * s / U;
-    let last = (cy + r) * s / U + 1;
+    let sx = cx * v.z / 1024;
+    let sy = screen_y(v, cy);
+    let sr = r * v.z / 1024;
+    let first = (sy - sr) / U;
+    let last = (sy + sr) / U + 1;
     for ry in first..last + 1 {
-        let top = ry * U / s;
-        let mid = (ry * 2 + 1) * U / (2 * s);
-        let dy = mid - cy;
-        if abs(dy) >= r { continue; }
-        let half = sqrt((r * r - dy * dy) as f64) as! i64;
-        frect(c, v, cx - half, top, cx + half, top + U / s + 1, p);
+        let mid = ry * U + U / 2;
+        let dy = mid - sy;
+        if abs(dy) >= sr { continue; }
+        let half = sqrt((sr * sr - dy * dy) as f64) as! i64;
+        frect_screen(c, v, sx - half, ry * U, sx + half, ry * U + U + 1, p);
     }
 }
 
-// Soft light: nested ellipses of low alpha in `hex`, radius `r` logical pixels around (cx, cy).
+// Soft light: nested ellipses of low alpha in `hex`, radius `r` world units around (cx, cy).
 fn glow(c: termcade::Canvas&, v: const View&, cx: i64, cy: i64, r: i64, hex: u32, alpha: i64) {
+    let sx = cx * v.z / 1024;
+    let sy = screen_y(v, cy);
+    let sr = r * v.z / 1024;
     for layer in 3 {
-        let rr = r * (3 - layer) / 3;
+        let rr = sr * (3 - layer) / 3;
         let rows = rr * 2 / U;
         for row in -rows..rows + 1 {
             let dy = row * U / 2;
             if abs(dy) >= rr { continue; }
             let half = sqrt((rr * rr - dy * dy) as f64) as! i64 * 3 / 2;
-            frect(c, v, cx - half, cy + dy - U / 4, cx + half, cy + dy + U / 4, termcade::rgba(hex, clamp(alpha, 0, 255) as u8));
+            frect_screen(c, v, sx - half, sy + dy - U / 4, sx + half, sy + dy + U / 4, termcade::rgba(hex, clamp(alpha, 0, 255) as u8));
         }
     }
 }
 
 fn far_layer(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64, factor: i64, salt: i64, period: i64, height: i64, blendto: i64) {
-    let s = c.scale as i64;
-    let cols = v.w * s;
+    let cols = v.w;
     for dcol in cols {
-        let wx = cam * factor / 100 + dcol * U / s + START_PX * U;
-        let b = blend_at(cam + dcol * U / s);
+        let wx = cam * factor / 100 + dcol * U * 1024 / v.z + START_PX * U;
+        let b = blend_at(cam + dcol * U * 1024 / v.z);
         let top = (noise(seed, salt, wx, period) * height * U / 1024) + 2 * U;
         let bottom = (noise(seed, salt + 1, wx, period + 7) * height * U / 1024) + 2 * U;
         let color = termcade::mix(termcade::mix(pal(b, 0), pal(b, 1), 128), pal(b, 2), blendto as i32);
@@ -131,27 +158,25 @@ fn far_layer(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64, factor: 
 }
 
 fn sky(c: termcade::Canvas&, v: const View&, cam: i64) {
-    let s = c.scale as i64;
-    let cols = v.w * s;
-    let rows = v.h * s;
-    let y0 = (v.top + c.dy) * s;
+    let cols = v.w;
+    let rows = v.h;
+    let y0 = v.top + c.dy;
     for dcol in cols {
-        let b = blend_at(cam + dcol * U / s);
+        let b = blend_at(cam + dcol * U * 1024 / v.z);
         let top = pal(b, 0);
         let bottom = pal(b, 1);
         for band in 6 {
             let r0 = rows * band / 6;
             let r1 = rows * (band + 1) / 6;
-            termcade::fill_device(c, (dcol + c.dx * s) as i32, (y0 + r0) as i32, 1, (r1 - r0) as i32, termcade::mix(top, bottom, (band * 256 / 5) as i32));
+            termcade::fill_device(c, (dcol + c.dx) as i32, (y0 + r0) as i32, 1, (r1 - r0) as i32, termcade::mix(top, bottom, (band * 256 / 5) as i32));
         }
     }
 }
 
 fn terrain(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64) {
-    let s = c.scale as i64;
-    let cols = v.w * s;
+    let cols = v.w;
     for dcol in cols {
-        let wx = cam + (dcol * 2 + 1) * U / (2 * s);
+        let wx = cam + (dcol * 2 + 1) * U * 1024 / (2 * v.z);
         let cv = cave_at(seed, wx);
         let b = blend_at(wx);
         let rock = pal(b, 3);
@@ -159,11 +184,11 @@ fn terrain(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64) {
         let strata = noise(seed, 30, wx, 9) * 70 / 1024;
         let deep = termcade::mix(pal(b, 4), rock, strata as i32);
         let edge = ys(v, cv.ceil);
-        vspan(c, v, dcol, ys(v, 0) - 8 * U, edge, deep);
+        vspan(c, v, dcol, -200 * U, edge, deep);
         vspan(c, v, dcol, edge - 3 * U, edge, rock);
         vspan(c, v, dcol, edge - U, edge, rim);
         let fedge = ys(v, cv.floor);
-        vspan(c, v, dcol, fedge, ys(v, PH * U) + 8 * U, deep);
+        vspan(c, v, dcol, fedge, (PH + 200) * U, deep);
         vspan(c, v, dcol, fedge, fedge + 3 * U, rock);
         vspan(c, v, dcol, fedge, fedge + U, rim);
     }
@@ -283,7 +308,7 @@ fn scene(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64, tick: i64, m
     far_layer(c, v, seed, cam, 30, 44, 23, 8, 170);
     terrain(c, v, seed, cam);
     let first = slot_of(cam) - 3;
-    let last = slot_of(cam + v.w * U) + 3;
+    let last = slot_of(cam + vw(v)) + 3;
     for s in first..last + 1 {
         let h = hazard_slot(seed, s);
         if h.kind == NONE { continue; }
@@ -293,7 +318,7 @@ fn scene(c: termcade::Canvas&, v: const View&, seed: u64, cam: i64, tick: i64, m
         if h.kind == WIND { wind_art(c, v, local, cam, tick); }
     }
     let b0 = block_of(cam) - 1;
-    let b1 = block_of(cam + v.w * U) + 1;
+    let b1 = block_of(cam + vw(v)) + 1;
     for blk in b0..b1 + 1 {
         for k in 6 {
             let item = item_at(seed, blk, k);

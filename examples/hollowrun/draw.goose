@@ -53,7 +53,7 @@ fn ghost_ship(c: termcade::Canvas&, v: const View&, game: const Game&, cam: i64)
         return;
     }
     let sx = g.x - cam;
-    if sx < -6 * U || sx > (v.w + 6) * U { return; }
+    if sx < -6 * U || sx > vw(v) + 6 * U { return; }
     ship_art(c, v, sx, ys(v, g.y), g.vy, g.thr, g.tick, 0x7ff5e0, 105);
 }
 
@@ -61,8 +61,8 @@ fn dust(c: termcade::Canvas&, v: const View&, cam: i64, tick: i64, kind: i64) {
     for i in 22 {
         let h = hash(7, 60, i);
         let speed = 130 + (h % 80);
-        let wx = (cam * speed / 100 + h * 37) % (v.w * U + 8 * U);
-        let x = v.w * U - wx;
+        let wx = (cam * speed / 100 + h * 37) % (vw(v) + 8 * U);
+        let x = vw(v) - wx;
         var y = (h / 7 % (PH * 10)) * U / 10;
         if kind == 4 { y = (PH * U - (tick * (6 + h % 9) * 8 + h * 11) % (PH * U)); }
         if kind == 0 { y += wave(phase_of(tick, 160, h % 160)) * U / 2 / 1024; }
@@ -81,7 +81,7 @@ fn digits(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], hex: u32) {
 
 fn hud(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
-    let w = WIDTH;
+    let w = c.width;
     termcade::fill_rect(c, 0, 0, w, 7, termcade::rgb(0x070a14));
     termcade::fill_rect(c, 0, 7, w, 1, termcade::rgb(0x1d2748));
     let dim: u32 = 0x8a93c8;
@@ -111,26 +111,29 @@ fn hud(c: termcade::Canvas&, game: const Game&) {
         termcade::fill_rect(c, graze_x, 6, (core.chain_timer * 7 / CHAIN_TICKS) as i32 + 1, 1, termcade::rgb(0x7ff5e0));
     }
     // Fuel and dash.
+    let bars = w - 12;
     let low = core.fuel < FUEL_MAX / 5;
     let flash = low && (game.low_fuel / 8) % 2 == 0;
-    termcade::label(c, 68, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
-    termcade::fill_rect(c, 68, 2, 10, 2, termcade::rgb(0x1d2748));
+    termcade::label(c, bars, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
+    termcade::fill_rect(c, bars, 2, 10, 2, termcade::rgb(0x1d2748));
     let fill = (core.fuel * 10 / FUEL_MAX) as i32;
-    termcade::fill_rect(c, 68, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
+    termcade::fill_rect(c, bars, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
     let ready = core.dash_cd == 0;
-    termcade::label(c, 68, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
-    termcade::fill_rect(c, 68, 6, 10, 1, termcade::rgb(0x1d2748));
-    termcade::fill_rect(c, 68, 6, if ready { 10 } else { ((DASH_COOLDOWN - core.dash_cd) * 10 / DASH_COOLDOWN) as i32 },
+    termcade::label(c, bars, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
+    termcade::fill_rect(c, bars, 6, 10, 1, termcade::rgb(0x1d2748));
+    termcade::fill_rect(c, bars, 6, if ready { 10 } else { ((DASH_COOLDOWN - core.dash_cd) * 10 / DASH_COOLDOWN) as i32 },
         1, termcade::rgb(if ready { 0x7ff5e0 } else { 0x3a6a80 }));
 }
 
-fn popups(c: termcade::Canvas&, game: const Game&) {
+// Popups and particles are laid out on the 80-pixel field (x from the camera, y below TOP). The view
+// maps them onto the zoomed cave.
+fn popups(c: termcade::Canvas&, game: const Game&, v: const View&) {
     for i in POPUPS {
         let p = game.popups[i];
         if p.life <= 0 { continue; }
         let age = 46 - p.life;
         let a = clamp(p.life * 12, 0, 255) as u8;
-        let y = (p.y - age / 5) as i32;
+        let y = ((v.top * U + v.off) / U + (p.y - age / 5 - TOP) * v.z / 1024) as i32;
         var text:  u8[>..] = [];
         var color: u32     = 0xffffff;
         if p.kind == 1 { text = str("GRAZE +", p.value); color = 0xfff2b0; }
@@ -138,14 +141,14 @@ fn popups(c: termcade::Canvas&, game: const Game&) {
         else if p.kind == 3 { text = str("CHAIN LOST"); color = 0xff6f91; }
         else if p.kind == 4 { text = str("FUEL +"); color = 0x4ee1a0; }
         else { text = str("PHASE +", p.value); color = 0x7ff5e0; }
-        let x = clamp(p.x, 2, WIDTH - 2 - termcade::text_width_px(text)) as i32;
+        let x = clamp(p.x * v.z / 1024, 2, c.width - 2 - termcade::text_width_px(text)) as i32;
         termcade::text_px(c, x + 1, y + 1, text, termcade::rgba(0x05060f, a / 2));
         termcade::text_px(c, x, y, text, termcade::rgba(color, a));
     }
 }
 
 fn banners(c: termcade::Canvas&, game: const Game&) {
-    let w = WIDTH;
+    let w = c.width;
     if termcade::tween_active(game.banner) {
         let t = termcade::tween_t(game.banner);
         let name: const u8[:] = if game.banner_kind > 0 { biome_names[game.banner_kind - 1] } else { "GO" };
@@ -168,7 +171,7 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
     }
     if game.ghost_on && game.phase == Phase.Flying && game.ghost.alive {
         let diff = (game.core.x - game.ghost.x) / U / PX_PER_M;
-        termcade::label(c, 2, HEIGHT - 2, str("GHOST ", if diff >= 0 { "+" } else { "" }, diff, "M"), label_style(0x7ff5e0));
+        termcade::label(c, 2, c.height - 2, str("GHOST ", if diff >= 0 { "+" } else { "" }, diff, "M"), label_style(0x7ff5e0));
     }
 }
 
@@ -184,11 +187,13 @@ fn cause_name(game: const Game&) -> const u8[:] {
 fn results(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let t = termcade::tween_t(game.ended);
-    let w = WIDTH;
+    let w = c.width;
     let slide = ((1.0 - termcade::ease_out_cubic(min(1.0, t))) * 14.0) as! i32;
-    termcade::fill_rect(c, 0, TOP as i32, w, HEIGHT - TOP as i32, termcade::rgba(0x05060f, (150.0 * min(1.0, t * 2.0)) as! u8));
+    termcade::fill_rect(c, 0, TOP as i32, w, c.height - TOP as i32, termcade::rgba(0x05060f, (150.0 * min(1.0, t * 2.0)) as! u8));
     if t < 0.15 { return; }
-    let x0: i32 = 14;
+    // The results panel is laid out for 80x44 and centred in the view.
+    c.dy += (c.height - HEIGHT) / 2;
+    let x0: i32 = w / 2 - 26;
     let y0: i32 = TOP as i32 + 3 + slide;
     termcade::fill_rect(c, x0 - 1, y0 - 1, 54, 31, termcade::rgb(0x3a4a8a));
     termcade::fill_rect(c, x0, y0, 52, 29, termcade::rgb(0x0a0d20));
@@ -214,7 +219,8 @@ fn results(c: termcade::Canvas&, game: const Game&) {
 }
 
 fn title_screen(c: termcade::Canvas&, game: const Game&) {
-    let w = WIDTH;
+    let w = c.width;
+    c.dy += (c.height - HEIGHT) / 2;
     termcade::fill_rect(c, 0, 10, w, 30, termcade::rgba(0x05060f, 150));
     let name = "HOLLOWRUN";
     let x = w / 2 - termcade::text_width_px(name, 2) / 2;
@@ -242,22 +248,23 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     let dx, dy = termcade::shake_offset(game.fx);
     c.dx = dx;
     c.dy = dy;
-    let v = View { TOP, WIDTH, PH, 0 };
+    let v = view_for(c, TOP, 0);
     scene(c, v, game.seed, cam, core.tick, c.ms, core);
     dust(c, v, cam, core.tick, biome_kind(core.biome));
     ghost_ship(c, v, game, cam);
     if core.alive { ship_with_ghost(c, v, game, core, cam); }
-    termcade::fx_draw_particles(game.fx, c);
+    let zoom = v.z / 1024.0;
+    termcade::fx_draw_particles(game.fx, c, zoom, zoom, (v.top * U + v.off) / (U as f64) - TOP * zoom);
     c.dx = 0;
     c.dy = 0;
     if title {
         let blend = blend_at(cam);
-        termcade::fill_rect(c, 0, 0, WIDTH, TOP as i32, pal(blend, 4));
-        termcade::fill_rect(c, 0, TOP as i32 - 1, WIDTH, 1, pal(blend, 5));
+        termcade::fill_rect(c, 0, 0, c.width, TOP as i32, pal(blend, 4));
+        termcade::fill_rect(c, 0, TOP as i32 - 1, c.width, 1, pal(blend, 5));
         title_screen(c, game);
     } else {
         hud(c, game);
-        popups(c, game);
+        popups(c, game, v);
         banners(c, game);
         if game.phase == Phase.Results { results(c, game); }
     }
@@ -287,8 +294,7 @@ fn preview(c: termcade::Canvas&, ms: i64) {
     }
     preview_ms = ms;
     let core = preview_core;
-    let shift = clamp(core.y - 12 * U, 0, (PH - c.height) * U);
-    let v = View { 0, c.width, c.height, shift };
+    let v = view_for(c, 0, core.y);
     let cam = core.x - 12 * U;
     scene(c, v, 42, cam, core.tick, ms, core);
     dust(c, v, cam, core.tick, biome_kind(core.biome));

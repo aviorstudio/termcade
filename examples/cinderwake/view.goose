@@ -8,14 +8,25 @@ import emden;
 import math;
 import std;
 
-// Everything below draws into the pixel canvas at device resolution, so world motion stays
-// smooth when the terminal is large enough for 2x or more. Labels go to the text layer.
+// Everything below draws into the pixel canvas at device resolution, one pixel per terminal
+// column, so bigger terminals show more arena rather than bigger pixels. Labels go to the text layer.
 
 struct Cam { x: i32, y: i32, scale: i32 }
 
 fn cam_for(g: const Game&, c: termcade::Canvas&) -> Cam {
     let dx, dy = termcade::shake_offset(g.fx);
-    return Cam { x: g.run.cam_x * c.scale / FP - dx * c.scale, y: g.run.cam_y * c.scale / FP - dy * c.scale, scale: c.scale };
+    // The simulation camera follows the player through an 80x44 window. A bigger terminal shows
+    // more of the arena around the same centre, and a view wider than the arena centres it.
+    let x = view_axis(g.run.cam_x + VIEW_W * FP / 2, c.width, WORLD_UW);
+    let y = view_axis(g.run.cam_y + VIEW_H * FP / 2, c.height, WORLD_UH);
+    return Cam { x: x * c.scale / FP - dx * c.scale, y: y * c.scale / FP - dy * c.scale, scale: c.scale };
+}
+
+// Left edge, in 1/FP pixels, of a `view`-pixel window centred on `center` and kept inside `world`.
+fn view_axis(center: i32, view: i32, world: i32) -> i32 {
+    let span = view * FP;
+    if span >= world { return -(span - world) / 2; }
+    return clamp(center - span / 2, 0, world - span);
 }
 
 fn screen_x(cam: Cam, wx: i32) -> i32 { return wx * cam.scale / FP - cam.x; }
@@ -101,7 +112,11 @@ fn draw_pickups(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         if !on_screen(c, cam, x, y, 3) { continue; }
         match row.pick.kind {
             0 => {
-                blot(c, cam, x, y, 2, 2, pix(if blink == (row.pick.value & 1) { 0x9ffff0 } else { 0x38d6c4 }));
+                // A small diamond shard that twinkles.
+                let lit = blink == (row.pick.value & 1);
+                blot(c, cam, x, y, 3, 1, pixa(if lit { 0x9ffff0 } else { 0x38d6c4 }, 150));
+                blot(c, cam, x, y, 1, 3, pixa(if lit { 0x9ffff0 } else { 0x38d6c4 }, 150));
+                blot(c, cam, x, y, 1, 1, pix(if lit { 0xe8fffb } else { 0x7ceee0 }));
             },
             1 => {
                 blot(c, cam, x, y, 5, 5, pixa(0x05060f, 150));
@@ -142,7 +157,18 @@ fn draw_foe(c: termcade::Canvas&, cam: Cam, body: Body, foe: Foe, ms: i64) {
     let white = foe.flash > 0;
     match foe.kind {
         GNAT => {
-            blot(c, cam, x, y, 2, 2, pix(if white { 0xffffff } else if (foe.seed & 1) == 0 { 0xe8506c } else { 0xc43a58 }));
+            // A flapping gnat: wings out as a plus, then folded as an X, around a pale core.
+            let body = pix(if white { 0xffffff } else if (foe.seed & 1) == 0 { 0xe8506c } else { 0xc43a58 });
+            if ((ms / 130 + foe.seed) & 1) == 0 {
+                blot(c, cam, x, y, 3, 1, body);
+                blot(c, cam, x, y, 1, 3, body);
+            } else {
+                blot(c, cam, x - FP, y - FP, 1, 1, body);
+                blot(c, cam, x + FP, y - FP, 1, 1, body);
+                blot(c, cam, x - FP, y + FP, 1, 1, body);
+                blot(c, cam, x + FP, y + FP, 1, 1, body);
+            }
+            blot(c, cam, x, y, 1, 1, pix(if white { 0xffffff } else { 0xffd0d8 }));
         },
         BUD => {
             blot(c, cam, x, y, 3, 3, pix(if white { 0xffffff } else { 0xff9a5c }));
@@ -380,7 +406,8 @@ fn hud(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
     let w = c.width;
     termcade::fill_rect(c, 0, 0, w, 5, pixa(0x05060f, 175));
-    termcade::fill_rect(c, 0, 40, w, 4, pixa(0x05060f, 175));
+    let bottom = c.height - 4;
+    termcade::fill_rect(c, 0, bottom, w, 4, pixa(0x05060f, 175));
     // Health.
     let pct = clamp(r.hp * 100 / max(1, r.max_hp), 0, 100);
     let hp_color: u32 = if pct > 55 { 0x5ce87a } else if pct > 28 { 0xffd166 } else { 0xff4466 };
@@ -394,12 +421,12 @@ fn hud(g: const Game&, c: termcade::Canvas&) {
     label_right(c, w - 1, 2, str("FOES ", total_foes(g)), label_style(0x9aa4d6));
     // Experience bar with level.
     let need = xp_need(r.level);
-    termcade::fill_rect(c, 0, 41, w, 1, pix(0x1d2250));
-    termcade::fill_rect(c, 0, 41, w * min(r.xp, need) / need, 1, pix(0x3fb8d8));
-    termcade::label(c, 1, 42, str("LV ", r.level, "  XP ", r.xp, "/", need), label_style(0x7ce8ff, true));
+    termcade::fill_rect(c, 0, bottom + 1, w, 1, pix(0x1d2250));
+    termcade::fill_rect(c, 0, bottom + 1, w * min(r.xp, need) / need, 1, pix(0x3fb8d8));
+    termcade::label(c, 1, bottom + 2, str("LV ", r.level, "  XP ", r.xp, "/", need), label_style(0x7ce8ff, true));
     // Dash.
     let dash_text: u8[>..] = if r.dash_cd == 0 { str("DASH READY") } else { str("DASH ", (r.dash_cd + 59) / 60, "s") };
-    termcade::label_centered(c, w / 2 + 6, 42, dash_text, label_style(if r.dash_cd == 0 { 0x5ce87a } else { 0x8a93b8 }, r.dash_cd == 0));
+    termcade::label_centered(c, w / 2 + 6, bottom + 2, dash_text, label_style(if r.dash_cd == 0 { 0x5ce87a } else { 0x8a93b8 }, r.dash_cd == 0));
     // Build.
     var build: u8[>..] = [];
     for i in 4 {
@@ -409,7 +436,7 @@ fn hud(g: const Game&, c: termcade::Canvas&) {
             build.append(str(" ", r.lv[i]));
         }
     }
-    label_right(c, w - 1, 42, build, label_style(0xdde3f5));
+    label_right(c, w - 1, bottom + 2, build, label_style(0xdde3f5));
 }
 
 fn banner(g: const Game&, c: termcade::Canvas&) {
@@ -440,8 +467,9 @@ fn boss_bar(g: const Game&, c: termcade::Canvas&) {
         let pct = clamp(row.foe.hp * 100 / max(1, full), 0, 100);
         let name: const u8[:] = if row.foe.kind == WARDEN { "WARDEN" } else { "THE HOLLOW CROWN" };
         termcade::label_centered(c, c.width / 2, 6, name, label_style(0xff7a90, true));
-        termcade::fill_rect(c, 14, 9, 52, 2, pix(0x2a0f1c));
-        termcade::fill_rect(c, 14, 9, 52 * pct / 100, 2, pix(if row.foe.kind == WARDEN { 0xff5c7a } else { 0xffd166 }));
+        let bar = c.width / 2 - 26;
+        termcade::fill_rect(c, bar, 9, 52, 2, pix(0x2a0f1c));
+        termcade::fill_rect(c, bar, 9, 52 * pct / 100, 2, pix(if row.foe.kind == WARDEN { 0xff5c7a } else { 0xffd166 }));
         break;
     }
 }
@@ -529,12 +557,15 @@ fn card(g: const Game&, c: termcade::Canvas&, index: i32, x: i32, y0: i32) {
 fn choose_screen(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
     termcade::fill_rect(c, 0, 0, c.width, c.height, pixa(0x03040a, 200));
-    termcade::text_px_centered(c, c.width / 2 + 1, 3, "LEVEL UP", pix(0x7a4a00), 2);
-    termcade::text_px_centered(c, c.width / 2, 2, "LEVEL UP", pix(0xffd166), 2);
-    termcade::label_centered(c, c.width / 2, 13, str("Reached level ", r.level, if r.pending > 1 { str("  ·  ", r.pending, " upgrades waiting") } else { str("") }),
+    // The cards are laid out for 80x44 pixels and centred in whatever space there is.
+    c.dx += (c.width - VIEW_W) / 2;
+    c.dy += (c.height - VIEW_H) / 2;
+    termcade::text_px_centered(c, VIEW_W / 2 + 1, 3, "LEVEL UP", pix(0x7a4a00), 2);
+    termcade::text_px_centered(c, VIEW_W / 2, 2, "LEVEL UP", pix(0xffd166), 2);
+    termcade::label_centered(c, VIEW_W / 2, 13, str("Reached level ", r.level, if r.pending > 1 { str("  ·  ", r.pending, " upgrades waiting") } else { str("") }),
         label_style(0xdde3f5));
     for i: i32 in r.choices { card(g, c, i, 2 + i * 26, 17); }
-    termcade::label_centered(c, c.width / 2, 43, "← → choose   Enter pick   or press 1 2 3", label_style(0x9aa4d6));
+    termcade::label_centered(c, VIEW_W / 2, 43, "← → choose   Enter pick   or press 1 2 3", label_style(0x9aa4d6));
 }
 
 // ---- results ----
@@ -545,14 +576,16 @@ fn final_screen(g: const Game&, c: termcade::Canvas&) {
     let t = termcade::tween_t(r.ended);
     termcade::fill_rect(c, 0, 0, c.width, c.height, pixa(0x03040a, (190.0 * min(1.0, t * 2.0)) as! i32));
     if t < 0.25 { return; }
+    c.dx += (c.width - VIEW_W) / 2;
+    c.dy += (c.height - VIEW_H) / 2;
     let accent: u32 = if won { 0xffd166 } else { 0xff5c7a };
     let x:      i32 = 8;
     let w:      i32 = 64;
     termcade::fill_rect(c, x - 1, 4, w + 2, 36, pix(accent));
     termcade::fill_rect(c, x, 5, w, 34, pix(0x0b0e26));
-    termcade::text_px_centered(c, c.width / 2 + 1, 8, if won { "VICTORY" } else { "FALLEN" }, pix(0x3a0f1a), 2);
-    termcade::text_px_centered(c, c.width / 2, 7, if won { "VICTORY" } else { "FALLEN" }, pix(accent), 2);
-    let center = c.width / 2;
+    termcade::text_px_centered(c, VIEW_W / 2 + 1, 8, if won { "VICTORY" } else { "FALLEN" }, pix(0x3a0f1a), 2);
+    termcade::text_px_centered(c, VIEW_W / 2, 7, if won { "VICTORY" } else { "FALLEN" }, pix(accent), 2);
+    let center = VIEW_W / 2;
     termcade::label_centered(c, center, 18, str("Survived  ", clock(r.ticks), if won { "  · Crown defeated" } else { "" }), label_style(0xffffff, true));
     termcade::label_centered(c, center, 20, str("Kills  ", r.kills, "     Level  ", r.level), label_style(0xdde3f5));
     let score = run_score(g);

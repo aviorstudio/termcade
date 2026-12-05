@@ -6,9 +6,11 @@ import loon;
 import math;
 import std;
 
-// Presentation for Glyphstorm. Logical resolution 80x44: at 1x the game needs an 80x24
-// terminal (the top row is the HUD, the bottom two rows are the lock readout and hints). Words
-// are drawn with the text layer so they stay crisp at every scale.
+// Presentation for Glyphstorm. The simulation field is 80 pixels wide (WIDTH) and 39 tall;
+// the smallest terminal is 80x24 (the top row is the HUD, the bottom two rows are the lock
+// readout and hints). A bigger terminal is not zoomed: the view lays the same field out over
+// more pixels (positions get finer, sprites stay 1x) and words are text-layer cells, so
+// they stay crisp at every size.
 
 const POPS = 24;
 const BEAMS = 10;
@@ -291,6 +293,24 @@ fn hash(a: i64) -> i64 {
     return (h ^ (h >> 16)) & 0x7fffffff;
 }
 
+// ---- field to view ----
+// The simulation field is WIDTH pixels wide and FIELD_H tall with a READOUT band below it. The
+// view maps field positions onto whatever space the terminal gives, while sprites stay at 1x,
+// so a bigger terminal is roomier and smoother rather than blockier.
+const FIELD_H = 39;
+const READOUT = 5;
+
+fn fx(c: termcade::Canvas&, x: i32) -> i32 { return x * c.width / WIDTH; }
+fn fy(c: termcade::Canvas&, y: i32) -> i32 { return y * (c.height - READOUT) / FIELD_H; }
+fn base_x(c: termcade::Canvas&) -> i32 { return c.width / 2; }
+// Row of the turret barrel root; the wall top is 3 rows below the dome.
+fn base_y(c: termcade::Canvas&) -> i32 { return c.height - READOUT - 6; }
+
+// Dim the whole view, then lay the 80x44 composition out centred in it.
+fn center_view(c: termcade::Canvas&) {
+    c.dy += (c.height - HEIGHT) / 2;
+}
+
 fn two(n: i32) -> u8[>..] { return str(if n < 10 { "0" } else { "" }, n); }
 
 // ---- sprites ----
@@ -349,62 +369,66 @@ fn sprite(c: termcade::Canvas&, kind: i32, cx: i32, cy: i32, base: u32, flash: i
 // ---- scene ----
 
 fn backdrop(c: termcade::Canvas&, ms: i64) {
-    termcade::gradient(c, 0, 0, WIDTH, HEIGHT, termcade::rgb(0x0d1030), termcade::rgb(0x1b0f33));
-    // Storm rain: faint streaks falling at different speeds.
-    for i: i32 in 26 {
+    termcade::gradient(c, 0, 0, c.width, c.height, termcade::rgb(0x0d1030), termcade::rgb(0x1b0f33));
+    // Storm rain: faint streaks falling at different speeds, as many per pixel as at 80x44.
+    for i: i32 in min(240, 26 * c.width * c.height / (WIDTH * HEIGHT)) {
         let h = hash(i * 7);
         let speed = 18 + h % 14;
-        let x = (h / 7 % WIDTH) as i32;
-        let y = ((ms * speed / 400 + h / 11) % (HEIGHT + 8)) as i32 - 6;
+        let x = (h / 7 % c.width) as i32;
+        let y = ((ms * speed / 400 + h / 11) % (c.height + 8)) as i32 - 6;
         termcade::fill_rect(c, x, y, 1, 3, termcade::rgba(0x8aa0ff, 26));
     }
     // A dim horizon glow behind the base.
-    termcade::gradient(c, 0, 24, WIDTH, 12, termcade::rgba(0x7a3cff, 0), termcade::rgba(0x7a3cff, 46));
+    termcade::gradient(c, 0, fy(c, 24), c.width, fy(c, 36) - fy(c, 24), termcade::rgba(0x7a3cff, 0), termcade::rgba(0x7a3cff, 46));
 }
 
 fn wall(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let hurt = if termcade::tween_active(game.hurt) { 1.0 - termcade::tween_t(game.hurt) } else { 0.0 };
-    termcade::fill_rect(c, 0, 39, WIDTH, 5, termcade::rgb(0x090b14));
+    let floor = c.height - READOUT;
+    termcade::fill_rect(c, 0, floor, c.width, READOUT, termcade::rgb(0x090b14));
+    let bw = c.width / MAX_HULL;
     for i: i32 in MAX_HULL {
-        let x = i * 8;
+        let x = i * bw;
         let up = i < core.hull;
         if up {
             var top = termcade::rgb(0x6d7bd0);
             var body = termcade::rgb(0x3b4684);
             if hurt > 0.0 { top = termcade::mix(top, termcade::rgb(0xffffff), (hurt * 220.0) as! i32); body = termcade::mix(body, termcade::rgb(0xff6f91), (hurt * 200.0) as! i32); }
-            termcade::fill_rect(c, x, 36, 7, 3, body);
-            termcade::fill_rect(c, x, 36, 7, 1, top);
-            termcade::plot(c, x + 3, 37, termcade::rgb(0x9aa6ee));
+            termcade::fill_rect(c, x, floor - 3, bw - 1, 3, body);
+            termcade::fill_rect(c, x, floor - 3, bw - 1, 1, top);
+            termcade::plot(c, x + bw / 2, floor - 2, termcade::rgb(0x9aa6ee));
         } else {
-            termcade::fill_rect(c, x, 38, 7, 1, termcade::rgb(0x2a2f55));
-            termcade::plot(c, x + 2, 37, termcade::rgb(0x2a2f55));
-            termcade::plot(c, x + 5, 37, termcade::rgb(0x2a2f55));
-            if core.hull <= 3 && (c.ms / 300) % 2 == 0 { termcade::plot(c, x + 3, 38, termcade::rgb(0xff4d6d)); }
+            termcade::fill_rect(c, x, floor - 1, bw - 1, 1, termcade::rgb(0x2a2f55));
+            termcade::plot(c, x + bw / 4, floor - 2, termcade::rgb(0x2a2f55));
+            termcade::plot(c, x + bw * 3 / 4, floor - 2, termcade::rgb(0x2a2f55));
+            if core.hull <= 3 && (c.ms / 300) % 2 == 0 { termcade::plot(c, x + bw / 2, floor - 1, termcade::rgb(0xff4d6d)); }
         }
     }
 }
 
 fn turret(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
-    var tx: i32 = 40;
-    var ty: i32 = 28;
+    let cx = base_x(c);
+    let by = base_y(c);
+    var tx: i32 = cx;
+    var ty: i32 = fy(c, 28);
     if core.target >= 0 && core.enemies[core.target].alive {
         let e = core.enemies[core.target];
-        tx = e.x / ONE;
-        ty = e.y / ONE;
+        tx = fx(c, e.x / ONE);
+        ty = fy(c, e.y / ONE);
     }
-    let vx = tx - 40;
-    let vy = ty - 33;
+    let vx = tx - cx;
+    let vy = ty - by;
     let dist = max(1, max(abs(vx), abs(vy)));
     let kick = if termcade::tween_active(game.recoil) { 1 - (termcade::tween_t(game.recoil) * 2.0) as! i32 } else { 0 };
     let len = 4 - max(0, kick);
     // Dome and barrel.
-    termcade::fill_rect(c, 36, 35, 9, 1, termcade::rgb(0x9aa6ee));
-    termcade::fill_rect(c, 37, 34, 7, 1, termcade::rgb(0xc9d0f2));
-    termcade::fill_rect(c, 38, 33, 5, 1, termcade::rgb(0xe6ebff));
+    termcade::fill_rect(c, cx - 4, by + 2, 9, 1, termcade::rgb(0x9aa6ee));
+    termcade::fill_rect(c, cx - 3, by + 1, 7, 1, termcade::rgb(0xc9d0f2));
+    termcade::fill_rect(c, cx - 2, by, 5, 1, termcade::rgb(0xe6ebff));
     for s: i32 in 1..len + 1 {
-        termcade::plot(c, 40 + vx * s / dist, 33 + vy * s / dist, termcade::rgb(0xffffff));
+        termcade::plot(c, cx + vx * s / dist, by + vy * s / dist, termcade::rgb(0xffffff));
     }
 }
 
@@ -413,11 +437,15 @@ fn beams(c: termcade::Canvas&, game: const Game&) {
         let b = game.beams[i];
         if b.life <= 0 { continue; }
         let t = clamp(b.life * 255 / b.total, 0, 255);
-        let n = max(1, max(abs(b.x1 - 40), abs(b.y1 - 31)));
+        let ox = base_x(c);
+        let oy = base_y(c) - 2;
+        let ex = fx(c, b.x1);
+        let ey = fy(c, b.y1);
+        let n = max(1, max(abs(ex - ox), abs(ey - oy)));
         let first = min(n - 1, 4);
         for s: i32 in first..n + 1 {
-            let x = 40 + (b.x1 - 40) * s / n;
-            let y = 31 + (b.y1 - 31) * s / n;
+            let x = ox + (ex - ox) * s / n;
+            let y = oy + (ey - oy) * s / n;
             termcade::fill_rect(c, x - 1, y - 1, 3, 3, termcade::rgba(b.color, (t / 5) as u8));
             termcade::plot(c, x, y, termcade::rgba(0xffffff, t as u8));
         }
@@ -430,8 +458,10 @@ fn impacts(c: termcade::Canvas&, game: const Game&) {
         let b = game.beams[i];
         if b.life <= 0 { continue; }
         let t = clamp(b.life * 255 / b.total, 0, 255);
-        termcade::fill_rect(c, b.x1 - 2, b.y1 - 2, 5, 5, termcade::rgba(b.color, (t / 2) as u8));
-        termcade::fill_rect(c, b.x1 - 1, b.y1 - 1, 3, 3, termcade::rgba(0xffffff, t as u8));
+        let ix = fx(c, b.x1);
+        let iy = fy(c, b.y1);
+        termcade::fill_rect(c, ix - 2, iy - 2, 5, 5, termcade::rgba(b.color, (t / 2) as u8));
+        termcade::fill_rect(c, ix - 1, iy - 1, 3, 3, termcade::rgba(0xffffff, t as u8));
     }
 }
 
@@ -440,8 +470,8 @@ fn reticle(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     if core.target < 0 || !core.enemies[core.target].alive { return; }
     let e = core.enemies[core.target];
-    let x = e.x / ONE;
-    let y = e.y / ONE;
+    let x = fx(c, e.x / ONE);
+    let y = fy(c, e.y / ONE);
     let color: u32 = if termcade::tween_active(game.miss) && game.clock % 4 < 2 { 0xff4d6d } else { 0xffffff };
     let w = sprite_width(kind_index(e.kind)) / 2 + 3;
     let h = sprite_height(kind_index(e.kind)) / 2 + 2;
@@ -457,9 +487,11 @@ fn reticle(c: termcade::Canvas&, game: const Game&) {
             termcade::fill_rect(c, cx, cy - (if dy < 0 { 0 } else { 1 }), 1, 2, r);
         }
     }
-    let steps = max(abs(x - 40), abs(y - 33)) / 3;
+    let ox = base_x(c);
+    let oy = base_y(c);
+    let steps = max(abs(x - ox), abs(y - oy)) / 3;
     for s: i32 in 1..steps {
-        termcade::plot(c, 40 + (x - 40) * s / steps, 33 + (y - 33) * s / steps, termcade::rgba(color, 90));
+        termcade::plot(c, ox + (x - ox) * s / steps, oy + (y - oy) * s / steps, termcade::rgba(color, 90));
     }
 }
 
@@ -487,8 +519,8 @@ fn enemies(c: termcade::Canvas&, game: const Game&, words: bool) {
             let kind = kind_index(e.kind);
             let rank = if e.kind == Kind.Power { 0 } else if e.kind == Kind.Boss { 2 } else { 1 };
             if rank != pass { continue; }
-            let x = e.x / ONE;
-            var y = e.y / ONE;
+            let x = fx(c, e.x / ONE);
+            var y = fy(c, e.y / ONE);
             let h = sprite_height(kind);
             if e.kind == Kind.Power { y += ((game.clock / 6) % 2) as i32; }
             var base = kind_color(kind);
@@ -528,7 +560,7 @@ fn pops_draw(c: termcade::Canvas&, game: const Game&) {
         if p.life <= 0 { continue; }
         let t = p.life * 256 / p.total;
         let hex = mix_hex(0x0d1030, p.color, clamp(t * 2, 0, 256));
-        put(c, p.x / 16, -p.len / 2, p.y / 16, p.text[..p.len], text_style(hex, true));
+        put(c, fx(c, p.x / 16), -p.len / 2, fy(c, p.y / 16), p.text[..p.len], text_style(hex, true));
     }
 }
 
@@ -540,59 +572,60 @@ fn hull_pips(c: termcade::Canvas&, game: const Game&) {
         let on = i < core.hull;
         var color: u32 = if on { if core.hull <= 3 { 0xff4d6d } else { 0x7ce8ff } } else { 0x262b52 };
         if on && core.hull <= 3 && (c.ms / 250) % 2 == 0 { color = 0xffb3c1; }
-        termcade::fill_rect(c, 49 + i * 3, 0, 2, 2, termcade::rgb(color));
+        termcade::fill_rect(c, fx(c, 49) + i * 3, 0, 2, 2, termcade::rgb(color));
     }
 }
 
 fn hud(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let dim = text_style(DIM);
-    termcade::fill_rect(c, 0, 0, WIDTH, 4, termcade::rgba(INK, 235));
+    termcade::fill_rect(c, 0, 0, c.width, 4, termcade::rgba(INK, 235));
     put(c, 1, 0, 0, "SCORE", dim);
     put(c, 1, 6, 0, str(game.shown), text_style(0xf4f6ff, true));
-    put(c, 17, 0, 0, "WAVE", dim);
-    put(c, 17, 5, 0, str(core.wave), text_style(0xffd166, true));
-    put(c, 28, 0, 0, "STREAK", dim);
-    put(c, 28, 7, 0, str(core.streak), text_style(0x7ce8ff, true));
+    put(c, fx(c, 17), 0, 0, "WAVE", dim);
+    put(c, fx(c, 17), 5, 0, str(core.wave), text_style(0xffd166, true));
+    put(c, fx(c, 28), 0, 0, "STREAK", dim);
+    put(c, fx(c, 28), 7, 0, str(core.streak), text_style(0x7ce8ff, true));
     let mult = multiplier(core.streak);
     let pulse = termcade::tween_active(game.tier);
-    put(c, 28, 8 + str(core.streak).len as i32, 0, str("x", mult), text_style(if pulse { 0xffffff } else { 0xffd166 }, true));
-    put(c, 44, 0, 0, "BASE", dim);
+    put(c, fx(c, 28), 8 + str(core.streak).len as i32, 0, str("x", mult), text_style(if pulse { 0xffffff } else { 0xffd166 }, true));
+    put(c, fx(c, 44), 0, 0, "BASE", dim);
     hull_pips(c, game);
     // Wave progress and combo meter.
     let total = wave_quota(core.wave) + 1;
     let left = core.spawn_left + alive_count(core) + (if core.boss_out { 0 } else { 1 });
     let done = clamp(total - left, 0, total);
-    termcade::fill_rect(c, 17, 3, 9, 1, termcade::rgb(0x262b52));
-    termcade::fill_rect(c, 17, 3, done * 9 / max(1, total), 1, termcade::rgb(0xffd166));
-    termcade::fill_rect(c, 28, 3, 13, 1, termcade::rgb(0x262b52));
+    termcade::fill_rect(c, fx(c, 17), 3, 9, 1, termcade::rgb(0x262b52));
+    termcade::fill_rect(c, fx(c, 17), 3, done * 9 / max(1, total), 1, termcade::rgb(0xffd166));
+    termcade::fill_rect(c, fx(c, 28), 3, 13, 1, termcade::rgb(0x262b52));
     let fill = if mult >= 5 { 13 } else { (core.streak % STREAK_TIER) * 13 / STREAK_TIER };
-    termcade::fill_rect(c, 28, 3, fill, 1, termcade::rgb(if mult >= 5 { 0xffd166 } else { 0x7ce8ff }));
-    termcade::fill_rect(c, 0, 4, WIDTH, 1, termcade::rgba(0x2b3163, 160));
+    termcade::fill_rect(c, fx(c, 28), 3, fill, 1, termcade::rgb(if mult >= 5 { 0xffd166 } else { 0x7ce8ff }));
+    termcade::fill_rect(c, 0, 4, c.width, 1, termcade::rgba(0x2b3163, 160));
 }
 
 fn readout(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let dim = text_style(DIM);
-    termcade::fill_rect(c, 0, 39, WIDTH, 5, termcade::rgba(INK, 240));
-    put(c, 1, 0, 40, "LOCK", dim);
+    let bottom = c.height - READOUT;
+    termcade::fill_rect(c, 0, bottom, c.width, READOUT, termcade::rgba(INK, 240));
+    put(c, 1, 0, bottom + 1, "LOCK", dim);
     if core.target >= 0 && core.enemies[core.target].alive {
         let e = core.enemies[core.target];
-        put(c, 1, 5, 40, e.word[..e.typed], text_style(0x5d7a86));
-        put(c, 1, 5 + e.typed, 40, e.word[e.typed..e.len], text_style(0xffffff, true));
+        put(c, 1, 5, bottom + 1, e.word[..e.typed], text_style(0x5d7a86));
+        put(c, 1, 5 + e.typed, bottom + 1, e.word[e.typed..e.len], text_style(0xffffff, true));
     } else {
-        put(c, 1, 5, 40, "none  type a word's first letter", text_style(0x5d6694));
+        put(c, 1, 5, bottom + 1, "none  type a word's first letter", text_style(0x5d6694));
     }
     let wpm = wave_wpm(core);
-    put_right(c, 40, str("WPM ", if wpm > 0 { str(wpm) } else { str("--") }, "  ACC ", accuracy_of(core.w_correct, core.w_misses), "%"), dim);
+    put_right(c, bottom + 1, str("WPM ", if wpm > 0 { str(wpm) } else { str("--") }, "  ACC ", accuracy_of(core.w_correct, core.w_misses), "%"), dim);
     if core.stasis > 0 {
-        put(c, 1, 0, 42, str("STASIS ", core.stasis / 60 + 1, "s"), text_style(0x8fe9ff, true));
+        put(c, 1, 0, bottom + 3, str("STASIS ", core.stasis / 60 + 1, "s"), text_style(0x8fe9ff, true));
     } else {
-        put(c, 1, 0, 42, "Tab or Backspace releases the lock", text_style(0x4d5580));
+        put(c, 1, 0, bottom + 3, "Tab or Backspace releases the lock", text_style(0x4d5580));
     }
     let remaining = core.spawn_left + alive_count(core) + (if core.boss_out { 0 } else { 1 });
-    put_right(c, 42, str("LEFT ", remaining, "  BEST STREAK ", core.best_streak), dim);
-    if termcade::tween_active(game.miss) { termcade::fill_rect(c, 0, 39, WIDTH, 1, termcade::rgba(0xff4d6d, 170)); }
+    put_right(c, bottom + 3, str("LEFT ", remaining, "  BEST STREAK ", core.best_streak), dim);
+    if termcade::tween_active(game.miss) { termcade::fill_rect(c, 0, bottom, c.width, 1, termcade::rgba(0xff4d6d, 170)); }
 }
 
 // ---- banners and screens ----
@@ -614,14 +647,14 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
         let text = game.banner_text[..game.banner_len];
         let size: i32 = 2;
         let width = termcade::text_width_px(text, size);
-        let target = WIDTH / 2 - width / 2;
+        let target = c.width / 2 - width / 2;
         let x = if t < 0.18 { (-width + (target + width) * termcade::ease_out_cubic(t / 0.18)) as! i32 }
-            else if t > 0.82 { (target + (WIDTH - target) * termcade::ease_in_quad((t - 0.82) / 0.18)) as! i32 } else { target };
+            else if t > 0.82 { (target + (c.width - target) * termcade::ease_in_quad((t - 0.82) / 0.18)) as! i32 } else { target };
         let color: u32 = match game.banner_kind { 1 => 0xffd166, 2 => 0xff4d6d, _ => 0x7be495 };
-        let top:   i32 = 10;
-        termcade::fill_rect(c, 0, top, WIDTH, 16, termcade::rgba(INK, 185));
-        termcade::fill_rect(c, 0, top, WIDTH, 1, termcade::rgba(color, 120));
-        termcade::fill_rect(c, 0, top + 15, WIDTH, 1, termcade::rgba(color, 120));
+        let top:   i32 = fy(c, 10);
+        termcade::fill_rect(c, 0, top, c.width, 16, termcade::rgba(INK, 185));
+        termcade::fill_rect(c, 0, top, c.width, 1, termcade::rgba(color, 120));
+        termcade::fill_rect(c, 0, top + 15, c.width, 1, termcade::rgba(color, 120));
         var shade = color;
         if game.banner_kind == 2 { shade = if (c.ms / 120) % 2 == 0 { 0xff4d6d } else { 0xffb3c1 }; }
         termcade::text_px(c, x + 1, top + 3, text, termcade::rgb(0x1a0b20), size);
@@ -629,7 +662,7 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
         if t > 0.2 && t < 0.85 {
             let note = if game.banner_kind == 2 { "Type its whole phrase. It calls escorts and fires bolts." }
                 else if game.banner_kind == 3 { "Summary next" } else { banner_notes(game.banner_note) };
-            put_center(c, 40, top + 13, note, text_style(0xc9d0f2));
+            put_center(c, c.width / 2, top + 13, note, text_style(0xc9d0f2));
         }
     }
     if termcade::tween_active(game.power) {
@@ -637,12 +670,13 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
         let k = game.power_kind % 3;
         let text = power_names[k];
         let width = termcade::text_width_px(text, 2);
+        let py = fy(c, 28);
         let rise = (termcade::ease_out_back(min(1.0, t * 4.0)) * 6.0) as! i32;
         let alpha = if t > 0.7 { 1.0 - (t - 0.7) / 0.3 } else { 1.0 };
-        termcade::text_px(c, 40 - width / 2 + 1, 28 - rise + 1, text, termcade::rgba(INK, (alpha * 200.0) as! u8), 2);
-        termcade::text_px(c, 40 - width / 2, 28 - rise, text, termcade::rgba(power_colors[k], (alpha * 255.0) as! u8), 2);
+        termcade::text_px(c, c.width / 2 - width / 2 + 1, py - rise + 1, text, termcade::rgba(INK, (alpha * 200.0) as! u8), 2);
+        termcade::text_px(c, c.width / 2 - width / 2, py - rise, text, termcade::rgba(power_colors[k], (alpha * 255.0) as! u8), 2);
         let note = match k { 0 => "Enemies frozen", 1 => "Swarm destroyed", _ => "Base repaired +2" };
-        if alpha > 0.5 { put_center(c, 40, 29 - rise + 8, note, text_style(power_colors[k], true)); }
+        if alpha > 0.5 { put_center(c, c.width / 2, py - rise + 9, note, text_style(power_colors[k], true)); }
     }
 }
 
@@ -655,19 +689,21 @@ fn stat_row(caption: const u8[:], value: const u8[:]) -> u8[>..] {
 }
 
 fn stat_line(c: termcade::Canvas&, y: i32, caption: const u8[:], value: const u8[:]) {
-    put_center(c, 40, y, stat_row(caption, value), text_style(0xdde3f5));
+    put_center(c, c.width / 2, y, stat_row(caption, value), text_style(0xdde3f5));
 }
 
-fn panel(c: termcade::Canvas&, x: i32, y: i32, w: i32, h: i32, accent: u32) {
-    termcade::fill_rect(c, 0, TOP, WIDTH, 35, termcade::rgba(INK, 150));
+fn panel(c: termcade::Canvas&, w: i32, y: i32, h: i32, accent: u32) {
+    let x = (c.width - w) / 2;
     termcade::fill_rect(c, x - 1, y - 1, w + 2, h + 2, termcade::rgb(accent));
     termcade::fill_rect(c, x, y, w, h, termcade::rgb(0x0a0d24));
 }
 
 fn summary_screen(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
-    panel(c, 12, 7, 56, 30, 0x4a5399);
-    termcade::text_px_centered(c, 40, 10, str("WAVE ", core.wave, " CLEAR"), termcade::rgb(0x7be495), 1);
+    termcade::fill_rect(c, 0, TOP, c.width, c.height - READOUT - TOP, termcade::rgba(INK, 150));
+    center_view(c);
+    panel(c, 56, 7, 30, 0x4a5399);
+    termcade::text_px_centered(c, c.width / 2, 10, str("WAVE ", core.wave, " CLEAR"), termcade::rgb(0x7be495), 1);
     let acc = accuracy_of(core.w_correct, core.w_misses);
     var y: i32 = 17;
     stat_line(c, y, "WPM", str(wave_wpm(core)));
@@ -677,19 +713,20 @@ fn summary_screen(c: termcade::Canvas&, game: const Game&) {
     stat_line(c, y + 8, "BASE DAMAGE", str(core.w_damage));
     stat_line(c, y + 10, "WAVE BONUS", str("+", core.w_bonus));
     y += 12;
-    put_center(c, 40, y + 1, stat_row("TOTAL SCORE", str(core.score)), text_style(0xffd166, true));
-    put_center(c, 40, y + 4, str("Base ", core.hull, "/", MAX_HULL, "   Next: wave ", core.wave + 1), text_style(DIM));
+    put_center(c, c.width / 2, y + 1, stat_row("TOTAL SCORE", str(core.score)), text_style(0xffd166, true));
+    put_center(c, c.width / 2, y + 4, str("Base ", core.hull, "/", MAX_HULL, "   Next: wave ", core.wave + 1), text_style(DIM));
     let blink = (c.ms / 500) % 2 == 0;
-    put_center(c, 40, y + 6, "Enter  next wave", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
+    put_center(c, c.width / 2, y + 6, "Enter  next wave", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
 }
 
 fn over_screen(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let t = termcade::tween_t(game.ended);
-    termcade::fill_rect(c, 0, TOP, WIDTH, 35, termcade::rgba(INK, (170.0 * min(1.0, t * 2.0)) as! u8));
+    termcade::fill_rect(c, 0, TOP, c.width, c.height - READOUT - TOP, termcade::rgba(INK, (170.0 * min(1.0, t * 2.0)) as! u8));
     if t < 0.3 { return; }
-    panel(c, 12, 7, 56, 30, 0x8c3552);
-    termcade::text_px_centered(c, 40, 10, "BASE LOST", termcade::rgb(0xff6f91), 1);
+    center_view(c);
+    panel(c, 56, 7, 30, 0x8c3552);
+    termcade::text_px_centered(c, c.width / 2, 10, "BASE LOST", termcade::rgb(0xff6f91), 1);
     var y: i32 = 17;
     let best = c.bests[0];
     stat_line(c, y, "SCORE", str(core.score));
@@ -699,12 +736,12 @@ fn over_screen(c: termcade::Canvas&, game: const Game&) {
     stat_line(c, y + 8, "ACCURACY", str(accuracy_of(core.correct, core.misses), "%"));
     stat_line(c, y + 10, "LONGEST STREAK", str(core.best_streak));
     y += 12;
-    if best > 0 && core.score >= best { put_center(c, 40, y + 1, "NEW BEST", text_style(0xffd166, true)); }
-    else { put_center(c, 40, y + 1, stat_row("BEST", str(best)), text_style(DIM)); }
+    if best > 0 && core.score >= best { put_center(c, c.width / 2, y + 1, "NEW BEST", text_style(0xffd166, true)); }
+    else { put_center(c, c.width / 2, y + 1, stat_row("BEST", str(best)), text_style(DIM)); }
     if core.timer == 0 {
         let blink = (c.ms / 500) % 2 == 0;
-        put_center(c, 40, y + 4, "Enter  retry", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
-        put_center(c, 40, y + 6, "Esc  library", text_style(DIM));
+        put_center(c, c.width / 2, y + 4, "Enter  retry", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
+        put_center(c, c.width / 2, y + 6, "Esc  library", text_style(DIM));
     }
 }
 
@@ -712,38 +749,39 @@ fn over_screen(c: termcade::Canvas&, game: const Game&) {
 fn vignette(c: termcade::Canvas&, game: const Game&) {
     if game.core.hull > 3 || game.core.phase == Phase.Over || game.core.phase == Phase.Title { return; }
     let pulse = 40 + 40 * ((c.ms / 350) % 2);
-    termcade::fill_rect(c, 0, TOP, 1, 35, termcade::rgba(0xff4d6d, pulse as u8));
-    termcade::fill_rect(c, WIDTH - 1, TOP, 1, 35, termcade::rgba(0xff4d6d, pulse as u8));
+    termcade::fill_rect(c, 0, TOP, 1, c.height - READOUT - TOP, termcade::rgba(0xff4d6d, pulse as u8));
+    termcade::fill_rect(c, c.width - 1, TOP, 1, c.height - READOUT - TOP, termcade::rgba(0xff4d6d, pulse as u8));
 }
 
 fn freeze_tint(c: termcade::Canvas&, game: const Game&) {
     if game.core.stasis <= 0 { return; }
-    termcade::fill_rect(c, 0, TOP + 1, WIDTH, 34, termcade::rgba(0x8fe9ff, 26));
+    termcade::fill_rect(c, 0, TOP + 1, c.width, c.height - READOUT - TOP - 1, termcade::rgba(0x8fe9ff, 26));
     let edge = if game.core.stasis < 60 && (game.core.stasis / 6) % 2 == 0 { 20 } else { 70 };
-    termcade::fill_rect(c, 0, TOP + 1, WIDTH, 1, termcade::rgba(0x8fe9ff, edge as u8));
+    termcade::fill_rect(c, 0, TOP + 1, c.width, 1, termcade::rgba(0x8fe9ff, edge as u8));
 }
 
 fn title_screen(c: termcade::Canvas&, game: const Game&) {
     attract(c, c.ms, false);
-    termcade::fill_rect(c, 0, 0, WIDTH, HEIGHT, termcade::rgba(INK, 90));
-    termcade::fill_rect(c, 0, 7, WIDTH, 18, termcade::rgba(INK, 190));
+    termcade::fill_rect(c, 0, 0, c.width, c.height, termcade::rgba(INK, 90));
+    center_view(c);
+    termcade::fill_rect(c, 0, 7, c.width, 18, termcade::rgba(INK, 190));
     let ms = c.ms;
     let title = "GLYPHSTORM";
-    let left = 40 - termcade::text_width_px(title, 2) / 2;
+    let left = c.width / 2 - termcade::text_width_px(title, 2) / 2;
     for i in title.len {
         let hue = (i as i32 + (ms / 160) as i32) % 10;
         let x = left + i as i32 * 8;
         termcade::text_px(c, x + 1, 11, title[i..i + 1], termcade::rgb(0x1a0b30), 2);
         termcade::text_px(c, x, 10, title[i..i + 1], termcade::rgb(kind_color(hue)), 2);
     }
-    put_center(c, 40, 22, "Type  to  survive  the  word  storm", text_style(0xc9d0f2));
-    termcade::fill_rect(c, 0, 27, WIDTH, 13, termcade::rgba(INK, 190));
+    put_center(c, c.width / 2, 22, "Type  to  survive  the  word  storm", text_style(0xc9d0f2));
+    termcade::fill_rect(c, 0, 27, c.width, 13, termcade::rgba(INK, 190));
     let lines = ["Type to defend the base.", "The first letter locks the nearest matching word.",
         "Each right letter fires a shot. Finish a word to destroy it.", "A wrong key breaks your streak. Tab drops the lock.",
         "Type gold power words for Stasis, Nova and Mend."];
-    for i: i32 in 5 { put_center(c, 40, 28 + i * 2, lines[i], text_style(if i == 0 { 0xffd166 } else { 0xc9d0f2 }, i == 0)); }
+    for i: i32 in 5 { put_center(c, c.width / 2, 28 + i * 2, lines[i], text_style(if i == 0 { 0xffd166 } else { 0xc9d0f2 }, i == 0)); }
     let blink = (ms / 500) % 2 == 0;
-    put_center(c, 40, 40, "Enter  start", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
+    put_center(c, c.width / 2, 40, "Enter  start", text_style(if blink { 0xffd166 } else { 0xb89a4a }, true));
 }
 
 fn draw(game: const Game&, c: termcade::Canvas&) {
@@ -764,7 +802,7 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     impacts(c, game);
     reticle(c, game);
     turret(c, game);
-    termcade::fx_draw_particles(game.fx, c);
+    termcade::fx_draw_particles(game.fx, c, c.width / (WIDTH as f64), (c.height - READOUT) / (FIELD_H as f64));
     freeze_tint(c, game);
     if !overlay { pops_draw(c, game); }
     c.dx = 0;

@@ -10,8 +10,9 @@ import math;
 import std;
 
 // Hollowrun: a cave flyer. Hold A (Space or Z) or Up to thrust, tap B (X) to dash through
-// hazards. The logical resolution is 80x44: an 8 pixel HUD above a 36 pixel cave, which fits
-// an 80x24 terminal at 1x and scales to 160x46 at 2x.
+// hazards. The smallest view is 80x44: an 8 pixel HUD above a 36 pixel cave, which fits an
+// 80x24 terminal at 1x. Bigger terminals show the cave at up to 1.7x with smooth edges and
+// reveal more of the way ahead; the cave itself never changes with the terminal.
 
 const WIDTH:        i32 = 80;
 const HEIGHT:       i32 = 44;

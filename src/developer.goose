@@ -72,7 +72,7 @@ fn scaffold(requested: const u8[:]) -> i32 {
         "fn main() {\n",
         "    let base = starter::info();\n",
         "    let info = termcade::GameInfo { name: base.name, controls: base.controls,\n",
-        "        width: base.width, height: base.height, timing: base.timing, id: \"", slug, "\" };\n",
+        "        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: \"", slug, "\" };\n",
         "    let status = termcade::local<starter::Game>(info, args()[1..],\n",
         "        starter::create, starter::reset, starter::step, starter::draw, starter::result);\n",
         "    if status != 0 { termcade_platform::exit_code(status); }\n",

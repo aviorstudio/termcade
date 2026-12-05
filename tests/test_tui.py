@@ -152,7 +152,6 @@ LIBRARY = [
     ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
     ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
     ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
-    ('Gloamdeep', 'Turn-based dungeon crawl', 'Gloamdeep  Score 0'),
 ]
 
 
@@ -287,23 +286,6 @@ class Journeys(unittest.TestCase):
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
-
-    def test_gloamdeep_plays_from_library(self):
-        with tempfile.TemporaryDirectory(prefix='termcade-gloamdeep-') as data, Arcade(data_dir=data) as arcade:
-            arcade.contains('Library')
-            choose(arcade, 4)
-            arcade.contains('Best Descent')
-            arcade.send(b'\r')
-            arcade.contains('Gloamdeep  Score 0')
-            arcade.contains('DESCENT')
-            arcade.send(b'\r')
-            arcade.contains('HEALTH')
-            arcade.contains('FLOOR 1')
-            arcade.send(b'\x1b[C')
-            arcade.send(b'x')
-            arcade.contains('EQUIPPED')
-            arcade.send(b'\x03')
-            arcade.restored()
 
     def test_every_game_opens_and_returns(self):
         # One session walks the Library: open each game, see its status line, pause, and come back.
