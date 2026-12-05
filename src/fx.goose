@@ -146,14 +146,14 @@ fn shake_offset(fx: const Fx&) -> i32, i32 {
 
 fn round(value: f64) -> i32 { return (if value < 0.0 { value - 0.5 } else { value + 0.5 }) as! i32; }
 
-// `map_x`, `map_y` and `shift_y` map particle positions (not sizes) for games that lay a fixed
-// field out over a bigger view: x' = x * map_x, y' = y * map_y + shift_y. Particles are drawn at
+// `map_x`, `map_y`, `shift_x` and `shift_y` map particle positions (not sizes) for games that lay a fixed
+// field out over a bigger view: x' = x * map_x + shift_x, y' = y * map_y + shift_y. Particles are drawn at
 // the layer's own device resolution (positions are fractional logical pixels), so a finer layer
 // shows them in finer places. `size_mul` scales the particle size (0.5 is one device pixel in
 // Octant or Braille). On a layer that starts transparent translucency is dropped, so particles
 // there stay fully opaque for most of their life and then vanish instead of fading.
 fn fx_draw_particles(fx: const Fx&, c: Canvas&, map_x: f64 = 1.0, map_y: f64 = 1.0, shift_y: f64 = 0.0,
-    size_mul: f64 = 1.0) {
+    size_mul: f64 = 1.0, shift_x: f64 = 0.0) {
     var cursor = emden::join(fx.world, fx.world.stores.motion, fx.world.stores.look);
     let fx_w = (c.scale * c.px_w) as f64;
     let fx_h = (c.scale * c.px_h) / 2.0;
@@ -168,7 +168,7 @@ fn fx_draw_particles(fx: const Fx&, c: Canvas&, map_x: f64 = 1.0, map_y: f64 = 1
         if !c.backed { if look.life * 4 < look.total { continue; } alpha = 255; }
         let w = max(1, (look.size * size_mul * fx_w) as! i32);
         let h = max(1, (look.size * size_mul * fx_h) as! i32);
-        let x = ((motion.x * map_x + c.dx) * fx_w) as! i32 - c.origin_x * c.px_w;
+        let x = ((motion.x * map_x + shift_x + c.dx) * fx_w) as! i32 - c.origin_x * c.px_w;
         let y = ((motion.y * map_y + shift_y + c.dy) * fx_h) as! i32 - c.origin_y * c.px_h;
         fill_device(c, x, y, w, h, rgba(look.color, alpha));
     }
