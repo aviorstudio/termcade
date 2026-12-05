@@ -32,10 +32,10 @@ fn build_terrain(terrain: u8[480]&) {
 // 14 diagonal), then each tile's next step toward it and the route from the middle of the gate.
 fn compute_field(terrain: const u8[480], field: Field&) {
     for i: i32 in TILES { field.dist[i] = INF; field.step[i] = 8; field.route[i] = false; }
-    var queue: i32[4096] = [0; 4096];
+    var queue:  i32[4096] = [0; 4096];
     var queued: bool[480] = [false; 480];
-    var head: i32 = 0;
-    var tail: i32 = 0;
+    var head:   i32       = 0;
+    var tail:   i32       = 0;
     for y: i32 in FH {
         if is_gate_row(y) && passable(terrain, field, FW - 1, y) {
             field.dist[idx(FW - 1, y)] = 0;

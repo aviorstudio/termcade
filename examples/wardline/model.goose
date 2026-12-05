@@ -9,10 +9,10 @@ import math;
 // ground enemies follow a flow field around them, recomputed on every placement. Positions
 // are integers in 1/256 tile (`U`), so a seed and an input stream replay exactly everywhere.
 
-const U:  i32 = 256;
-const FW: i32 = 30;
-const FH: i32 = 16;
-const TILES: i32 = FW * FH;
+const U:       i32 = 256;
+const FW:      i32 = 30;
+const FH:      i32 = 16;
+const TILES:   i32 = FW * FH;
 const WORLD_W: i32 = FW * U;
 const WORLD_H: i32 = FH * U;
 
@@ -20,9 +20,9 @@ const WORLD_H: i32 = FH * U;
 const GATE_Y0: i32 = 6;
 const GATE_H:  i32 = 4;
 
-const MAX_ENT:   i64 = 2600;
-const MAX_FOES:  i64 = 1000;
-const MAX_SHOTS: i64 = 900;
+const MAX_ENT:    i64 = 2600;
+const MAX_FOES:   i64 = 1000;
+const MAX_SHOTS:  i64 = 900;
 const MAX_TOWERS: i64 = 460;
 
 const TICKS_PER_SECOND: i32 = 60;
@@ -33,21 +33,21 @@ const SELL_PERCENT:     i32 = 70;
 const MAX_LEVEL:        i32 = 4;
 
 // Enemy kinds.
-const GRUNT:    i32 = 0;
-const SWARMER:  i32 = 1;
-const BRUTE:    i32 = 2;
-const SPLITTER: i32 = 3;
-const FLYER:    i32 = 4;
-const BOSS:     i32 = 5;
+const GRUNT:      i32 = 0;
+const SWARMER:    i32 = 1;
+const BRUTE:      i32 = 2;
+const SPLITTER:   i32 = 3;
+const FLYER:      i32 = 4;
+const BOSS:       i32 = 5;
 const KIND_COUNT: i32 = 6;
 
 // Tower kinds. 0 is the cheap wall that only shapes the maze.
-const WALL:   i32 = 0;
-const BOLT:   i32 = 1;
-const MORTAR: i32 = 2;
-const FROST:  i32 = 3;
-const ARC:    i32 = 4;
-const LANCE:  i32 = 5;
+const WALL:        i32 = 0;
+const BOLT:        i32 = 1;
+const MORTAR:      i32 = 2;
+const FROST:       i32 = 3;
+const ARC:         i32 = 4;
+const LANCE:       i32 = 5;
 const TOWER_KINDS: i32 = 6;
 
 // Terrain.
@@ -57,7 +57,7 @@ const ROCK: u8 = 2;
 
 // The flow field: blocked tiles (towers), distance to the keep in tenths of a tile (INF when
 // cut off), the best next step (0 to 7, 8 for none) and the tiles of the current route from the gate.
-const INF: i32 = 1000000;
+const INF:    i32 = 1000000;
 const LEAKED: i32 = -1000000;
 
 struct Field {
@@ -103,14 +103,14 @@ struct Shot {
     kind:   i32,
     damage: i32,
     target: emden::Entity = emden::Entity { .. },
-    life:   i32 = 60,
-    total:  i32 = 60,
-    sx:     i32 = 0,
-    sy:     i32 = 0,
-    tx:     i32 = 0,
-    ty:     i32 = 0,
-    radius: i32 = 0,
-    owner:  i32 = 0,
+    life:   i32           = 60,
+    total:  i32           = 60,
+    sx:     i32           = 0,
+    sy:     i32           = 0,
+    tx:     i32           = 0,
+    ty:     i32           = 0,
+    radius: i32           = 0,
+    owner:  i32           = 0,
 }
 
 struct Stores {
@@ -151,25 +151,25 @@ let KINDS: Kind[6] = [
     Kind { hp: 1700, speed: 5, armor: 5, bounty: 180, leak: 10, size: 70, flies: false },
 ];
 
-let KIND_NAMES: const u8[:][6] = ["Grunt", "Swarmer", "Brute", "Splitter", "Flyer", "Colossus"];
-let KIND_COLORS: u32[6] = [0xe8b84a, 0xff6b6b, 0x9aa6c4, 0xc58cff, 0x7ce8ff, 0xff5c7a];
+let KIND_NAMES:  const u8[:][6] = ["Grunt", "Swarmer", "Brute", "Splitter", "Flyer", "Colossus"];
+let KIND_COLORS: u32[6]         = [0xe8b84a, 0xff6b6b, 0x9aa6c4, 0xc58cff, 0x7ce8ff, 0xff5c7a];
 
 struct Spec { cost: i32, upgrade: i32 }
 
-let TOWER_NAMES: const u8[:][6] = ["Wall", "Bolt", "Mortar", "Frost", "Arc", "Lance"];
-let TOWER_ROLES: const u8[:][6] = ["Shapes the maze", "Rapid fire", "Ground splash", "Slows a crowd", "Chains foes", "Pierces a line"];
-let TOWER_COLORS: u32[6] = [0x7a86b8, 0xffd166, 0xff8a3d, 0x6ee7ff, 0xb98cff, 0x6dffb0];
-let COSTS: i32[6] = [4, 28, 60, 42, 70, 85];
+let TOWER_NAMES:  const u8[:][6] = ["Wall", "Bolt", "Mortar", "Frost", "Arc", "Lance"];
+let TOWER_ROLES:  const u8[:][6] = ["Shapes the maze", "Rapid fire", "Ground splash", "Slows a crowd", "Chains foes", "Pierces a line"];
+let TOWER_COLORS: u32[6]         = [0x7a86b8, 0xffd166, 0xff8a3d, 0x6ee7ff, 0xb98cff, 0x6dffb0];
+let COSTS:        i32[6]         = [4, 28, 60, 42, 70, 85];
 // Upgrade cost as a share of the base cost for levels 2, 3 and 4.
 let UP_PERCENT: i32[3] = [70, 110, 170];
 
 // Per level (1 to 4) tables: damage, range in 1/100 tile and reload in ticks.
-let DAMAGE: i32[24] = [0, 0, 0, 0,  5, 8, 12, 19,  20, 32, 50, 80,  2, 3, 5, 8,  10, 16, 25, 40,  30, 48, 78, 130];
-let RANGE:  i32[24] = [0, 0, 0, 0,  340, 365, 390, 420,  520, 540, 560, 600,  230, 250, 270, 300,  330, 350, 370, 400,  650, 680, 710, 760];
-let RELOAD: i32[24] = [0, 0, 0, 0,  18, 15, 12, 9,  110, 100, 90, 80,  75, 65, 55, 45,  48, 42, 36, 30,  96, 86, 76, 66];
-let SLOW:   i32[4] = [40, 50, 60, 68];
-let SPLASH: i32[4] = [100, 110, 120, 135];
-let CHAINS: i32[4] = [3, 4, 5, 7];
+let DAMAGE: i32[24] = [0, 0, 0, 0, 5, 8, 12, 19, 20, 32, 50, 80, 2, 3, 5, 8, 10, 16, 25, 40, 30, 48, 78, 130];
+let RANGE:  i32[24] = [0, 0, 0, 0, 340, 365, 390, 420, 520, 540, 560, 600, 230, 250, 270, 300, 330, 350, 370, 400, 650, 680, 710, 760];
+let RELOAD: i32[24] = [0, 0, 0, 0, 18, 15, 12, 9, 110, 100, 90, 80, 75, 65, 55, 45, 48, 42, 36, 30, 96, 86, 76, 66];
+let SLOW:   i32[4]  = [40, 50, 60, 68];
+let SPLASH: i32[4]  = [100, 110, 120, 135];
+let CHAINS: i32[4]  = [3, 4, 5, 7];
 
 fn stat(table: const i32[24], kind: i32, level: i32) -> i32 { return table[kind * 4 + clamp(level, 1, MAX_LEVEL) - 1]; }
 fn tower_damage(kind: i32, level: i32) -> i32 { return stat(DAMAGE, kind, level); }
@@ -194,56 +194,56 @@ struct Ring { x: i32, y: i32, radius: i32, grow: i32, ttl: i32, total: i32, colo
 struct Pop { x: i32, y: i32, value: i32, ttl: i32, color: u32 }
 
 struct Run {
-    rng:    termcade::Rng,
-    seed:   u64   = 0,
-    owner:  u64   = 0,
-    phase:  Phase = Phase.Playing,
-    ticks:  i32   = 0,
+    rng:   termcade::Rng,
+    seed:  u64   = 0,
+    owner: u64   = 0,
+    phase: Phase = Phase.Playing,
+    ticks: i32   = 0,
     // Economy and progress.
-    gold:    i32 = START_GOLD,
-    lives:   i32 = START_LIVES,
-    wave:    i32 = 0,
-    kills:   i32 = 0,
-    built:   i32 = 0,
-    leaked:  i32 = 0,
-    earned:  i32 = 0,
-    peak:    i32 = 0,
+    gold:      i32 = START_GOLD,
+    lives:     i32 = START_LIVES,
+    wave:      i32 = 0,
+    kills:     i32 = 0,
+    built:     i32 = 0,
+    leaked:    i32 = 0,
+    earned:    i32 = 0,
+    peak:      i32 = 0,
     countdown: i32 = 1500,
     cleared:   i32 = 0,
     // The maze: terrain and the flow field that ground enemies follow.
     terrain: u8[480] = [0; 480],
     field:   Field   = Field { .. },
     // Spawning.
-    groups:  Group[..24],
-    zaps:    Zap[..96],
-    rings:   Ring[..32],
-    pops:    Pop[..14],
+    groups: Group[..24],
+    zaps:   Zap[..96],
+    rings:  Ring[..32],
+    pops:   Pop[..14],
     // The cursor and build menu.
-    cx:       i32 = 6,
-    cy:       i32 = 8,
-    pick:     i32 = BOLT,
-    over:     bool = false,
-    held_l:   i32 = 0,
-    held_r:   i32 = 0,
-    held_u:   i32 = 0,
-    held_d:   i32 = 0,
-    mouse:    bool = false,
-    last_px:  i32 = -1,
-    last_py:  i32 = -1,
+    cx:      i32  = 6,
+    cy:      i32  = 8,
+    pick:    i32  = BOLT,
+    over:    bool = false,
+    held_l:  i32  = 0,
+    held_r:  i32  = 0,
+    held_u:  i32  = 0,
+    held_d:  i32  = 0,
+    mouse:   bool = false,
+    last_px: i32  = -1,
+    last_py: i32  = -1,
     // Feedback.
-    note:      i32 = 0,
-    note_t:    i32 = 0,
-    bad_x:     i32 = -1,
-    bad_y:     i32 = -1,
-    bad_t:     i32 = 0,
+    note:       i32 = 0,
+    note_t:     i32 = 0,
+    bad_x:      i32 = -1,
+    bad_y:      i32 = -1,
+    bad_t:      i32 = 0,
     leak_flash: i32 = 0,
-    banner:    termcade::Tween,
-    banner_id: i32 = 0,
-    ended:     termcade::Tween,
-    rewards:   i32 = 0,
-    wave_pay:  i32 = 0,
-    wave_kills: i32 = 0,
-    god:       bool = false,
+    banner:     termcade::Tween,
+    banner_id:  i32 = 0,
+    ended:      termcade::Tween,
+    rewards:    i32  = 0,
+    wave_pay:   i32  = 0,
+    wave_kills: i32  = 0,
+    god:        bool = false,
 }
 
 // Notes shown on the message line.
@@ -277,10 +277,10 @@ struct Game {
     towers: emden::Spatial,
     run:    Run,
     // Entities that died or leaked this tick (a leaker has hp LEAKED), shots to remove, and spawns queued by a pass.
-    dead:  emden::Entity[..1100],
-    gone:  emden::Entity[..900],
-    kids:  Kid[..96],
-    born:  ShotRow[..320],
+    dead: emden::Entity[..1100],
+    gone: emden::Entity[..900],
+    kids: Kid[..96],
+    born: ShotRow[..320],
 }
 
 fn idx(x: i32, y: i32) -> i32 { return y * FW + x; }

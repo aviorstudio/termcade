@@ -7,7 +7,7 @@ import std;
 import math;
 
 // Enemy hit points grow 23% a wave and each wave after the fourth brings 10% more bodies.
-const HP_RATIO: i32 = 123;
+const HP_RATIO:   i32 = 123;
 const COUNT_STEP: i32 = 10;
 
 fn hp_percent(wave: i32) -> i32 {

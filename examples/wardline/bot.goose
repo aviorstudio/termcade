@@ -65,8 +65,8 @@ fn best_site(g: const Game&, kind: i32) -> i32, i32, bool {
 fn best_wall(g: const Game&) -> i32, i32, bool {
     let base = g.run.field.length;
     var gain: i32 = 14;
-    var bx: i32 = 0;
-    var by: i32 = 0;
+    var bx:   i32 = 0;
+    var by:   i32 = 0;
     var found = false;
     for y: i32 in FH { for x: i32 in FW {
         if !buildable(g, x, y) || !near_route(g, x, y) { continue; }
@@ -95,8 +95,8 @@ fn upgrade_target(g: const Game&) -> i32, i32, bool {
     var cursor = emden::select<TowerRow>(g.world);
     var row = TowerRow { .. };
     var best: i32 = 99;
-    var bx: i32 = 0;
-    var by: i32 = 0;
+    var bx:   i32 = 0;
+    var by:   i32 = 0;
     var found = false;
     while true {
         let o = emden::next(g.world, cursor, row);
@@ -196,4 +196,74 @@ fn autoplay(g: Game&, skill: i32, brave: bool, limit: i32, trace: bool = false) 
     }
     let r .= g.run;
     return Report { r.ticks, r.wave, r.lives, r.gold, r.kills, r.peak, tower_total(g), r.phase == Phase.Won, r.phase == Phase.Lost, walls_built(g) };
+}
+
+// ---- The same bot on the keyboard ----
+//
+// `keyboard_play` sends only what a player could: it types a digit to pick a tower, taps the arrow
+// keys to walk the cursor (one tile per two ticks), presses Space to build and types U or N. Its
+// ticks are recorded so `termcade::replay` plays them back (the replay fixture).
+
+const FIXTURE_HEADER = "# Run played by examples/wardline/bot.goose: builds a tower line by keyboard through the first waves.\n";
+
+struct Key { mask: u32, typed: u8 }
+
+fn keyboard_play(g: Game&, limit: i32, out: Key[>..]&) {
+    var plan_now = Plan { A_NONE, 0, 0, 0 };
+    var stage: i32 = 0;
+    var wait:  i32 = 0;
+    var flip = false;
+    var previous: u32 = 0;
+    for t: i32 in limit {
+        if g.run.phase != Phase.Playing { break; }
+        var key = Key { 0, 0 };
+        if wait > 0 { wait--; }
+        else if plan_now.action == A_NONE {
+            if t % 30 == 0 { plan_now = plan(g, 0, false); stage = 0; }
+        } else {
+            let want_pick = plan_now.kind + 1;
+            if plan_now.action == A_BUILD && g.run.pick != want_pick && stage == 0 {
+                key.typed = '0' + want_pick as u8;
+                stage = 1;
+            } else if g.run.cx != plan_now.tx || g.run.cy != plan_now.ty {
+                flip = !flip;
+                if flip {
+                    if g.run.cx < plan_now.tx { key.mask = termcade::bit(termcade::Button.Right); }
+                    else if g.run.cx > plan_now.tx { key.mask = termcade::bit(termcade::Button.Left); }
+                    else if g.run.cy < plan_now.ty { key.mask = termcade::bit(termcade::Button.Down); }
+                    else { key.mask = termcade::bit(termcade::Button.Up); }
+                }
+            } else {
+                if plan_now.action == A_BUILD { key.mask = termcade::bit(termcade::Button.A); }
+                else if plan_now.action == A_UPGRADE { key.typed = 'u'; }
+                else { key.typed = 'n'; }
+                plan_now = Plan { A_NONE, 0, 0, 0 };
+                wait = 3;
+            }
+        }
+        var input = termcade::Input { .. };
+        if key.typed != 0 { termcade::type_char(input, key.typed); }
+        input = termcade::tick_input(key.mask, previous, input);
+        previous = key.mask;
+        out.push(key);
+        step(g, input);
+    }
+}
+
+fn encode_keys(keys: const Key[:], out: u8[>..]&) {
+    var count: i64 = 0;
+    var held:  u32 = 0;
+    for key in keys {
+        if key.typed != 0 {
+            if count > 0 { termcade::format_run(count, held, "", out); count = 0; }
+            let one = [key.typed];
+            termcade::format_run(1, key.mask, one, out);
+            continue;
+        }
+        if count > 0 && key.mask == held { count++; continue; }
+        if count > 0 { termcade::format_run(count, held, "", out); }
+        count = 1;
+        held = key.mask;
+    }
+    if count > 0 { termcade::format_run(count, held, "", out); }
 }

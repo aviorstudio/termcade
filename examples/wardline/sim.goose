@@ -52,8 +52,8 @@ fn first_target(g: const Game&, x: i32, y: i32, range: i32, ground: bool, min_ra
     var best = emden::Entity { .. };
     var found = false;
     var best_left = INF;
-    var bx: i32 = 0;
-    var by: i32 = 0;
+    var bx:  i32 = 0;
+    var by:  i32 = 0;
     var bvx: i32 = 0;
     var bvy: i32 = 0;
     var cursor = emden::spatial_near(g.foes, x, y, range);
@@ -346,8 +346,8 @@ fn fire_towers(g: Game&) {
 
 fn explode(g: Game&, s: Shot) {
     var cursor = emden::spatial_near(g.foes, s.tx, s.ty, s.radius);
-    var hits: emden::Entity[..] = [..300];
-    var depth: i32[..] = [..300];
+    var hits:  emden::Entity[..] = [..300];
+    var depth: i32[..]           = [..300];
     while true {
         let hit = emden::spatial_next(g.world, g.foes, cursor);
         if hit.status != emden::Status.Ok { break; }

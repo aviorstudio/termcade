@@ -49,13 +49,13 @@ struct Arcade<Game> {
 // The mouse since the last tick. `col` and `row` are terminal cells; presses, releases and
 // wheel turns accumulate until the next `sample` hands them to the game.
 struct Pointer {
-    col:      i32 = -1,
-    row:      i32 = -1,
+    col:      i32  = -1,
+    row:      i32  = -1,
     seen:     bool = false,
-    held:     u32 = 0,
-    pressed:  u32 = 0,
-    released: u32 = 0,
-    wheel:    i32 = 0,
+    held:     u32  = 0,
+    pressed:  u32  = 0,
+    released: u32  = 0,
+    wheel:    i32  = 0,
 }
 
 // Where the game's drawing area sits in the terminal, from the same rules the arcade paints with.

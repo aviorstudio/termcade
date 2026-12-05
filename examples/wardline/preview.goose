@@ -9,11 +9,11 @@ import std;
 // A stateless looping attract for the Library: a serpentine of walls, a stream of enemies walking
 // it, towers picking them off with bolts and beams. Everything is a function of `ms`.
 
-let ROUTE_X: f64[11] = [0.0, 3.0, 5.5, 7.5, 7.5, 10.5, 12.5, 12.5, 15.5, 17.5, 20.0];
-let ROUTE_Y: f64[11] = [5.5, 7.0, 10.5, 7.5, 3.0, 1.5, 4.0, 8.0, 10.5, 7.0, 5.5];
-let TOWERS_X: i32[8] = [3, 6, 8, 9, 11, 14, 16, 18];
-let TOWERS_Y: i32[8] = [4, 8, 6, 2, 5, 6, 8, 5];
-let TOWERS_K: i32[8] = [BOLT, FROST, ARC, BOLT, LANCE, MORTAR, BOLT, ARC];
+let ROUTE_X:  f64[11] = [0.0, 3.0, 5.5, 7.5, 7.5, 10.5, 12.5, 12.5, 15.5, 17.5, 20.0];
+let ROUTE_Y:  f64[11] = [5.5, 7.0, 10.5, 7.5, 3.0, 1.5, 4.0, 8.0, 10.5, 7.0, 5.5];
+let TOWERS_X: i32[8]  = [3, 6, 8, 9, 11, 14, 16, 18];
+let TOWERS_Y: i32[8]  = [4, 8, 6, 2, 5, 6, 8, 5];
+let TOWERS_K: i32[8]  = [BOLT, FROST, ARC, BOLT, LANCE, MORTAR, BOLT, ARC];
 
 fn hash(n: i64) -> i64 {
     var h = (n * 2654435761 + 40503) & 0x7fffffff;
@@ -71,8 +71,8 @@ fn preview(c: termcade::Canvas&, ms: i64) {
     let clock = (ms % loop_ms) / 1000.0;
     let length = route_length();
     // Enemies: a long stream of grunts and a few swarmers, spaced along the route, looping.
-    var xs: f64[48] = [0.0; 48];
-    var ys: f64[48] = [0.0; 48];
+    var xs:    f64[48]  = [0.0; 48];
+    var ys:    f64[48]  = [0.0; 48];
     var alive: bool[48] = [false; 48];
     for i: i32 in 48 {
         let hh = hash(i * 31 + 7);

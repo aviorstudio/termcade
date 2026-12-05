@@ -205,7 +205,7 @@ fn check_rendering() {
     var g = create(13, 1);
     autoplay(g, 0, false, 4000);
     for size: i32 in 3 {
-        let widths: i32[3] = [80, 120, 200];
+        let widths:  i32[3] = [80, 120, 200];
         let heights: i32[3] = [44, 68, 108];
         let cols = widths[size];
         let rows = heights[size];
@@ -226,9 +226,32 @@ fn check_rendering() {
     assert(termcade::valid(info()) && termcade::fits(info(), loon::TerminalSize { 80, 24 }));
 }
 
+const FIXTURE_TICKS: i32 = 7200;
+
+fn check_fixture(record: const u8[:]) {
+    var game = create(42, 1);
+    var keys: Key[>..] = [];
+    keyboard_play(game, FIXTURE_TICKS, keys);
+    var encoded: u8[>..] = [];
+    encoded.append(FIXTURE_HEADER);
+    encode_keys(keys[..], encoded);
+    encoded.push('\n');
+    if record.len > 0 { assert(write_file_atomic(record, encoded)); }
+    var text: u8[>..] = [];
+    assert(read_file("examples/wardline/replay.txt", text));
+    var played = create(42, 1);
+    var report = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(played, termcade::Timing.Fixed, text, report, offset, step, result));
+    assert(report.score == result(game).score && fingerprint(played) == fingerprint(game) && game.run.built >= 5);
+    assert(encoded == text);
+    if record.len > 0 { print("Score ", report.score, " Complete ", report.complete, " ticks ", played.run.ticks, " towers ", game.run.built); }
+}
+
 fn checks() {
+    if args().len > 2 && args()[1] == "--record" { check_fixture(args()[2]); return; }
     if args().len > 1 && args()[1] == "--bot" {
-        var seed: u64 = 42;
+        var seed:  u64 = 42;
         var skill: i32 = 1;
         if args().len > 2 { termcade::seed_value(args()[2], seed); }
         if args().len > 3 { skill = args()[3].len as i32 - 1; }
@@ -259,6 +282,7 @@ fn checks() {
     check_input_and_pointer();
     check_determinism_and_limits();
     check_rendering();
+    check_fixture("");
     print("Wardline checks passed");
 }
 
