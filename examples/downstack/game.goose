@@ -21,19 +21,20 @@ const RIGHT = 47;
 let palette: u32[7] = [0xff6f91, 0xffb347, 0x4ee1a0, 0x7aa2ff, 0xc084fc, 0x3dd6e8, 0xf5e663];
 
 struct Game {
-    core:    Core,
-    fx:      termcade::Fx,
-    shown:   i64 = 0,
-    banner:  termcade::Tween,
-    kind:    i32 = 0,
-    level:   termcade::Tween,
-    note:    termcade::Tween,
-    combo:   i32  = 0,
-    b2b:     bool = false,
-    perfect: bool = false,
-    trail:   termcade::Tween,
-    drop:    Events = Events { .. },
-    ended:   termcade::Tween,
+    core:       Core,
+    fx:         termcade::Fx,
+    shown:      i64 = 0,
+    banner:     termcade::Tween,
+    kind:       i32 = 0,
+    level:      termcade::Tween,
+    level_wait: i32 = 0,
+    note:       termcade::Tween,
+    combo:      i32  = 0,
+    b2b:        bool = false,
+    perfect:    bool = false,
+    trail:      termcade::Tween,
+    drop:       Events = Events { .. },
+    ended:      termcade::Tween,
 }
 
 fn info() -> termcade::GameInfo {
@@ -56,6 +57,7 @@ fn clear_effects(game: Game&) {
     game.shown = 0;
     game.banner = termcade::Tween { .. };
     game.level = termcade::Tween { .. };
+    game.level_wait = 0;
     game.note = termcade::Tween { .. };
     game.trail = termcade::Tween { .. };
     game.ended = termcade::Tween { .. };
@@ -121,11 +123,18 @@ fn react(game: Game&) {
         }
     }
     if e.level_up {
-        termcade::tween_start(game.level, 84);
-        termcade::fx_flash(game.fx, 0xffe28a, 70, 20);
-        for k: i32 in 5 {
-            termcade::fx_emit_rect(game.fx, BX - 14, py(HIDDEN + 8), 48.0, 2.0,
-                termcade::Burst { count: 14, color: color_of(k), speed: 0.8, life: 50, gravity: -0.01, size: 1.0 });
+        // Let a line-clear banner finish before announcing the level.
+        game.level_wait = if e.cleared > 0 { 72 } else { 1 };
+    }
+    if game.level_wait > 0 {
+        game.level_wait--;
+        if game.level_wait == 0 {
+            termcade::tween_start(game.level, 84);
+            termcade::fx_flash(game.fx, 0xffe28a, 70, 20);
+            for k: i32 in 5 {
+                termcade::fx_emit_rect(game.fx, BX - 14, py(HIDDEN + 10), 48.0, 2.0,
+                    termcade::Burst { count: 14, color: color_of(k), speed: 0.8, life: 50, gravity: -0.01, size: 1.0 });
+            }
         }
     }
     if e.ended {
@@ -301,7 +310,7 @@ fn trail(c: termcade::Canvas&, game: const Game&) {
         let top = e.drop_from + cy;
         let height = e.drop_distance;
         for band: i32 in 4 {
-            let alpha = ((band + 1) * 26) * fade;
+            let alpha = ((band + 1) * 18) * fade;
             termcade::fill_rect(c, px(game, col), py(top) + band * height * BLOCK / 4, BLOCK, height * BLOCK / 4 + 1,
                 termcade::rgba(color_of(e.piece), alpha as! u8));
         }
@@ -379,7 +388,7 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
         let rise = (termcade::ease_out_back(min(1.0, t * 4.0)) * 6.0) as! i32;
         let alpha = if t > 0.7 { 1.0 - (t - 0.7) / 0.3 } else { 1.0 };
         let base = if game.kind == 4 { color_of(((c.ms / 90) % 7) as i32) } else { 0xffffff };
-        let y = BY + 12 - rise;
+        let y = BY + (if game.kind == 4 { 6 } else { 9 }) - rise;
         let shadow = termcade::rgba(0x05060f, (alpha * 200.0) as! u8);
         termcade::text_px(c, 35 - termcade::text_width_px(name, size) / 2 + size, y + size, name, shadow, size);
         termcade::text_px(c, 35 - termcade::text_width_px(name, size) / 2, y, name, termcade::rgba(base, (alpha * 255.0) as! u8), size);
@@ -392,8 +401,8 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
             if !on { continue; }
             let text = match i { 0 => str("COMBO x", game.combo), 1 => str("BACK TO BACK"), _ => str("PERFECT CLEAR") };
             let width = termcade::text_width_px(text);
-            termcade::text_px(c, 35 - width / 2 + 1, BY + 23 + line * 7 + 1, text, termcade::rgba(0x05060f, (alpha * 200.0) as! u8));
-            termcade::text_px(c, 35 - width / 2, BY + 23 + line * 7, text, termcade::rgba(if i == 0 { 0x7ce8ff } else { 0xffd166 }, (alpha * 255.0) as! u8));
+            termcade::text_px(c, 35 - width / 2 + 1, BY + 19 + line * 7 + 1, text, termcade::rgba(0x05060f, (alpha * 200.0) as! u8));
+            termcade::text_px(c, 35 - width / 2, BY + 19 + line * 7, text, termcade::rgba(if i == 0 { 0x7ce8ff } else { 0xffd166 }, (alpha * 255.0) as! u8));
             line++;
         }
     }
@@ -405,8 +414,8 @@ fn banners(c: termcade::Canvas&, game: const Game&) {
             else if t > 0.8 { 35 - width / 2 + ((WIDTH - 35 + width / 2) * termcade::ease_in_quad((t - 0.8) / 0.2)) as! i32 }
             else { 35 - width / 2 };
         let x = if t < 0.2 { (-width + (35.0 + width / 2.0) * termcade::ease_out_cubic(t / 0.2)) as! i32 } else { x };
-        termcade::fill_rect(c, 0, BY + 17, WIDTH, 12, termcade::rgba(0x05060f, 150));
-        termcade::text_px_shadow(c, x, BY + 20, name, termcade::rgb(0xffd166), termcade::rgb(0x7a4a00), 2);
+        termcade::fill_rect(c, 0, BY + 22, WIDTH, 12, termcade::rgba(0x05060f, 150));
+        termcade::text_px_shadow(c, x, BY + 25, name, termcade::rgb(0xffd166), termcade::rgb(0x7a4a00), 2);
     }
 }
 
@@ -454,7 +463,7 @@ fn final_screen(c: termcade::Canvas&, game: const Game&) {
     let accent: u32 = if won { 0xffd166 } else { 0xff6f91 };
     if won {
         termcade::text_px_centered(c, 35, BY + 5, "CLEAR!", termcade::rgb(accent), 1);
-        termcade::text_px_centered(c, 35, BY + 12, str(clock(core.ticks), ".", two((core.ticks % 60) * 100 / 60)), termcade::rgb(0xf4f6ff), 1);
+        termcade::label_centered(c, 35, BY + 14, str("Time ", clock(core.ticks), ".", two((core.ticks % 60) * 100 / 60)), termcade::label_color(0xffd166, true));
     } else {
         termcade::text_px_centered(c, 35, BY + 5, "GAME", termcade::rgb(accent), 1);
         termcade::text_px_centered(c, 35, BY + 11, "OVER", termcade::rgb(accent), 1);
