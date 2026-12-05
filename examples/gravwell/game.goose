@@ -10,8 +10,8 @@ import math;
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Gravwell",
-        controls: "P1: A D turn · W thrust · F shot · G mine · S jump    P2: ← → turn · ↑ thrust · . shot · / mine · ↓ jump",
-        width: 78, height: 44, id: "gravwell", layer_count: 3,
+        controls: "P1 A/D turn W thrust F shot G mine S jump · P2 ←/→ ↑ . / ↓",
+        width:    78, height: 44, id: "gravwell", layer_count: 3,
         // Space (orbits, trails, the swirl, stars) is Braille; ships and blasts are Sextant; the HUD
         // is exact HalfBlock on top. Under Exact all three share one surface.
         layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 0, .. },
@@ -40,13 +40,13 @@ fn tapped(input: termcade::Input, button: termcade::Button) -> bool {
 }
 
 // Control slots.
-const C_LEFT: i32 = 0;
-const C_RIGHT: i32 = 1;
+const C_LEFT:   i32 = 0;
+const C_RIGHT:  i32 = 1;
 const C_THRUST: i32 = 2;
-const C_FIRE: i32 = 3;
-const C_MINE: i32 = 4;
-const C_JUMP: i32 = 5;
-const SLOTS: i32 = 6;
+const C_FIRE:   i32 = 3;
+const C_MINE:   i32 = 4;
+const C_JUMP:   i32 = 5;
+const SLOTS:    i32 = 6;
 
 // The raw key behind a control: set 0 is the left-hand set (WASD with F, G), set 1 the right-hand
 // set (arrows with . and /).
@@ -80,7 +80,7 @@ const LATCH_REPEAT: i32 = 6;
 // What a key set asks for this tick. With key releases (kitty protocol, Windows) held is exact;
 // otherwise each key is latched from its press and repeat events.
 fn read_set(r: Run&, set: i32, input: termcade::Input) -> Pad {
-    var held: i32 = 0;
+    var held:    i32 = 0;
     var pressed: i32 = 0;
     for slot: i32 in SLOTS {
         let key = key_for(set, slot);

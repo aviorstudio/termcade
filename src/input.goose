@@ -65,10 +65,10 @@ fn released(input: const Input&, button: Button) -> bool { return (input.release
 // Raw keys. Bits 0 to 25 are the letters a to z (either case), 26 to 29 the arrows, 30 to 33 the
 // punctuation , . / ; and 34 Space, 35 Enter, 36 to 45 the digits 0 to 9.
 const RAW_COUNT = 46;
-const RAW_LEFT: u64 = 1 << 26;
+const RAW_LEFT:  u64 = 1 << 26;
 const RAW_RIGHT: u64 = 1 << 27;
-const RAW_UP: u64 = 1 << 28;
-const RAW_DOWN: u64 = 1 << 29;
+const RAW_UP:    u64 = 1 << 28;
+const RAW_DOWN:  u64 = 1 << 29;
 const RAW_SPACE: u64 = 1 << 34;
 const RAW_ENTER: u64 = 1 << 35;
 

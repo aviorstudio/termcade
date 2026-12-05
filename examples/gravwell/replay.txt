@@ -1,0 +1,2 @@
+# Run played by tests: start a Normal solo match, then sit still while the CPU wins it.
+3- S 20- S 6000-

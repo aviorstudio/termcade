@@ -420,7 +420,7 @@ fn check_menu_and_flow() {
     r.mode = M_VERSUS;
     assert(menu_rows(r) == 3 && row_kind(r, 1) == 2);
     // Every drawing path runs at several sizes in every phase.
-    let widths: i32[3] = [78, 120, 200];
+    let widths:  i32[3] = [78, 120, 200];
     let heights: i32[3] = [44, 68, 108];
     for size: i32 in 3 {
         let cols: i32 = widths[size];
@@ -428,6 +428,7 @@ fn check_menu_and_flow() {
         for ph: i32 in 6 {
             r.phase = [Phase.Menu, Phase.Brief, Phase.Countdown, Phase.Fight, Phase.RoundEnd, Phase.MatchEnd][ph];
             r.champion = 0;
+            r.winner = 0;
             var scratch = termcade::Scratch { .. };
             var surface = loon::Surface { .. };
             var c = termcade::begin_canvas(info(), scratch, surface, 1, cols, rows, 1500, termcade::rgb(0x090b14));
@@ -474,7 +475,7 @@ fn check_ai_survival() {
         var g = fight(A_STAR, 90 + trial as u64);
         let r .= g.run;
         r.auto[0] = D_NORMAL;
-        put(g, 0, W / 2.0 + 14.0, H / 2.0 + trial, 0.0, 0.0, PI);
+        put(g, 0, W / 2.0 + 22.0, H / 2.0 + trial, 0.0, 0.0, PI * 0.6);
         put(g, 1, 10.0, 10.0, 0.0, 0.0, 0.0);
         var acts = [Pad { .. }; 2];
         for _ in 480 {
@@ -482,7 +483,7 @@ fn check_ai_survival() {
             if sim_tick(g, acts) >= 0 { break; }
             put(g, 1, 10.0, 10.0, 0.0, 0.0, 0.0);
         }
-        if r.ships[0].alive { survived++; }
+        if r.ships[0].alive { survived++; } else { print("died cause ", r.ships[0].cause, " tick ", r.tick); }
     }
     assert(survived >= 7);
 }

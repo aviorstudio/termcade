@@ -111,12 +111,12 @@ fn swirl(c: termcade::Canvas&, v: View, wx: f64, wy: f64, kill: f64, sudden: boo
     let cy = vy(v, wy);
     let spin = v.ms / 1000.0;
     for arm: i32 in 3 {
-        for k: i32 in 44 {
-            let t = k / 44.0;
+        for k: i32 in 64 {
+            let t = k / 64.0;
             let a = arm * TAU / 3.0 + spin * (2.4 - t * 1.7) + t * 3.6;
             let r = (kill + 1.2 + t * t * 15.0 + t * 3.0) * v.s;
-            let hot: u32 = if sudden { 0xffd0a0 } else { 0xfff1d6 };
-            let mid: u32 = if sudden { 0xff4a3a } else { 0xff5fd2 };
+            let hot:  u32 = if sudden { 0xffd0a0 } else { 0xfff1d6 };
+            let mid:  u32 = if sudden { 0xff4a3a } else { 0xff5fd2 };
             let cold: u32 = if sudden { 0x7a1030 } else { 0x4a2a9e };
             let color = if t < 0.35 { tone(hot, mid, t / 0.35) } else { tone(mid, cold, (t - 0.35) / 0.65) };
             termcade::spark(c, cx + cos(a) * r, cy + sin(a) * r * 0.92, color);
@@ -398,11 +398,12 @@ fn side_hud(g: const Game&, hud: termcade::Canvas&, i: i32) {
     let right = i == 1;
     let w = hud.width;
     let edge = if right { w - 2 } else { 2 };
+    let hs: i32 = if w >= 150 { 2 } else { 1 };
     let digit = str(r.wins[i]);
     // Score, big, with round pips beside it.
-    let dw = termcade::text_width_px(digit, 2);
+    let dw = termcade::text_width_px(digit, hs);
     let dx = if right { edge - dw } else { edge };
-    termcade::text_px_shadow(hud, dx, 1, digit, px(color), px(0x05060f), 2);
+    termcade::text_px_shadow(hud, dx, 1, digit, px(color), px(0x05060f), hs);
     let pip_x = if right { dx - 5 - 2 } else { dx + dw + 4 };
     for k: i32 in ROUNDS_TO_WIN {
         let at = pip_x + (if right { -k * 4 } else { k * 4 });
@@ -413,7 +414,7 @@ fn side_hud(g: const Game&, hud: termcade::Canvas&, i: i32) {
     // Ammo ticks under the pips.
     for k: i32 in MAX_AMMO {
         let at = pip_x + (if right { -k * 3 } else { k * 3 });
-        termcade::fill_rect(hud, at, 6, 2, 3, px(if k < s.ammo { then_ammo(s) } else { 0x1b2142 }));
+        termcade::fill_rect(hud, at, 6, 2, 2, px(if k < s.ammo { then_ammo(s) } else { 0x1b2142 }));
     }
     // Name and counters as text.
     let status: u8[>..] = str(name_of(r, i), "  J", s.jumps, " M", s.mines);
@@ -422,7 +423,7 @@ fn side_hud(g: const Game&, hud: termcade::Canvas&, i: i32) {
     if s.rapid > 0 { extra.append(" RAPID"); }
     let text: u8[>..] = str(status, extra);
     let tw = loon::text_width(text) as i32;
-    termcade::label(hud, if right { w - 2 - tw } else { 2 }, 11, text, label_style(color, true));
+    termcade::label(hud, if right { w - 2 - tw } else { 2 }, 5 * hs + 3, text, label_style(color, true));
 }
 
 fn then_ammo(s: const Ship&) -> u32 { return if s.rapid > 0 { 0xfff176 } else { 0xdde8ff }; }
@@ -537,7 +538,7 @@ fn menu_card(g: const Game&, hud: termcade::Canvas&) {
 fn key_panel(r: const Run&, hud: termcade::Canvas&, x: i32, y: i32, set: i32, color: u32, title: const u8[:]) {
     termcade::label(hud, x, y, title, label_style(color, true));
     let names: const u8[:][6] = if set == 0 { ["A", "D", "W", "F", "G", "S"] } else { ["←", "→", "↑", ".", "/", "↓"] };
-    let what: const u8[:][6] = ["turn left", "turn right", "thrust", "shoot", "mine", "jump"];
+    let what:  const u8[:][6] = ["turn left", "turn right", "thrust", "shoot", "mine", "jump"];
     var lines: i32 = 0;
     for slot: i32 in SLOTS {
         let lit = (r.lamps & key_for(set, slot)) != 0;
@@ -554,8 +555,8 @@ fn brief_card(g: const Game&, hud: termcade::Canvas&) {
     let h = hud.height;
     let cx = w / 2;
     let top = max(1, (h - 40) / 3);
-    banner(hud, "CONTROLS", "", 0xe8d6ff, if w >= 110 { 2 } else { 2 }, top);
-    let y = top + 12;
+    banner(hud, "CONTROLS", "", 0xe8d6ff, 1, top);
+    let y = top + 8;
     let left = max(2, cx - 33);
     key_panel(r, hud, left, y, 0, COLOR_P1, if r.mode == M_SOLO { "YOU (either set)" } else { "PLAYER 1" });
     key_panel(r, hud, cx + 8, y, 1, COLOR_P2, if r.mode == M_SOLO { "YOU (either set)" } else { "PLAYER 2" });
@@ -588,10 +589,10 @@ fn results_card(g: const Game&, hud: termcade::Canvas&) {
     let champion_color = if r.champion == 0 { COLOR_P1 } else { COLOR_P2 };
     let top = max(1, (h - 46) / 3);
     let headline: u8[>..] = str(name_of(r, r.champion), if r.mode == M_SOLO && r.champion == 0 { " WIN" } else if r.mode == M_SOLO { " WINS" } else { " WINS" });
-    banner(hud, headline, str(r.wins[0], " - ", r.wins[1], "  ·  ", r.match_ticks / TPS, " s in the fight"), champion_color, 2, top);
+    banner(hud, headline, str(r.wins[0], " - ", r.wins[1], "  ·  ", r.match_ticks / TPS, " s in the fight"), champion_color, 1, top);
     let left = cx - 22;
     let right = cx + 22;
-    var y = top + 17;
+    var y = top + 12;
     stat_row(hud, y, "", name_of(r, 0), name_of(r, 1), left, right, cx);
     y += 2;
     let s0 = r.stats[0];
@@ -658,15 +659,15 @@ fn draw(g: const Game&, c: termcade::Canvas&) {
         Menu => { menu_card(g, hud); },
         Brief => { brief_card(g, hud); },
         Countdown => {
-            let size: i32 = if hud.height >= 60 { 4 } else { 3 };
+            let size: i32 = if hud.height >= 100 { 3 } else if hud.height >= 60 { 2 } else { 1 };
             banner(hud, countdown_text(r), "", 0xffffff, size, hud.height / 2 - 3 * size);
         },
         Fight => {
-            if r.banner > 0 { banner(hud, "FIGHT", "", 0xffd166, 3, hud.height / 2 - 8); }
+            if r.banner > 0 { banner(hud, "FIGHT", "", 0xffd166, 2, hud.height / 2 - 6); }
         },
         RoundEnd => {
             let color = if r.winner == 2 { 0xdde3f5 } else { SHIP_COLOR[r.winner] };
-            banner(hud, round_banner(r), if r.winner < 2 { cause_text(r.ships[1 - r.winner].cause) } else { "both lost" }, color, 2, hud.height / 2 - 8);
+            banner(hud, round_banner(r), if r.winner < 2 { cause_text(r.ships[1 - r.winner].cause) } else { "both lost" }, color, 1, hud.height / 2 - 6);
         },
         MatchEnd => { results_card(g, hud); },
     }

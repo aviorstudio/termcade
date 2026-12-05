@@ -18,13 +18,13 @@ struct AiLevel {
     cone:     f64,
     fire_p:   i32,
     // The longest flight time (ticks) it trusts for a shot.
-    reach:    i32,
-    dodge:    bool,
-    mines:    bool,
-    jump:     bool,
-    hunt:     bool,
+    reach: i32,
+    dodge: bool,
+    mines: bool,
+    jump:  bool,
+    hunt:  bool,
     // The nearest shot it notices, in ticks until the closest approach.
-    sight:    i32,
+    sight: i32,
 }
 
 // Each win in a solo streak tightens the pilot a little, up to a cap.
@@ -32,9 +32,9 @@ fn ai_level(level: i32, streak: i32) -> AiLevel {
     var a = if level == D_EASY {
         AiLevel { 20, 0.26, 0.24, 32, 80, false, false, false, false, 0 }
     } else if level == D_NORMAL {
-        AiLevel { 8, 0.07, 0.15, 75, 80, true, true, true, true, 32 }
+        AiLevel { 9, 0.11, 0.17, 55, 72, true, true, true, true, 30 }
     } else {
-        AiLevel { 4, 0.022, 0.07, 100, 74, true, true, true, true, 48 }
+        AiLevel { 5, 0.04, 0.09, 85, 70, true, true, true, true, 44 }
     };
     let bonus = min(streak, 6);
     a.noise = a.noise * (1.0 - 0.07 * bonus);
@@ -227,7 +227,7 @@ fn ai_pad(r: Run&, i: i32, level: AiLevel) -> Pad {
         if !handled && level.dodge {
             var worst = 1000.0;
             var worst_k: i32 = -1;
-            var soon: i32 = 1000;
+            var soon:    i32 = 1000;
             for k: i32 in r.shots.len as i32 {
                 let shot = r.shots[k];
                 if shot.owner == i { continue; }
