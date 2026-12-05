@@ -22,6 +22,8 @@ root struct Scratch {
     // The player's pixel detail setting and what Auto means on this terminal.
     detail:      Detail = Detail.Auto,
     auto_detail: Detail = Detail.Quadrant,
+    // A short status the host wants shown at the right of the controls row (empty for none).
+    sound_note: u8[>..] = [],
 }
 
 // One resolved layer: its mode after the Pixel detail setting, and its cell rectangle inside the

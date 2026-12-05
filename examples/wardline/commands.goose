@@ -17,6 +17,7 @@ fn refuse(g: Game&, note: i32, tx: i32, ty: i32) -> i32 {
     g.run.bad_x = tx;
     g.run.bad_y = ty;
     g.run.bad_t = 20;
+    termcade::cue(CUE_DENIED);
     return note;
 }
 
@@ -39,6 +40,7 @@ fn build(g: Game&, kind: i32, tx: i32, ty: i32) -> i32 {
     recompute(g);
     burst(g, center_x(tx), center_x(ty), 8, TOWER_COLORS[kind], 0xffffff, 0.09, 16);
     add_ring(g, center_x(tx), center_x(ty), U, 10, TOWER_COLORS[kind]);
+    termcade::cue(CUE_BUILD, kind);
     r.note = N_BUILT;
     r.note_t = 40;
     return N_NONE;
@@ -61,6 +63,7 @@ fn upgrade(g: Game&, tx: i32, ty: i32) -> i32 {
     assert(emden::replace(g.world, g.world.stores.tower, o.entity, t) == emden::Status.Ok);
     burst(g, center_x(tx), center_x(ty), 12, TOWER_COLORS[t.kind], 0xffffff, 0.11, 22);
     add_ring(g, center_x(tx), center_x(ty), U * 3 / 2, 14, 0xffffff);
+    termcade::cue(CUE_UPGRADE, t.kind);
     r.note = N_UPGRADED;
     r.note_t = 40;
     return N_NONE;
@@ -78,6 +81,7 @@ fn sell(g: Game&, tx: i32, ty: i32) -> i32 {
     r.field.blocked[idx(tx, ty)] = false;
     recompute(g);
     burst(g, center_x(tx), center_x(ty), 10, 0xffd166, 0xffffff, 0.1, 20);
+    termcade::cue(CUE_SELL);
     r.note = N_SOLD;
     r.note_t = 40;
     return N_NONE;

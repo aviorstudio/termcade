@@ -142,6 +142,7 @@ fn start_wave(g: Game&) {
     plan_wave(r.groups, r.wave);
     r.countdown = -1;
     announce(g, if is_boss_wave(r.wave) { 2 } else { 1 }, 110);
+    termcade::cue(if is_boss_wave(r.wave) { CUE_BOSS } else { CUE_WAVE }, r.wave);
 }
 
 // Between waves: tick the countdown, start the next wave when it ends and pay out when a
@@ -160,8 +161,8 @@ fn run_waves(g: Game&) {
         r.gold += pay;
         r.earned += pay;
         r.wave_pay = pay;
-        if r.wave >= FINAL_WAVE { r.phase = Phase.Won; announce(g, 4, 200); termcade::tween_start(r.ended, 120); }
-        else { announce(g, 5, 110); }
+        if r.wave >= FINAL_WAVE { r.phase = Phase.Won; announce(g, 4, 200); termcade::tween_start(r.ended, 120); termcade::cue(CUE_WON); }
+        else { announce(g, 5, 110); termcade::cue(CUE_WAVE_CLEAR, r.wave); }
     }
 }
 

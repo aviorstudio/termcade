@@ -28,6 +28,7 @@ fn main() {
     check_hit_stop_keeps_keys();
     check_presentation_events();
     check_determinism_and_fixture();
+    check_cues();
     write_stdout("Glyphstorm checks passed\n");
 }
 
@@ -596,4 +597,50 @@ fn check_determinism_and_fixture() {
     glyphstorm::encode(one, one_keys, encoded);
     encoded.push('\n');
     assert(encoded == text);
+}
+
+// Sound cues are step output: the same on every run, never part of the result, and raised on the step that
+// caused them.
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/glyphstorm/replay.txt", text));
+    var plain_game = glyphstorm::create(42, 1);
+    var plain = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(plain_game, termcade::Timing.Fixed, text, plain, offset, glyphstorm::step, glyphstorm::result));
+    var game = glyphstorm::create(42, 1);
+    var cues: termcade::Cue[>..] = [];
+    var result = termcade::Result { .. };
+    assert(termcade::replay_cues(game, termcade::Timing.Fixed, text, cues, result, offset, glyphstorm::step, glyphstorm::result));
+    assert(result.score == plain.score && result.complete == plain.complete && fingerprint(game.core) == fingerprint(plain_game.core));
+    var again = glyphstorm::create(42, 1);
+    var cues_again: termcade::Cue[>..] = [];
+    assert(termcade::replay_cues(again, termcade::Timing.Fixed, text, cues_again, result, offset, glyphstorm::step, glyphstorm::result));
+    assert(cues.len > 0 && cues.len == cues_again.len);
+    var counts:     i32[16] = [0; 16];
+    var first_step: i32[16] = [-1; 16];
+    var last_step:  i32     = -1;
+    for i in cues.len {
+        assert(cues[i].id == cues_again[i].id && cues[i].arg == cues_again[i].arg && cues[i].step == cues_again[i].step);
+        assert(cues[i].step >= last_step);
+        last_step = cues[i].step;
+        if counts[cues[i].id] == 0 { first_step[cues[i].id] = cues[i].step; }
+        counts[cues[i].id]++;
+    }
+    assert(counts[glyphstorm::CUE_HIT] > 0 && counts[glyphstorm::CUE_LOCK] > 0);
+    assert(counts[glyphstorm::CUE_KILL] + counts[glyphstorm::CUE_KILL_BIG] > 0);
+    assert(counts[glyphstorm::CUE_WAVE] > 0 && counts[glyphstorm::CUE_OVER] == 1);
+    // The first lock comes before the first letter hit or on the same step, and the run ends with the one OVER cue.
+    assert(first_step[glyphstorm::CUE_LOCK] <= first_step[glyphstorm::CUE_HIT]);
+    assert(first_step[glyphstorm::CUE_WAVE] < first_step[glyphstorm::CUE_LOCK]);
+    assert(cues[cues.len - 1].id == glyphstorm::CUE_OVER);
+    // Pinned from the shipped replay (steps are simulated 60 Hz steps from the start of the run).
+    assert(cues.len == 344 && cues[cues.len - 1].step == 9362);
+    assert(first_step[glyphstorm::CUE_WAVE] == 2 && first_step[glyphstorm::CUE_LOCK] == 173 && first_step[glyphstorm::CUE_HIT] == 173);
+    assert(first_step[glyphstorm::CUE_KILL] == 193 && first_step[glyphstorm::CUE_MISS] == 1933);
+    assert(first_step[glyphstorm::CUE_BOSS] == 1877 && first_step[glyphstorm::CUE_KILL_BIG] == 1968);
+    assert(first_step[glyphstorm::CUE_SHIELD] == 5327 && first_step[glyphstorm::CUE_DAMAGE] == 7956);
+    assert(first_step[glyphstorm::CUE_POWER] == 1050 && first_step[glyphstorm::CUE_TIER] == 816);
+    assert(counts[glyphstorm::CUE_HIT] == 216 && counts[glyphstorm::CUE_KILL] == 35 && counts[glyphstorm::CUE_OVER] == 1);
+    assert(termcade::cue_count() == 0);
 }

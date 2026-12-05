@@ -60,6 +60,8 @@ fn hit_foe(g: Game&, j: i32, damage: i32, kx: i32, ky: i32) -> bool {
     let r .= g.run;
     let m .= r.mobs[j];
     if m.dead { return false; }
+    r.step_hits++;
+    if m.f.kind == CROWN { r.step_crown++; }
     var amount = damage;
     var crit = false;
     if roll(g, 100) < 8 { amount = amount * 2; crit = true; }
@@ -108,6 +110,7 @@ fn hurt(g: Game&, damage: i32, source: i32) {
     let scaled = damage * (100 + seconds(g) / 24) / 100;
     if !r.god { r.hp -= scaled; }
     r.killer = source;
+    r.step_hurt = scaled;
     r.iframes = 66;
     r.hurt = 14;
     termcade::fx_shake(g.fx, min(3.0, 1.2 + scaled / 14.0), 12);

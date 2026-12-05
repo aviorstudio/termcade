@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 32c59616efa07bced2159159d4e2edc0897545ce796999a1124e2872a06dcf15 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 805d805ac81da3201682e5e6b09022b03e206f366e0c4481a8571570ebaf5fba -->
 
 # Termcade
 
@@ -19,9 +19,11 @@ A start-up splash shows the TERMCADE letters assembling above the Avior Studio n
 
 Termcade opens to the Library, a pixel-art screen with all the bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
 
+Termcade has sound: short synthesized cues for the Library, the start-up splash and every game, with no audio files involved. Press S in the Library to choose Off, Low, Medium or High (saved with your other settings). F2 mutes and unmutes everything at once, in the Library and inside any game, without changing the saved level. Start with `termcade --mute` or `TERMCADE_MUTE=1` to open silent. If no audio output is available Termcade stays silent and works as before. On Linux the sound build needs the X11 or Wayland development headers that Goose's audio package looks for; see the build notes below.
+
 ## Build from source
 
-Install Mise, a native C compiler, CMake, and Git. The build pins the Goose compiler and its package dependencies.
+Install Mise, a native C compiler, CMake, and Git. On Linux also install the X11 or Wayland development packages (for example `libx11-dev libxext-dev`, or `libwayland-dev libxkbcommon-dev wayland-protocols`), which Goose's audio package needs when it builds. The build pins the Goose compiler and its package dependencies.
 
 ```sh
 mise run setup

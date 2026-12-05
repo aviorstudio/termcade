@@ -43,6 +43,24 @@ const L_BUD:   i32 = 1;
 const L_STUCK: i32 = 2;
 const L_LOST:  i32 = 3;
 
+// Sound cues reported by the simulation step (see `termcade::cue`); they never change play.
+// arg: the material poured (a SAND, WATER, ... id), at most once every few steps while pouring.
+const CUE_POUR = 1;
+// arg: the material now selected.
+const CUE_SELECT = 2;
+// Reactions, aggregated per few steps; arg: how many happened in the step, capped at 20.
+const CUE_STEAM = 3;
+const CUE_QUENCH = 4;
+const CUE_DISSOLVE = 5;
+const CUE_IGNITE = 6;
+// arg: stars earned, 1 to 3.
+const CUE_CLEAR = 7;
+const CUE_FAIL = 8;
+const CUE_NAV = 9;
+const CUE_CONFIRM = 10;
+const CUE_LOCKED = 11;
+const CUE_EMPTY = 12;
+
 struct Game {
     fx:      termcade::Fx,
     screen:  Screen  = Screen.Title,
@@ -331,7 +349,7 @@ fn pour(g: Game&) {
     if g.screen == Screen.Challenge {
         limit = g.left[m];
         if limit <= 0 {
-            if g.toast != T_EMPTY || g.toast_t < 30 { g.toast = T_EMPTY; g.toast_t = 90; }
+            if g.toast != T_EMPTY || g.toast_t < 30 { g.toast = T_EMPTY; g.toast_t = 90; termcade::cue(CUE_EMPTY); }
             return;
         }
     }
@@ -339,6 +357,16 @@ fn pour(g: Game&) {
     if g.screen == Screen.Challenge && m != AIR {
         g.left[m] -= n;
         g.used += n;
+    }
+    if n > 0 && g.frame % 7 == 0 { termcade::cue(CUE_POUR, m); }
+}
+
+// Sounds for what the simulation did this step: one cue per reaction kind, at most every 12th step.
+fn reaction_cues(g: Game&) {
+    if g.frame % 12 != 0 { return; }
+    for kind: i32 in 4 {
+        let n = g.sim.react[kind];
+        if n > 0 { termcade::cue(CUE_STEAM + kind, min(n, 20)); }
     }
 }
 
@@ -366,6 +394,14 @@ fn move_cursor(g: Game&, input: termcade::Input) {
     let speed = (150 + g.drive * 7) * g.sim.k / 16;
     g.cx = clamp(g.cx + dx * speed, 0, g.sim.w * 256 - 1);
     g.cy = clamp(g.cy + dy * speed, 0, g.sim.h * 256 - 1);
+}
+
+// `handle_keys`, and a tick cue when the material or brush changed.
+fn keys(g: Game&, input: termcade::Input) {
+    let sel = g.sel;
+    let brush = g.brush;
+    handle_keys(g, input);
+    if g.sel != sel || g.brush != brush { termcade::cue(CUE_SELECT, current(g)); }
 }
 
 fn handle_keys(g: Game&, input: termcade::Input) {
@@ -449,6 +485,7 @@ fn win(g: Game&) {
     g.toast = T_CLEARED;
     g.toast_t = 120;
     termcade::tween_start(g.ended, 90);
+    termcade::cue(CUE_CLEAR, stars);
     termcade::fx_flash(g.fx, 0xfff2b0, 120, 22);
     let w = g.sim.w as f64;
     termcade::fx_emit_rect(g.fx, 0.0, 0.0, w, 2.0, termcade::Burst { count: 90, color: 0xffd166, color2: 0x7ce8ff,
@@ -459,6 +496,7 @@ fn lose(g: Game&, why: i32) {
     g.outcome = Outcome.Lost;
     g.why = why;
     termcade::tween_start(g.ended, 60);
+    termcade::cue(CUE_FAIL);
     termcade::fx_flash(g.fx, 0xff5c7a, 90, 16);
 }
 
@@ -473,14 +511,14 @@ fn play_step(g: Game&, input: termcade::Input) {
             else { start_level(g, g.level); }
             return;
         }
-        handle_keys(g, input);
+        keys(g, input);
         return;
     }
-    handle_keys(g, input);
+    keys(g, input);
     if g.screen != Screen.Challenge && g.screen != Screen.Sandbox { return; }
     move_cursor(g, input);
     if termcade::down(input, termcade::Button.A) || termcade::down(input, termcade::Button.Start) { pour(g); }
-    if !g.paused { sim_step(g.sim); }
+    if !g.paused { sim_step(g.sim); reaction_cues(g); }
     if !challenge { return; }
     g.ticks++;
     if g.ticks % 4 != 0 { return; }
@@ -502,8 +540,9 @@ fn tapped(input: termcade::Input, button: termcade::Button) -> bool {
 fn menu_step(g: Game&, input: termcade::Input) {
     sim_step(g.sim);
     if g.screen == Screen.Title {
-        if tapped(input, termcade::Button.Up) || tapped(input, termcade::Button.Down) { g.menu = 1 - g.menu; }
+        if tapped(input, termcade::Button.Up) || tapped(input, termcade::Button.Down) { g.menu = 1 - g.menu; termcade::cue(CUE_NAV); }
         if tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A) {
+            termcade::cue(CUE_CONFIRM);
             if g.menu == 0 {
                 g.screen = Screen.Levels;
                 g.pick = min(cleared(g), LEVELS - 1);
@@ -517,13 +556,13 @@ fn menu_step(g: Game&, input: termcade::Input) {
     if tapped(input, termcade::Button.Right) { p++; }
     if tapped(input, termcade::Button.Up) { p -= 4; }
     if tapped(input, termcade::Button.Down) { p += 4; }
-    if p >= 0 && p < LEVELS { g.pick = p; }
+    if p >= 0 && p < LEVELS && p != g.pick { g.pick = p; termcade::cue(CUE_NAV); }
     for i in input.typed_count {
         if input.typed[i] == 'm' || input.typed[i] == 'M' || input.typed[i] == 8 { enter_title(g); return; }
     }
     if tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A) {
-        if unlocked(g, g.pick) { start_level(g, g.pick); }
-        else { g.toast = T_LOCKED; g.toast_t = 90; }
+        if unlocked(g, g.pick) { start_level(g, g.pick); termcade::cue(CUE_CONFIRM); }
+        else { g.toast = T_LOCKED; g.toast_t = 90; termcade::cue(CUE_LOCKED); }
     }
 }
 

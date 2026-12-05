@@ -11,6 +11,27 @@ import emden;
 import std;
 import math;
 
+// Sound cues the game reports each step (see `termcade::cue`). Dense events are summed into one cue per step.
+// arg: enemies hit this step.
+const CUE_HIT = 1;
+// arg: enemies killed this step.
+const CUE_KILL = 2;
+// arg: damage taken.
+const CUE_HURT = 3;
+// arg: xp shards collected this step.
+const CUE_XP = 4;
+// arg: the new level. The upgrade choice opens.
+const CUE_LEVEL = 5;
+const CUE_CHOOSE = 6;
+const CUE_EVOLVE = 7;
+const CUE_DASH = 8;
+const CUE_WARDEN = 9;
+const CUE_BOSS = 10;
+const CUE_BOSS_HIT = 11;
+const CUE_BOSS_DOWN = 12;
+const CUE_OVER = 13;
+const CUE_WIN = 14;
+
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Cinderwake", controls: "Move: arrows/WASD · Dash: Space/X · Level-up: ←→ Enter or 1-3",
         width: VIEW_W, height: VIEW_H, id: "cinderwake", layer_count: 3,
@@ -108,11 +129,30 @@ fn step(g: Game&, input: termcade::Input) {
     termcade::tween_tick(r.banner);
     termcade::tween_tick(r.ended);
     age_effects(g);
+    let before_phase = r.phase;
+    let before_dash = r.dash_t;
+    let before_elites = r.elites;
+    let before_boss = r.boss;
+    r.step_hits = 0;
+    r.step_crown = 0;
+    r.step_shards = 0;
+    r.step_hurt = 0;
+    let before_kills = r.kills;
     match r.phase {
         Playing => { sim(g, input); },
         Choosing => { choose(g, input); },
         _ => { finale(g, input); },
     }
+    if r.dash_t > before_dash { termcade::cue(CUE_DASH); }
+    if r.step_hurt > 0 { termcade::cue(CUE_HURT, r.step_hurt); }
+    if r.step_crown > 0 { termcade::cue(CUE_BOSS_HIT); }
+    else if r.step_hits > 0 { termcade::cue(CUE_HIT, min(r.step_hits, 30)); }
+    if r.kills > before_kills { termcade::cue(CUE_KILL, min(r.kills - before_kills, 30)); }
+    if r.step_shards > 0 { termcade::cue(CUE_XP, min(r.step_shards, 30)); }
+    if r.elites > before_elites { termcade::cue(CUE_WARDEN); }
+    if r.boss > before_boss { termcade::cue(CUE_BOSS); }
+    if before_phase != Phase.Won && r.phase == Phase.Won { termcade::cue(CUE_BOSS_DOWN); termcade::cue(CUE_WIN); }
+    if before_phase != Phase.Dead && r.phase == Phase.Dead { termcade::cue(CUE_OVER); }
 }
 
 fn run_score(g: const Game&) -> i64 {
