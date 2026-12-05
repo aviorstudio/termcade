@@ -46,7 +46,7 @@ fn catalog() -> Entry[COUNT] {
         Entry { cinderwake::info(), "Swarm survival",
             "Kite a swarm, evolve your weapons and bring down the Hollow Crown in ten minutes.", ["Survive", ""], 0xff5c7a },
         Entry { gravwell::info(), "Space duel with gravity",
-            "Two pilots, one keyboard, one hungry well. Bend shots around it, lay mines, risk a jump, or take on the CPU for a streak.", ["Normal streak", "Hard streak"], 0x9a7bff },
+            "Two pilots, one keyboard, one hungry well. Bend shots around it, lay mines, risk a jump, or take on the CPU for a streak.", ["Normal", "Hard"], 0x9a7bff },
     ];
 }
 

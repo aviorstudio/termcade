@@ -654,7 +654,7 @@ fn draw(g: const Game&, c: termcade::Canvas&) {
     var hud = termcade::layer(c, 2);
     hud.dx = 0;
     hud.dy = 0;
-    if !menu { fight_hud(g, hud, v); }
+    if !menu && r.phase != Phase.MatchEnd { fight_hud(g, hud, v); }
     match r.phase {
         Menu => { menu_card(g, hud); },
         Brief => { brief_card(g, hud); },

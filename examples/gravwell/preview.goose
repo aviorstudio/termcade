@@ -130,9 +130,9 @@ fn preview(c: termcade::Canvas&, ms: i64) {
     if t >= 8.5 { ax = 120.0 - (t - 8.5) * 4.0; ay = 22.0; termcade::ring(things, vx(v, ax), vy(v, ay), (t - 8.5) * 8.0 * v.s + 1.0, px(COLOR_P1)); }
     if show { draw_ship(things, v, ax, ay, if t >= 8.5 { 2.4 } else { a.ang }, COLOR_P1, true, 0, 0); }
     // Scores and the title.
+    let hs: i32 = if hud.width >= 120 { 2 } else { 1 };
     let rounds = if down || t > 4.6 { 1 } else { 0 };
-    termcade::text_px_shadow(hud, 2, 1, "0", px(COLOR_P1), px(0x05060f), 2);
-    termcade::text_px_shadow(hud, hud.width - 8, 1, str(0), px(COLOR_P2), px(0x05060f), 2);
-    if rounds > 0 { termcade::text_px_shadow(hud, 2, 1, "1", px(COLOR_P1), px(0x05060f), 2); }
+    termcade::text_px_shadow(hud, 2, 1, str(rounds), px(COLOR_P1), px(0x05060f), hs);
+    termcade::text_px_shadow(hud, hud.width - 2 - termcade::text_width_px("0", hs), 1, "0", px(COLOR_P2), px(0x05060f), hs);
     termcade::text_px_centered(hud, hud.width / 2, hud.height - 7, "GRAVWELL", px(0xe8d6ff), 1);
 }
