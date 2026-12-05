@@ -92,7 +92,7 @@ fn restart<Game, Reset>(app: Arcade<Game>&) {
 fn high<Game>(app: Arcade<Game>&, category: i32) -> HighScore& {
     let index = clamp(category, 0, CATEGORIES - 1);
     if (app.loaded & (1 << index)) == 0 {
-        app.highs[index] = high_score(app.info.id, index);
+        app.highs[index] = high_score(app.info.id, index, is_timed(app.info, index));
         app.loaded |= 1 << index;
     }
     return app.highs[index];
@@ -129,7 +129,10 @@ fn finish<Game, GameResult>(app: Arcade<Game>&) {
     if app.screen != Screen.Playing { return; }
     if result.complete {
         record_flush(app);
-        record_score(high(app, result.category), app.info.id, result.score, clamp(result.category, 0, CATEGORIES - 1));
+        let category = clamp(result.category, 0, CATEGORIES - 1);
+        if result.ranked {
+            record_score(high(app, category), app.info.id, result.score, category, is_timed(app.info, category));
+        }
         app.screen = Screen.Finished;
     }
 }
@@ -138,7 +141,8 @@ fn finish<Game, GameResult>(app: Arcade<Game>&) {
 fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
     loon_terminal::tracker_tick(app.keys, now);
     let mask = tracker_mask(app.keys, true) & ~bit(Button.Pause);
-    let input = tick_input(mask, app.held, app.text);
+    var input = tick_input(mask, app.held, app.text);
+    input.inferred = !app.keys.release_keys;
     app.held = mask;
     app.text = Input { .. };
     loon_terminal::tracker_end_frame(app.keys);
@@ -180,6 +184,19 @@ fn turn<Game, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> 
     return loon_terminal::LoopAction.Draw;
 }
 
+// Feed a key event to the held-key tracker and count it for the next tick. Any release or repeat
+// action proves the terminal reports releases, so held state is exact from then on.
+fn note_key<Game>(app: Arcade<Game>&, event: loon_terminal::Event, key: loon_terminal::Key, now: i64) {
+    if key.action != loon_terminal::KeyAction.Press { app.keys.release_keys = true; app.keys.release_text = true; }
+    loon_terminal::tracker_event(app.keys, event, now);
+    if key.action == loon_terminal::KeyAction.Release { return; }
+    let mask = key_mask(key) & ~bit(Button.Pause);
+    for i in 8 {
+        if (mask & (1 << i)) != 0 && app.text.steps[i] < 255 { app.text.steps[i]++; }
+    }
+    if key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' { type_char(app.text, key.scalar); }
+}
+
 fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, event: loon_terminal::Event,
     key: loon_terminal::Key) -> loon_terminal::LoopAction {
     if quit_key(key) && (key.modifiers.control || app.screen != Screen.Playing) { return loon_terminal::LoopAction.Quit; }
@@ -207,10 +224,7 @@ fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, event: loon_ter
     if app.screen == Screen.Paused || !fits(app.info, app.size) { return loon_terminal::LoopAction.Wait; }
     if app.info.timing == Timing.Turn { return turn(app, key, Step, GameResult); }
     if !plain(key) { return loon_terminal::LoopAction.Wait; }
-    loon_terminal::tracker_event(app.keys, event);
-    if key.action != loon_terminal::KeyAction.Release && key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' {
-        type_char(app.text, key.scalar);
-    }
+    note_key(app, event, key, clock_ns());
     // The fixed timer paints the next frame after any queued gameplay inputs.
     return loon_terminal::LoopAction.Wait;
 }
@@ -262,10 +276,13 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
     loon::hide_cursor(frame);
     loon::fill(frame, frame.area, text_style(0xdde3f5));
     let state = GameResult(app.game);
-    let headline = str(app.info.name, "  Score ", state.score);
+    let timed = is_timed(app.info, state.category);
+    let headline = if timed { str(app.info.name, "  Time ", clock_text(state.score)) } else { str(app.info.name, "  Score ", state.score) };
     put(frame, 0, 0, headline, text_style(0x7ce8ff, true));
     let record = high(app, state.category);
-    let best: u8[>..] = if record.failed { "Score save unavailable" } else { str("Best ", record.value) };
+    let best: u8[>..] = if record.failed { "Score save unavailable" }
+        else if timed { str("Best ", if record.value > 0 { clock_text(record.value) } else { str("--") }) }
+        else { str("Best ", record.value) };
     let best_width = loon::text_width(best) as i32;
     if loon::text_width(headline) as i32 + best_width + 3 <= width {
         put(frame, width - best_width, 0, best, text_style(0x8a93b8));
@@ -289,6 +306,7 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         loon::surface_clear(app.surface, rgb(BACKGROUND));
         var canvas = Canvas { app.surface, app.scratch, scale, app.info.width, app.info.height,
             (clock_ns() - app.started_ns) / 1000000, .. };
+        for i in CATEGORIES { canvas.bests[i] = high(app, i as i32).value; }
         Paint(app.game, canvas);
         if app.screen == Screen.Paused {
             app.scratch.labels.clear();

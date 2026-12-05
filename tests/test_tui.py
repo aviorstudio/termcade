@@ -151,10 +151,12 @@ class Journeys(unittest.TestCase):
     def test_bundled_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-library-') as data, Arcade(data_dir=data) as arcade:
             score_file(data, 'downstack', 1234)
-            score_file(data, 'downstack', 777, '-mode1')
+            score_file(data, 'downstack', 4231, '-mode1')
             arcade.contains('Library')
             arcade.contains('› Downstack')
             arcade.contains('Best Marathon')
+            arcade.contains('Best Sprint')
+            arcade.contains('1:10.51')
             arcade.send(b'\x1b[A')
             arcade.contains('› Downstack')
             arcade.send(b'\r')
@@ -162,7 +164,8 @@ class Journeys(unittest.TestCase):
             arcade.contains('MARATHON')
             arcade.contains('Best 1234')
             arcade.send(b'\x1b[B')
-            arcade.contains('Best 777')
+            arcade.contains('Downstack  Time 0:00.00')
+            arcade.contains('Best 1:10.51')
             arcade.send(b'\r')
             arcade.contains('NEXT')
             arcade.contains('Rotate')

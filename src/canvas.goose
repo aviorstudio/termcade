@@ -31,6 +31,8 @@ struct Canvas {
     ms:      i64 = 0,
     dx:      i32 = 0,
     dy:      i32 = 0,
+    // Stored best per category, for menus. Times are ticks for timed categories. Zero is none.
+    bests: i64[4] = [0; 4],
 }
 
 fn rgb(hex: u32) -> loon::Pixel { return loon::pixel(hex); }

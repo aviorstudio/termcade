@@ -52,7 +52,8 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 - **Resolution.** A game declares a logical size in pixels. The arcade draws HalfBlock, so one pixel is one terminal column and half a row. At 1x the game needs `width` columns and `ceil(height / 2) + 2` rows, because it adds a status row and a controls row. Larger terminals scale by whole numbers (2x, 3x) with centering, and `Canvas.scale` tells the game. Smaller terminals show "Terminal too small" and pause. Downstack is 70x44, so it fits 80x24 at 1x and gets 2x from 140x46.
 - **Drawing.** `draw(game, canvas)` uses `fill_rect`, `plot`, `outline`, `gradient`, `line`, `draw_art` and the pixel font `text_px` in logical pixels, plus `label` for the text layer, which keeps the pixels' background. `Canvas.dx` and `dy` offset everything for shake.
 - **Juice.** `fx_create`, `fx_update`, `fx_emit`, `fx_emit_rect` and `fx_draw_particles` (Emden-backed particles), `fx_shake` with `shake_offset`, `fx_flash`, `fx_freeze` (hit-stop), the easing functions and `Tween`.
-- **Results.** `result` returns the score, whether the run is complete and an optional category (0 to 3, for example a game mode). Best scores are stored per game id and category.
+- **Results.** `result` returns the score, whether the run is complete, an optional category (0 to 3, for example a game mode) and whether the run is `ranked`. Best scores are stored per game id and category. Categories set in `GameInfo.timed` rank by elapsed 1/60 s ticks in `score`, lower is better, and show as `m:ss.cc`.
+- **Terminals without key releases.** `Input.inferred` is true until the terminal proves it reports releases. Then `input.steps` counts press and auto-repeat events per button, so a game can step once per event instead of timing a hold. Replays always run in exact mode.
 
 ### Replays
 
@@ -65,7 +66,7 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 | [Downstack](examples/downstack) | Falling-block puzzle with hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
 | [Starter](examples/starter) | The `dev new` scaffold: collect orbs with held keys. |
 
-Downstack controls are Left and Right to move (hold to auto-shift), Down to soft drop, Space or Z to hard drop, Up to rotate clockwise, X to rotate back and C to hold. Marathon levels up every 10 lines and plays until the stack tops out. Sprint is 40 lines against the clock. Replays retired with the old format, and `examples/downstack/replay.txt` is a Sprint played by `examples/downstack/autoplay.goose` (rebuild it with `goose run --offline tests/downstack_autoplay.goose -- examples/downstack/replay.txt`).
+Downstack controls are Left and Right to move (hold to auto-shift; terminals without key releases shift once per key repeat), Down to soft drop, Space to hard drop, Up to rotate clockwise, Z or X to rotate back, and C or Enter to hold. Marathon ranks by points and Sprint by completion time; only a cleared Sprint is recorded. Marathon levels up every 10 lines and plays until the stack tops out. Sprint is 40 lines against the clock. Replays retired with the old format, and `examples/downstack/replay.txt` is a Sprint played by `examples/downstack/autoplay.goose` (rebuild it with `goose run --offline tests/downstack_autoplay.goose -- examples/downstack/replay.txt`).
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
 

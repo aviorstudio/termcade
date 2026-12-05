@@ -9,7 +9,7 @@ import termcade.examples.downstack.game;
 const COUNT = 1;
 const LIBRARY_TIMER = 2;
 const PREVIEW_WIDTH = 40;
-const PREVIEW_HEIGHT = 28;
+const PREVIEW_HEIGHT = 24;
 const INK = 0x090b14;
 
 struct Entry {
@@ -40,7 +40,7 @@ fn entries() -> Entry[1] {
 
 fn load_bests(model: Library&) {
     let game = model.entries[model.selected].game;
-    for i in 4 { model.bests[i] = termcade::high_score(game.id, i as i32).value; }
+    for i in 4 { model.bests[i] = termcade::high_score(game.id, i as i32, termcade::is_timed(game, i as i32)).value; }
 }
 
 fn enter(model: Library&) {
@@ -156,7 +156,8 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     let preview_h = PREVIEW_HEIGHT * scale / 2;
     let left: i32 = 3;
     let px = width - preview_w - 3;
-    let py = (height - preview_h + 8) / 2 + 1;
+    let top: i32 = 9;
+    let py = top + 1 + max(0, (height - 2 - top - 2 - preview_h) / 2);
     let card = loon::Rect { px - 2, py - 1, preview_w + 4, preview_h + 2 };
     loon::surface_fill_rect(model.surface, loon::Rect { card.x, card.y * 2, card.width, card.height * 2 }, termcade::rgb(0x12163a));
     var preview = termcade::Canvas { model.surface, model.scratch, scale, PREVIEW_WIDTH, PREVIEW_HEIGHT, ms,
@@ -187,7 +188,9 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     for i in 2 {
         let name = entry.modes[i];
         loon::text(frame, frame.area, left + 2, row, str("Best ", name), style(0x8a93c8));
-        let best: u8[>..] = if model.bests[i] > 0 { str(model.bests[i]) } else { str("-") };
+        let best: u8[>..] = if model.bests[i] <= 0 { str("-") }
+            else if termcade::is_timed(entry.game, i as i32) { termcade::clock_text(model.bests[i]) }
+            else { str(model.bests[i]) };
         loon::text(frame, frame.area, left + 16, row, best, style(0xf4f6ff, true));
         row++;
     }

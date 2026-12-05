@@ -20,6 +20,11 @@ struct Input {
     released:    u32    = 0,
     typed:       i64[8] = [0; 8],
     typed_count: i32    = 0,
+    // Press and auto-repeat events per button this tick, and whether the terminal never reports
+    // key releases. Without releases `held` is guessed from repeat timing, so games that want
+    // crisp taps and hold-to-repeat should step once per event (`steps`) instead of timing a hold.
+    steps:    u8[8] = [0; 8],
+    inferred: bool  = false,
 }
 
 fn bit(button: Button) -> u32 {
@@ -34,6 +39,13 @@ fn bit(button: Button) -> u32 {
         Pause => 128,
     };
 }
+
+fn slot(button: Button) -> i32 {
+    return match button { Left => 0, Right => 1, Up => 2, Down => 3, A => 4, B => 5, Start => 6, Pause => 7 };
+}
+
+// Press and repeat events for the button during this tick.
+fn steps(input: const Input&, button: Button) -> i32 { return input.steps[slot(button)]; }
 
 let buttons = [Button.Left, Button.Right, Button.Up, Button.Down, Button.A, Button.B, Button.Start, Button.Pause];
 

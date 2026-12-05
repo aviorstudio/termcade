@@ -274,6 +274,16 @@ fn use_hold(core: Core&) {
 // Left and right with delayed auto-shift while held. The most recently pressed direction wins
 // and releasing it hands the shift to the other key already charged.
 fn horizontal(core: Core&, input: termcade::Input) {
+    // Terminals that never report key releases only tell us about presses and OS auto-repeats.
+    // There the piece shifts once per event, like a text cursor: taps stay crisp and a hold
+    // follows the system repeat rate without our own timing fighting it.
+    if input.inferred {
+        core.das_dir = 0;
+        core.das_timer = 0;
+        for _ in termcade::steps(input, termcade::Button.Left) { try_move(core, -1); }
+        for _ in termcade::steps(input, termcade::Button.Right) { try_move(core, 1); }
+        return;
+    }
     let left = termcade::down(input, termcade::Button.Left);
     let right = termcade::down(input, termcade::Button.Right);
     if left && termcade::pressed(input, termcade::Button.Left) {
@@ -377,14 +387,18 @@ fn collapse(core: Core&) {
 
 fn play_tick(core: Core&, input: termcade::Input) {
     core.ticks++;
-    if termcade::typed(input, 'c') {
+    // Hold is C or Enter. Loon has no key code for a bare Shift, so Shift cannot be a hold key.
+    if termcade::typed(input, 'c') || termcade::pressed(input, termcade::Button.Start) {
         use_hold(core);
         if core.phase != Phase.Falling { return; }
     }
+    // Space and Z are both button A. A Z press also types a z, which turns it into
+    // a counterclockwise rotation instead of a hard drop.
+    let z = termcade::pressed(input, termcade::Button.A) && termcade::typed(input, 'z');
     if termcade::pressed(input, termcade::Button.Up) { try_rotate(core, true); }
-    if termcade::pressed(input, termcade::Button.B) { try_rotate(core, false); }
+    if termcade::pressed(input, termcade::Button.B) || z { try_rotate(core, false); }
     horizontal(core, input);
-    if termcade::pressed(input, termcade::Button.A) {
+    if termcade::pressed(input, termcade::Button.A) && !z {
         let distance = drop_distance(core);
         core.events.hard_drop = true;
         core.events.drop_from = core.y;
@@ -394,7 +408,16 @@ fn play_tick(core: Core&, input: termcade::Input) {
         lock(core);
         return;
     }
-    let soft = termcade::down(input, termcade::Button.Down);
+    if input.inferred {
+        // One row per Down press or repeat.
+        for _ in termcade::steps(input, termcade::Button.Down) {
+            if !fits(core, core.piece, core.rotation, core.x, core.y + 1) { break; }
+            core.y++;
+            core.score += 1;
+            if core.y > core.lowest { core.lowest = core.y; core.resets = 0; }
+        }
+    }
+    let soft = !input.inferred && termcade::down(input, termcade::Button.Down);
     core.acc += if soft { max(gravity_for(core.level) * 20, SOFT_MIN) } else { gravity_for(core.level) };
     while core.acc >= 256 {
         if !fits(core, core.piece, core.rotation, core.x, core.y + 1) { core.acc = 255; break; }

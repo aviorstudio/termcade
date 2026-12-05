@@ -8,7 +8,13 @@ enum Timing { Turn, Fixed }
 
 // `score` ranks runs, `complete` ends the run (the arcade records the score once) and
 // `category` selects which stored best applies (for example one per game mode, 0 to 3).
-struct Result { score: i64 = 0, complete: bool = false, category: i32 = 0 }
+struct Result {
+    score:    i64  = 0,
+    complete: bool = false,
+    category: i32  = 0,
+    // False when a finished run should not be recorded (for example a failed timed run).
+    ranked: bool = true,
+}
 
 // Logical resolution: `width` x `height` are pixels at 1x. The arcade draws HalfBlock,
 // one pixel per terminal column and two pixels per row, so at 1x the game needs `width`
@@ -21,6 +27,8 @@ struct GameInfo {
     height:   i32,
     timing:   Timing      = Timing.Fixed,
     id:       const u8[:] = "",
+    // Bit n set means category n ranks by `Result.score` as elapsed 1/60 s ticks, lower is better.
+    timed: u32 = 0,
 }
 
 fn valid(info: GameInfo) -> bool {
@@ -31,6 +39,15 @@ fn valid(info: GameInfo) -> bool {
     return info.name.len > 0 && info.name.len <= 80 && info.controls.len <= 160
         && info.width > 0 && info.width <= 400 && info.height > 0 && info.height <= 300;
 }
+
+// Elapsed ticks as m:ss.cc.
+fn clock_text(ticks: i64) -> u8[>..] {
+    let seconds = ticks / 60;
+    let hundredths = (ticks % 60) * 100 / 60;
+    return str(seconds / 60, ":", if seconds % 60 < 10 { "0" } else { "" }, seconds % 60, ".", if hundredths < 10 { "0" } else { "" }, hundredths);
+}
+
+fn is_timed(info: GameInfo, category: i32) -> bool { return category >= 0 && category < 32 && (info.timed & (1 << category)) != 0; }
 
 // Terminal cells a game needs at 1x.
 fn cells_needed(info: GameInfo) -> loon::TerminalSize {

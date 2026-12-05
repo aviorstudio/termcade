@@ -26,7 +26,12 @@ fn score_directory(id: const u8[:], category: i32 = 0) -> u8[>..] {
     return str(home, "/termcade/goose-scores/game-", id, "-mode", category);
 }
 
-fn high_score(id: const u8[:], category: i32 = 0) -> HighScore {
+// A better record: higher for points, lower for times. Zero means no record yet.
+fn better(timed: bool, candidate: i64, current: i64) -> bool {
+    return if timed { candidate > 0 && (current == 0 || candidate < current) } else { candidate > current };
+}
+
+fn high_score(id: const u8[:], category: i32 = 0, timed: bool = false) -> HighScore {
     let directory = score_directory(id, category);
     var record = HighScore { .. };
     var entries: u8[>..] = [];
@@ -38,7 +43,7 @@ fn high_score(id: const u8[:], category: i32 = 0) -> HighScore {
         let name = entries[start..i];
         var value: u64 = 0;
         if seed_value(name, value) && value <= 9223372036854775807 && file_exists(str(directory, "/", name)) {
-            record.value = max(record.value, value as i64);
+            if better(timed, value as i64, record.value) { record.value = value as i64; }
         }
         start = i + 1;
     }
@@ -53,8 +58,8 @@ recursive fn ensure_directory(path: const u8[:]) -> bool {
     return make_dir(path);
 }
 
-fn record_score(record: HighScore&, id: const u8[:], value: i64, category: i32 = 0) {
-    if value <= record.value { return; }
+fn record_score(record: HighScore&, id: const u8[:], value: i64, category: i32 = 0, timed: bool = false) {
+    if !better(timed, value, record.value) { return; }
     record.value = value;
     let directory = score_directory(id, category);
     if directory.len == 0 { return; }

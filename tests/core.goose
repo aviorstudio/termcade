@@ -11,11 +11,15 @@ import os;
 import std;
 
 struct Counter {
-    ticks:   i32             = 0,
-    presses: i32             = 0,
-    held:    i32             = 0,
-    typed:   i32             = 0,
-    last:    termcade::Input = termcade::Input { .. },
+    ticks:      i32             = 0,
+    presses:    i32             = 0,
+    held:       i32             = 0,
+    typed:      i32             = 0,
+    last:       termcade::Input = termcade::Input { .. },
+    step_ticks: i32[16]         = [0; 16],
+    step_count: i32             = 0,
+    steps:      i32             = 0,
+    inferred:   i32             = 0,
 }
 
 fn counter_step(counter: Counter&, input: termcade::Input) {
@@ -24,6 +28,13 @@ fn counter_step(counter: Counter&, input: termcade::Input) {
     if termcade::down(input, termcade::Button.Right) { counter.held++; }
     counter.typed += input.typed_count;
     counter.last = input;
+    let n = termcade::steps(input, termcade::Button.Right);
+    if input.inferred { counter.inferred++; }
+    if n > 0 {
+        if counter.step_count < 16 { counter.step_ticks[counter.step_count] = counter.ticks; }
+        counter.step_count++;
+        counter.steps += n;
+    }
 }
 
 fn counter_result(counter: const Counter&) -> termcade::Result {
@@ -50,6 +61,8 @@ fn ::main() {
     downstack::check_das();
     downstack::check_scoring();
     downstack::check_hold();
+    downstack::check_keys_and_scores();
+    downstack::check_inferred_terminal();
     downstack::check_game_over();
     downstack::check_determinism_and_fixtures();
     write_stdout("Termcade unit checks passed\n");
@@ -615,7 +628,7 @@ fn check_determinism_and_fixtures() {
     var offset = 0;
     assert(termcade::replay(game, termcade::Timing.Fixed, text, report, offset, step, result));
     assert(report.complete && report.category == 1);
-    assert(report.score == game.core.score && game.core.phase == Phase.Won && game.core.lines >= SPRINT_LINES);
+    assert(report.score == game.core.ticks && report.ranked && game.core.phase == Phase.Won && game.core.lines >= SPRINT_LINES);
     // The shipped replay is the autoplayer's recording.
     var encoded: u8[>..] = [];
     encoded.append(FIXTURE_HEADER);
@@ -628,4 +641,108 @@ fn check_determinism_and_fixtures() {
     assert(read_file("examples/starter/replay.txt", starter_text));
     assert(termcade::replay(star, termcade::Timing.Fixed, starter_text, report, offset, starter::step, starter::result));
     assert(report.complete && report.score == starter::GOAL);
+}
+
+fn check_keys_and_scores() {
+    assert(termcade::clock_text(0) == "0:00.00" && termcade::clock_text(4231) == "1:10.51" && termcade::clock_text(60 * 600) == "10:00.00");
+    assert(termcade::better(true, 5, 0) && termcade::better(true, 4, 5) && !termcade::better(true, 5, 4) && !termcade::better(true, 0, 5));
+    assert(termcade::better(false, 5, 4) && !termcade::better(false, 4, 5));
+    let info = termcade::GameInfo { name: "t", controls: "", width: 4, height: 4, timed: 2, .. };
+    assert(termcade::is_timed(info, 1) && !termcade::is_timed(info, 0));
+    // Space hard drops, Z rotates back, Enter holds.
+    var core = playing(21);
+    clear_board(core);
+    core.piece = 5;
+    core.rotation = 0;
+    core.x = 3;
+    core.y = 8;
+    let a = termcade::bit(termcade::Button.A);
+    core_step(core, termcade::tick_input(a, 0, typed_input('z')));
+    assert(core.rotation == 3 && !core.events.hard_drop);
+    core_step(core, idle());
+    core_step(core, termcade::tick_input(a, 0, typed_input(' ')));
+    assert(core.events.hard_drop);
+    core_step(core, idle());
+    let first = core.piece;
+    core_step(core, termcade::tick_input(termcade::bit(termcade::Button.Start), 0, idle()));
+    assert(core.hold == first && core.events.held);
+    // Sprint results only rank a cleared run, by time.
+    var game = create(1, 1);
+    game.core.choice = 1;
+    assert(result(game).category == 1 && !result(game).complete);
+    game.core.mode = Mode.Sprint;
+    game.core.phase = Phase.Over;
+    game.core.ticks = 900;
+    assert(result(game).complete && !result(game).ranked && result(game).score == 900);
+    game.core.phase = Phase.Won;
+    assert(result(game).ranked);
+}
+
+// Inputs shaped like a terminal that never reports key releases.
+fn inferred_input(right: i32, down: i32) -> termcade::Input {
+    var input = idle();
+    input.inferred = true;
+    input.steps[1] = right as u8;
+    input.steps[3] = down as u8;
+    if right > 0 { input.held = termcade::bit(termcade::Button.Right); }
+    return input;
+}
+
+fn check_inferred_terminal() {
+    // Core: one shift per event. A held mask alone moves nothing and there is no auto-shift.
+    var core = playing(22);
+    clear_board(core);
+    core.piece = 3;
+    core.x = 4;
+    core.y = 2;
+    var held_only = idle();
+    held_only.inferred = true;
+    held_only.held = termcade::bit(termcade::Button.Right);
+    held_only.pressed = held_only.held;
+    for _ in 40 { core_step(core, held_only); }
+    assert(core.x == 4);
+    core_step(core, inferred_input(1, 0));
+    assert(core.x == 5);
+    core_step(core, inferred_input(2, 0));
+    assert(core.x == 7);
+    let before = core.y;
+    let score = core.score;
+    core_step(core, inferred_input(0, 1));
+    assert(core.y == before + 1 && core.score == score + 1);
+
+    // Terminal level: a press, OS repeats from 500 ms every 33 ms, then silence.
+    var keys = loon_terminal::KeyTracker { .. };
+    var surface = loon::Surface { .. };
+    var scratch = termcade::Scratch { .. };
+    var app = new_counter_arcade(keys, surface, scratch);
+    app.keys.timeouts = termcade::held_timeouts();
+    let step: i64 = 16666667;
+    let t0:   i64 = 1000000000;
+    app.previous_ns = t0;
+    let right = loon_terminal::Key { code: loon_terminal::KeyCode.Right, .. };
+    let event = loon_terminal::Event.Key { right };
+    termcade::note_key(app, event, right, t0);
+    var next_repeat: i64 = t0 + 500000000;
+    var repeats = 0;
+    for k in 1..181 {
+        let now = t0 + k * step;
+        while repeats < 6 && next_repeat <= now {
+            termcade::note_key(app, event, right, next_repeat);
+            next_repeat += 33000000;
+            repeats++;
+        }
+        termcade::tick(app, now, counter_step, counter_result);
+    }
+    // Seven events (the press and six repeats), never two in one tick, nothing after the silence.
+    assert(app.game.steps == 7 && app.game.step_count == 7);
+    assert(app.game.step_ticks[0] == 1);
+    for i in 1..7 { assert(app.game.step_ticks[i] > app.game.step_ticks[i - 1]); }
+    assert(app.game.step_ticks[1] >= 30 && app.game.step_ticks[1] <= 31);
+    assert(app.game.step_ticks[6] - app.game.step_ticks[1] <= 13);
+    assert(app.game.inferred == app.game.ticks);
+    // A real release proves the terminal is exact, and the mode flips for good.
+    let release = loon_terminal::Key { code: loon_terminal::KeyCode.Right, action: loon_terminal::KeyAction.Release, .. };
+    termcade::note_key(app, loon_terminal::Event.Key { release }, release, t0 + 200 * step);
+    termcade::tick(app, t0 + 200 * step, counter_step, counter_result);
+    assert(!app.game.last.inferred);
 }

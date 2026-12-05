@@ -39,7 +39,8 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Downstack",
-        controls: "←→ Move · ↓ Soft · Space Drop · ↑ Rotate · X Rotate back · C Hold", width: WIDTH, height: HEIGHT, id: "downstack", .. };
+        controls: "←→ Move · ↓ Soft · Space Drop · ↑ Rotate · Z/X Rotate back · C Hold",
+        width: WIDTH, height: HEIGHT, id: "downstack", timed: 2, .. };
 }
 
 fn create(seed: u64, owner: u64) -> Game {
@@ -163,10 +164,17 @@ fn step(game: Game&, input: termcade::Input) {
     if game.shown > target { game.shown = target; }
 }
 
+// Marathon ranks by points. Sprint ranks by elapsed ticks (lower is better) and only a cleared
+// Sprint counts.
 fn result(game: const Game&) -> termcade::Result {
-    let over = game.core.phase == Phase.Over || game.core.phase == Phase.Won;
-    return termcade::Result { score: game.core.score, complete: over,
-        category: if game.core.phase == Phase.Menu { game.core.choice } else { mode_index(game.core.mode) } };
+    let core = game.core;
+    let category = if core.phase == Phase.Menu { core.choice } else { mode_index(core.mode) };
+    let over = core.phase == Phase.Over || core.phase == Phase.Won;
+    if category == 1 {
+        return termcade::Result { score: if core.phase == Phase.Menu { 0 } else { core.ticks }, complete: over,
+            category: 1, ranked: core.phase == Phase.Won };
+    }
+    return termcade::Result { score: if core.phase == Phase.Menu { 0 } else { core.score }, complete: over, category: 0 };
 }
 
 // ---- drawing ----
@@ -423,7 +431,7 @@ fn menu(c: termcade::Canvas&, game: const Game&) {
     let core = game.core;
     let tick = game.fx.tick;
     drifting(c, tick);
-    termcade::fill_rect(c, 0, 11, WIDTH, 20, termcade::rgba(0x05060f, 150));
+    termcade::fill_rect(c, 0, 11, WIDTH, 25, termcade::rgba(0x05060f, 150));
     let title = "DOWNSTACK";
     var x = 35 - termcade::text_width_px(title) / 2;
     for i in title.len {
@@ -434,9 +442,11 @@ fn menu(c: termcade::Canvas&, game: const Game&) {
     for i: i32 in 2 {
         let on = core.choice == i;
         let text = str(if on { "› " } else { "  " }, names[i], if on { " ‹" } else { "  " });
-        termcade::label_centered(c, 35, 21 + i * 4, text, termcade::label_color(if on { 0xffd166 } else { 0x6f78a8 }, on));
+        termcade::label_centered(c, 35, 20 + i * 5, text, termcade::label_color(if on { 0xffd166 } else { 0x6f78a8 }, on));
+        let best: u8[>..] = if c.bests[i] == 0 { str("best --") } else if i == 1 { str("best ", termcade::clock_text(c.bests[i])) } else { str("best ", c.bests[i]) };
+        termcade::label_centered(c, 35, 22 + i * 5, best, termcade::label_color(if on { 0xc9d0f2 } else { 0x4d5580 }));
     }
-    termcade::label_centered(c, 35, 31, "↑ ↓ choose · Enter play", termcade::label_color(0x8a93c8));
+    termcade::label_centered(c, 35, 33, "↑ ↓ choose · Enter play", termcade::label_color(0x8a93c8));
 }
 
 fn countdown(c: termcade::Canvas&, game: const Game&) {
@@ -463,7 +473,8 @@ fn final_screen(c: termcade::Canvas&, game: const Game&) {
     let accent: u32 = if won { 0xffd166 } else { 0xff6f91 };
     if won {
         termcade::text_px_centered(c, 35, BY + 5, "CLEAR!", termcade::rgb(accent), 1);
-        termcade::label_centered(c, 35, BY + 14, str("Time ", clock(core.ticks), ".", two((core.ticks % 60) * 100 / 60)), termcade::label_color(0xffd166, true));
+        termcade::label_centered(c, 35, BY + 14, str("Time ", termcade::clock_text(core.ticks)), termcade::label_color(0xffd166, true));
+        if c.bests[1] == core.ticks { termcade::label_centered(c, 35, BY + 17, "NEW BEST", termcade::label_color(0x7ce8ff, true)); }
     } else {
         termcade::text_px_centered(c, 35, BY + 5, "GAME", termcade::rgb(accent), 1);
         termcade::text_px_centered(c, 35, BY + 11, "OVER", termcade::rgb(accent), 1);
