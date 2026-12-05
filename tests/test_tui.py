@@ -163,6 +163,8 @@ class Journeys(unittest.TestCase):
             arcade.send(b'\x1b[A')
             arcade.contains('› Hollowrun')
             arcade.send(b'\x1b[A')
+            arcade.contains('› Cinderwake')
+            arcade.send(b'\x1b[B')
             arcade.contains('› Downstack')
             arcade.send(b'\r')
             arcade.contains('Downstack  Score 0')
@@ -230,6 +232,43 @@ class Journeys(unittest.TestCase):
             arcade.contains('› Hollowrun')
             arcade.send(b'\x03')
             arcade.restored()
+
+    def test_cinderwake_from_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-swarm-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            arcade.send(b'\x1b[B')
+            arcade.contains('› Cinderwake')
+            arcade.contains('Swarm survival')
+            arcade.send(b'\r')
+            arcade.contains('Cinderwake  Score')
+            arcade.contains('HP 100/100')
+            arcade.contains('KILLS 0')
+            # Held keys without releases keep the ember moving; the clock keeps running.
+            for _ in range(12):
+                arcade.send(b'd')
+                end = time.monotonic() + .08
+                while time.monotonic() < end:
+                    arcade.pump(.02)
+            arcade.send(b'x')
+            arcade.contains('DASH ')
+            arcade.contains('TIME 0:0')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Cinderwake')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_cinderwake_scales_up(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-swarm-scale-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/cinderwake', columns=160, rows=48, data_dir=data) as arcade:
+                arcade.contains('Cinderwake  Score')
+                arcade.contains('/100')
+                arcade.contains('KILLS')
+                # The right-aligned kill counter sits at twice the 1x column once the layout is doubled.
+                self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
+                arcade.send(b'\x03')
+                arcade.restored()
 
     def test_library_preserves_queued_keys(self):
         with tempfile.TemporaryDirectory(prefix='termcade-input-') as data, Arcade(data_dir=data) as arcade:
