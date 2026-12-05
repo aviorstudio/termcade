@@ -32,9 +32,9 @@ struct Library {
     // The start-up splash holds on its final frame until a key; the first key during the intro
     // only jumps to that frame (`splash_skip_ms` advances the timeline), the next starts the
     // hand-off (`splash_leave_ns`), after which the Library takes over.
-    splash:         bool = false,
-    splash_skip_ms: i64  = 0,
-    splash_leave_ns: i64 = 0,
+    splash:          bool = false,
+    splash_skip_ms:  i64  = 0,
+    splash_leave_ns: i64  = 0,
 }
 
 fn new_library(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&,

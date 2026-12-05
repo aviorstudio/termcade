@@ -17,7 +17,7 @@ import termcade.examples.downstack.game;
 // `leave_ms` (negative while holding), with fixed hash seeds, so it can be rendered and
 // snapshot-tested at any instant.
 
-const HOLD_MS: i64 = 2050;
+const HOLD_MS:  i64 = 2050;
 const GLIDE_MS: i64 = 340;
 const INK = 0x090b14;
 const SHADOW = 0x05060f;
@@ -31,18 +31,18 @@ const FIRST = "AVIOR";
 const SECOND = "STUDIO";
 const BLOCKS_PER_LETTER = 15;
 // Timeline in milliseconds.
-const FLY_START:    i64 = 150;
-const FLY_STAGGER:  i64 = 500;
-const FLY_JITTER:   i64 = 160;
-const FLY_DURATION: i64 = 420;
-const LOCK:         i64 = 1250;
-const FLASH_MS:     i64 = 380;
-const SWEEP_MS:     i64 = 520;
-const STUDIO_START: i64 = 1450;
-const STUDIO_FADE:  i64 = 260;
+const FLY_START:      i64 = 150;
+const FLY_STAGGER:    i64 = 500;
+const FLY_JITTER:     i64 = 160;
+const FLY_DURATION:   i64 = 420;
+const LOCK:           i64 = 1250;
+const FLASH_MS:       i64 = 380;
+const SWEEP_MS:       i64 = 520;
+const STUDIO_START:   i64 = 1450;
+const STUDIO_FADE:    i64 = 260;
 const STUDIO_STAGGER: i64 = 14;
-const SHINE_FIRST:  i64 = 1900;
-const IDLE_PERIOD:  i64 = 6000;
+const SHINE_FIRST:    i64 = 1900;
+const IDLE_PERIOD:    i64 = 6000;
 const SPARKS = 44;
 
 // The Library's smallest full layout; below it the splash is skipped.
