@@ -161,6 +161,7 @@ LIBRARY = [
     ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
     ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
     ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
+    ('Gravwell', 'Space duel with gravity', 'Gravwell  Score'),
 ]
 
 
@@ -346,6 +347,72 @@ class Journeys(unittest.TestCase):
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
+
+    @staticmethod
+    def settle(arcade, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            arcade.pump(.02)
+
+    def start_gravwell_versus(self, arcade):
+        arcade.contains('Library')
+        choose(arcade, 4)
+        arcade.send(b'\r')
+        arcade.contains('Gravwell  Score')
+        arcade.contains('MODE')
+        # Right on the first row switches Solo to Versus.
+        arcade.send(b'\x1b[C')
+        arcade.contains('[VERSUS]')
+        arcade.send(b'\r')
+        arcade.contains('turn left')
+        self.settle(arcade, .4)
+        arcade.send(b'\r')
+        arcade.contains('ROUND 1')
+
+    def test_gravwell_two_players_hold_keys_with_releases(self):
+        # Kitty keyboard protocol: press and release events for keys of both players at once.
+        def key(code, event, final='u', mods=1):
+            return f'\x1b[{code};{mods}:{event}{final}'.encode()
+        with tempfile.TemporaryDirectory(prefix='termcade-gravwell-') as data, Arcade(data_dir=data) as arcade:
+            self.start_gravwell_versus(arcade)
+            arcade.contains('P1  J2 M3')
+            arcade.contains('P2  J2 M3')
+            self.settle(arcade, 3.2)
+            # P1 holds W (thrust) and P2 holds Up while both lay a mine, all in one burst.
+            arcade.send(key(119, 1) + b'\x1b[1;1:1A' + key(103, 1) + key(47, 1))
+            for _ in range(10):
+                arcade.pump(.05)
+            arcade.send(key(103, 3) + key(47, 3))
+            arcade.contains('P1  J2 M2')
+            arcade.contains('P2  J2 M2')
+            # Releasing the thrust keys and jumping with both at once costs both a jump.
+            arcade.send(key(119, 3) + b'\x1b[1;1:3A')
+            arcade.send(key(115, 1) + b'\x1b[1;1:1B')
+            arcade.send(key(115, 3) + b'\x1b[1;1:3B')
+            arcade.contains('P1  J1 M2')
+            arcade.contains('P2  J1 M2')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_gravwell_without_key_releases_still_plays(self):
+        # A terminal with no release events: plain bytes. Taps still register and rolling between
+        # the two players' keys does not break anything.
+        with tempfile.TemporaryDirectory(prefix='termcade-gravwell-legacy-') as data, Arcade(data_dir=data) as arcade:
+            self.start_gravwell_versus(arcade)
+            self.settle(arcade, 3.2)
+            for _ in range(30):
+                arcade.send(b'wd' + b'\x1b[A' + b'\x1b[C')
+                arcade.pump(.03)
+            arcade.send(b'g')
+            arcade.contains('P1  J2 M2')
+            arcade.send(b'/')
+            arcade.contains('P2  J2 M2')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Gravwell')
+            arcade.send(b'\x03')
+            arcade.restored()
 
     def test_every_game_opens_and_returns(self):
         # One session walks the Library: open each game, see its status line, pause, and come back.

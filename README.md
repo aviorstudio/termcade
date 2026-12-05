@@ -17,7 +17,7 @@ On Windows, unpack the ZIP and run `termcade.exe`. Keep the versioned toolkit fi
 
 A start-up splash shows the TERMCADE letters assembling above the Avior Studio name and holds there until you press a key (a key during the intro jumps to the held frame; the key is not passed on), then glides into the Library. Skip it with `termcade --no-splash` or `TERMCADE_NO_SPLASH=1`; it also never plays on terminals smaller than 78x22.
 
-Termcade opens to the Library, a pixel-art screen with all four bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
+Termcade opens to the Library, a pixel-art screen with all the bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
 
 ## Build from source
 
@@ -71,6 +71,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | [Glyphstorm](examples/glyphstorm) | Typing defense | Lock onto falling words, type them apart, break shields, chain streaks and survive a boss every wave. |
 | [Hollowrun](examples/hollowrun) | Cave flyer | Hop through endless caves on a three-hit hull, grab power-ups, graze walls for multipliers and race the Daily ghost. |
 | [Cinderwake](examples/cinderwake) | Swarm survival | Ten minute run: auto-fire, dash, weapon evolutions, wardens and a final boss against a thousand enemies. |
+| [Gravwell](examples/gravwell) | Space duel | Two pilots on one keyboard (or one against the CPU) fight around gravity wells: bent shots, mines, risky jumps, five arenas. |
 | [Starter](examples/starter) | Scaffold | The `dev new` scaffold: collect orbs with held keys. |
 
 | Game | Controls |
@@ -79,6 +80,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | Glyphstorm | A to Z type, Space for boss phrases, Tab or Backspace drops the lock, Enter starts and continues. |
 | Hollowrun | Tap Space, Z or Up to hop (hold to climb), X dash, Left and Right pick Run or Daily, Enter or Space launches and retries. |
 | Cinderwake | Arrows or WASD move, Space, Z or X dash, Left and Right then Enter or 1 to 3 pick upgrades. |
+| Gravwell | Player 1: A and D turn, W thrust, F shoot, G mine, S jump. Player 2: Left and Right turn, Up thrust, . shoot, / mine, Down jump. Solo accepts both sets. Up, Down, Left, Right and Enter drive the menu, M returns to it. |
 
 ### Downstack
 
@@ -110,3 +112,11 @@ mise run test
 ```
 
 The tests cover input, timing, effects, every bundled game's rules, the scaffold and example replays, and real terminal behavior on Linux and macOS, including opening each game from the Library. `mise run fmt` formats the Goose sources.
+
+### Gravwell
+
+Gravwell is a duel in a wrapping 160x90 arena around one or two gravity wells. Ships turn instantly and thrust against the pull; shots and mines fall under gravity too, so lead targets along curves and bank shots around the well. Touching the well (or a rock in the Rock Ring arena) destroys a ship, a dotted path shows where your ship drifts, and past 40 seconds the event horizon swells until it swallows the arena, so a round cannot stall. First to five rounds wins. Each round you have six shots that recharge, three mines (at most two out, armed after a moment, they hurt you too and can be shot), and two hyperspace jumps that vanish you for half a second and drop you somewhere random with a one in six chance of a malfunction. Shield, Rapid fire, Mines and Jump power-ups orbit the well. Arenas rotate each round (The Well, Twin Wells, Wanderer with a moving well, Rock Ring, The Veil where nebulae hide ships) or can be pinned in the menu.
+
+Versus is two players on one keyboard. Solo is a streak against the CPU on Easy, Normal or Hard; the best streak per level is saved, and each win tightens the CPU a little. The CPU plays by the same rules: it predicts orbits by integrating gravity, aims bent shots with a search over firing angles, steers clear of the horizon, dodges predicted shots and lays mines. The results screen shows both pilots' accuracy, kills, mines, jumps, power-ups and longest round.
+
+Input. Both players need keys held at once, so Gravwell reads raw keys through `Input.raw`, `raw_pressed` and `raw_events` (bits from `raw_bit`). With key releases (kitty protocol, Windows, WezTerm, Ghostty, foot) every key is exact and any rollover your keyboard supports works. Without releases a terminal repeats only the last key pressed, so two simultaneous holds cannot be told apart: Gravwell switches to tap mode, where each key event holds its control for a short latch (a tap is a 9 tick turn nudge or 14 tick burn, a held key is bridged across the operating system's repeat delay and released after 6 ticks of silence) and mine and jump fire once per press. The controls card shows when tap mode is active. `goose run --offline --debug tests/gravwell.goose` runs the unit checks and the CPU ladder (`-- --bots 24` for more matches and per-arena reports). `examples/gravwell/replay.txt` starts a Normal solo match and sits still while the CPU wins.
