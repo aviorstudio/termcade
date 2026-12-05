@@ -79,7 +79,7 @@ def package():
         executable.chmod(0o755)
         subprocess.run([str(executable), 'dev', 'new', 'archive-check'], cwd=extracted, check=True)
         result = subprocess.check_output([str(executable), 'dev', 'check', 'archive-check'], cwd=extracted, text=True)
-        if result.strip() != 'Score 1\nComplete yes':
+        if result.strip() != 'Score 6\nComplete yes':
             raise ValueError(f'Unexpected archive replay result: {result}')
     print(path)
 
