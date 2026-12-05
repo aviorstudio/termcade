@@ -16,6 +16,9 @@ import termcade.examples.wardline.preview;
 import termcade.examples.gravwell.game;
 import termcade.examples.gravwell.view;
 import termcade.examples.gravwell.preview;
+import termcade.examples.silt.game;
+import termcade.examples.silt.view;
+import termcade.examples.silt.preview;
 
 // The bundled games. Goose has no trait objects or stored function values, so a game is
 // registered in this file only, in three adjacent places:
@@ -52,6 +55,8 @@ fn catalog() -> Entry[COUNT] {
             "Build towers on an open field: they are the maze. Slow, burn and chain every wave and break the boss.", ["Score", ""], 0x6dffb0 },
         Entry { gravwell::info(), "Space duel with gravity",
             "Two pilots, one keyboard, one hungry well. Bend shots around it, lay mines, risk a jump, or take on the CPU for a streak.", ["Normal", "Hard"], 0x9a7bff },
+        Entry { silt::info(), "Falling-sand puzzles",
+            "Every pixel is a material. Pour sand, water, oil, fire, acid and lava through twelve puzzles or play in the sandbox.", ["Stars", ""], 0xe0c068 },
     ];
 }
 
@@ -62,6 +67,7 @@ struct Shelf {
     cinderwake: termcade::Arcade<cinderwake::Game>,
     wardline:   termcade::Arcade<wardline::Game>,
     gravwell:   termcade::Arcade<gravwell::Game>,
+    silt:       termcade::Arcade<silt::Game>,
 }
 
 fn shelf(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&, scratch: termcade::Scratch&) -> Shelf {
@@ -72,6 +78,7 @@ fn shelf(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: lo
         cinderwake: termcade::new_arcade<cinderwake::Game>(cinderwake::info(), SEED, true, size, keys, surface, scratch, cinderwake::create),
         wardline:   termcade::new_arcade<wardline::Game>(wardline::info(), SEED, true, size, keys, surface, scratch, wardline::create),
         gravwell:   termcade::new_arcade<gravwell::Game>(gravwell::info(), SEED, true, size, keys, surface, scratch, gravwell::create),
+        silt:       termcade::new_arcade<silt::Game>(silt::info(), SEED, true, size, keys, surface, scratch, silt::create),
     };
 }
 
@@ -98,7 +105,7 @@ fn drive(shelf: Shelf&, index: i32, start: bool, size: loon::TerminalSize, conte
     if index == 3 { return run(shelf.cinderwake, start, size, context, event, back, cinderwake::reset, cinderwake::step, cinderwake::result); }
     if index == 4 { return run(shelf.wardline, start, size, context, event, back, wardline::reset, wardline::step, wardline::result); }
     if index == 5 { return run(shelf.gravwell, start, size, context, event, back, gravwell::reset, gravwell::step, gravwell::result); }
-    return run(shelf.gravwell, start, size, context, event, back, gravwell::reset, gravwell::step, gravwell::result);
+    return run(shelf.silt, start, size, context, event, back, silt::reset, silt::step, silt::result);
 }
 
 fn paint(shelf: Shelf&, index: i32, frame: loon::Frame&) {
@@ -108,7 +115,7 @@ fn paint(shelf: Shelf&, index: i32, frame: loon::Frame&) {
     else if index == 3 { termcade::paint_arcade(shelf.cinderwake, frame, cinderwake::draw, cinderwake::result); }
     else if index == 4 { termcade::paint_arcade(shelf.wardline, frame, wardline::draw, wardline::result); }
     else if index == 5 { termcade::paint_arcade(shelf.gravwell, frame, gravwell::draw, gravwell::result); }
-    else { termcade::paint_arcade(shelf.gravwell, frame, gravwell::draw, gravwell::result); }
+    else { termcade::paint_arcade(shelf.silt, frame, silt::draw, silt::result); }
 }
 
 // The animated card in the Library: a 40x24 logical attract scene.
@@ -119,5 +126,5 @@ fn preview(index: i32, c: termcade::Canvas&, ms: i64) {
     else if index == 3 { cinderwake::preview(c, ms); }
     else if index == 4 { wardline::preview(c, ms); }
     else if index == 5 { gravwell::preview(c, ms); }
-    else { gravwell::preview(c, ms); }
+    else { silt::preview(c, ms); }
 }
