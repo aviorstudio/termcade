@@ -205,6 +205,11 @@ struct Run {
     shown_xp:  i32 = 0,
     pop_gate:  i32 = 0,
     peak:      i32 = 0,
+    // What happened during this step, summed for the sound cues (output only; never read by the rules).
+    step_hits:   i32 = 0,
+    step_crown:  i32 = 0,
+    step_shards: i32 = 0,
+    step_hurt:   i32 = 0,
     // Timings for the benchmark.
     kills_peak: i32 = 0,
 }

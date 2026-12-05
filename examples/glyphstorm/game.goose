@@ -12,6 +12,28 @@ import std;
 // more pixels (positions get finer, sprites stay 1x) and words are text-layer cells, so
 // they stay crisp at every size.
 
+// Sound cues the game reports each step (see `termcade::cue`). `arg` is noted where used.
+// A correct letter, kept quiet because it is typed fast.
+const CUE_HIT = 1;
+const CUE_MISS = 2;
+// A word was targeted.
+const CUE_LOCK = 3;
+// arg: word length. The boss and bigger enemies use CUE_KILL_BIG.
+const CUE_KILL = 4;
+const CUE_KILL_BIG = 5;
+const CUE_SHIELD = 6;
+// arg: hull points lost.
+const CUE_DAMAGE = 7;
+// arg: the wave number.
+const CUE_WAVE = 8;
+const CUE_BOSS = 9;
+const CUE_CLEAR = 10;
+// arg: the power-up kind.
+const CUE_POWER = 11;
+// arg: the new multiplier tier.
+const CUE_TIER = 12;
+const CUE_OVER = 13;
+
 const POPS = 24;
 const BEAMS = 10;
 
@@ -130,11 +152,13 @@ fn react(game: Game&) {
         let color = if e.kind == Ev.Power { power_colors[e.a % 3] } else { kind_color(clamp(e.a, 0, 9)) };
         match e.kind {
             Lock => {
+                termcade::cue(CUE_LOCK);
                 game.aim = e.x;
                 game.aim_y = e.y;
                 burst(game, e.x, e.y, color, 8, 0.6, 20);
             },
             Hit => {
+                termcade::cue(CUE_HIT);
                 game.aim = e.x;
                 game.aim_y = e.y;
                 add_beam(game, e.x, e.y, color);
@@ -143,6 +167,7 @@ fn react(game: Game&) {
                 if e.b >= 'a' && e.b <= 'z' { pop_text(game, e.x, e.y + 2, [e.b as! u8], color, -4, 26); }
             },
             Miss => {
+                termcade::cue(CUE_MISS);
                 termcade::tween_start(game.miss, 16);
                 termcade::fx_shake(game.fx, 0.9, 7);
                 burst(game, e.x, e.y, 0xff4d6d, 8, 0.8, 22);
@@ -150,6 +175,7 @@ fn react(game: Game&) {
             },
             Kill => {
                 let big = e.a == 6 || e.a == 2;
+                termcade::cue(if big { CUE_KILL_BIG } else { CUE_KILL }, e.b);
                 burst(game, e.x, e.y, color, 14 + e.b * 3, if big { 1.5 } else { 1.0 }, 44);
                 termcade::fx_emit(game.fx, e.x, e.y, termcade::Burst { count: 14, color: 0xffffff, color2: color, speed: 1.9, scatter: 0.1,
                     life: 16, drag: 0.9, .. });
@@ -163,12 +189,14 @@ fn react(game: Game&) {
                 if e.a != 9 && e.a != 7 { pop_text(game, e.x, e.y - 3, str("+", e.b * 10), 0xfff1a8, -3, 40); }
             },
             Shield => {
+                termcade::cue(CUE_SHIELD);
                 burst(game, e.x, e.y, 0x7aa2ff, 18, 1.4, 30);
                 termcade::fx_flash(game.fx, 0x7aa2ff, 50, 10);
                 pop_text(game, e.x, e.y - 4, "BREAK", 0x7aa2ff, -3, 30);
             },
             Split => { burst(game, e.x, e.y, 0xc084fc, 20, 1.3, 36); },
             Damage => {
+                termcade::cue(CUE_DAMAGE, e.a);
                 termcade::tween_start(game.hurt, 36);
                 termcade::fx_shake(game.fx, 1.5 + e.a, 24);
                 termcade::fx_flash(game.fx, 0xff4d6d, 100 + e.a * 25, 18);
@@ -177,16 +205,19 @@ fn react(game: Game&) {
                 pop_text(game, e.x, e.y - 3, str("-", e.a), 0xff4d6d, -4, 40);
             },
             WaveStart => {
+                termcade::cue(CUE_WAVE, e.a);
                 let notes: i32[6] = [1, 2, 3, 4, 4, 5];
                 show_banner(game, 1, str("WAVE ", e.a), 100, notes[clamp(e.a - 1, 0, 5)]);
                 termcade::fx_flash(game.fx, 0x7ce8ff, 50, 14);
             },
             Boss => {
+                termcade::cue(CUE_BOSS);
                 show_banner(game, 2, "BOSS", 90);
                 termcade::fx_shake(game.fx, 2.0, 30);
                 termcade::fx_flash(game.fx, 0xff4d6d, 90, 20);
             },
             WaveClear => {
+                termcade::cue(CUE_CLEAR);
                 show_banner(game, 3, "WAVE CLEAR", 110);
                 termcade::fx_flash(game.fx, 0xffffff, 110, 22);
                 for k in 5 {
@@ -196,6 +227,7 @@ fn react(game: Game&) {
             },
             Power => {
                 if e.b == 1 {
+                    termcade::cue(CUE_POWER, e.a);
                     game.power_kind = e.a;
                     termcade::tween_start(game.power, 70);
                     termcade::fx_flash(game.fx, power_colors[e.a % 3], 120, 20);
@@ -221,6 +253,7 @@ fn react(game: Game&) {
                 game.last_tier = 1;
             },
             Over => {
+                termcade::cue(CUE_OVER);
                 termcade::tween_start(game.ended, 70);
                 termcade::fx_shake(game.fx, 3.0, 40);
                 termcade::fx_flash(game.fx, 0xff4d6d, 140, 30);
@@ -231,6 +264,7 @@ fn react(game: Game&) {
     }
     let tier = multiplier(core.streak);
     if tier > game.last_tier {
+        termcade::cue(CUE_TIER, tier);
         termcade::tween_start(game.tier, 30);
         pop_text(game, 40, 28, str("x", tier), 0xffd166, -3, 40);
         termcade::fx_flash(game.fx, 0xffd166, 50, 10);

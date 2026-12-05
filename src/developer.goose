@@ -10,7 +10,7 @@ let toolkit_files = [
     ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/canvas.goose", ".termcade-sdk/src/font.goose",
     ".termcade-sdk/src/fx.goose", ".termcade-sdk/src/game.goose", ".termcade-sdk/src/input.goose",
     ".termcade-sdk/src/platform.goose", ".termcade-sdk/src/project.goose", ".termcade-sdk/src/replay.goose",
-    ".termcade-sdk/src/scores.goose", ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
+    ".termcade-sdk/src/scores.goose", ".termcade-sdk/src/sound.goose", ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
     ".termcade-sdk/src/native/posix.goose.in", ".termcade-sdk/src/native/windows.goose",
     "game.goose", "replay.txt",
 ];

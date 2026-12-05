@@ -6,6 +6,7 @@ import .font;
 import .canvas;
 import .game;
 import .scores;
+import .sound;
 import loon;
 import os;
 import std;
@@ -119,6 +120,7 @@ fn restart<Game, Reset>(app: Arcade<Game>&) {
     app.owner += 1;
     app.back_to_library = false;
     Reset(app.game, app.seed, app.owner);
+    cues_clear();
     app.run_count = 0;
     app.run_held = 0;
     app.scratch.replay.clear();
@@ -247,6 +249,7 @@ fn tick<Game, Step, GameResult>(app: Arcade<Game>&, now: i64) -> loon_terminal::
         let input = sample(app, now);
         record_input(app, input);
         Step(app.game, input);
+        cue_end_step();
         finish(app, GameResult);
     }
     return loon_terminal::LoopAction.Draw;
@@ -266,6 +269,7 @@ fn turn<Game, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> 
         format_run(1, mask, text, app.scratch.replay);
     }
     Step(app.game, input);
+    cue_end_step();
     finish(app, GameResult);
     return loon_terminal::LoopAction.Draw;
 }
@@ -449,6 +453,11 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         };
     }
     put(frame, 0, height - 1, hint, text_style(0x8a93b8));
+    // The host's sound note (for example "Muted · F2") sits at the right edge when it fits.
+    let note = app.scratch.sound_note;
+    if note.len > 0 && loon::text_width(hint) as i32 + loon::text_width(note) as i32 + 3 <= width {
+        put(frame, width - loon::text_width(note) as i32, height - 1, note, text_style(0x8a93b8));
+    }
 }
 
 fn terminal_options() -> loon::TerminalOptions {

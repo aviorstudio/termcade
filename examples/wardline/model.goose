@@ -244,6 +244,8 @@ struct Run {
     wave_pay:   i32  = 0,
     wave_kills: i32  = 0,
     god:        bool = false,
+    // Tower kinds that fired this step, as a bit mask (sound cues only).
+    fired: u32 = 0,
 }
 
 // Notes shown on the message line.

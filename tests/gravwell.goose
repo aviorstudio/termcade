@@ -583,6 +583,45 @@ fn check_info() {
     }
 }
 
+// Sound cues: deterministic, bounded per step, output only (the result is the same as a plain replay).
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/gravwell/replay.txt", text));
+    var quiet = create(42, 1);
+    var plain = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(quiet, termcade::Timing.Fixed, text, plain, offset, step, result));
+    var game = create(42, 1);
+    var cues: termcade::Cue[>..] = [];
+    var outcome = termcade::Result { .. };
+    assert(termcade::replay_cues(game, termcade::Timing.Fixed, text, cues, outcome, offset, step, result));
+    assert(outcome.score == plain.score && outcome.complete == plain.complete && outcome.category == plain.category);
+    var again = create(42, 1);
+    var cues_again: termcade::Cue[>..] = [];
+    assert(termcade::replay_cues(again, termcade::Timing.Fixed, text, cues_again, outcome, offset, step, result));
+    assert(cues.len > 0 && cues.len == cues_again.len);
+    var counts:    i32[16] = [0; 16];
+    var per_step:  i32     = 0;
+    var last_step: i32     = -1;
+    for i in cues.len {
+        assert(cues[i].id == cues_again[i].id && cues[i].arg == cues_again[i].arg && cues[i].step == cues_again[i].step);
+        assert(cues[i].step >= last_step && cues[i].id >= 1 && cues[i].id <= CUE_PICKUP);
+        per_step = if cues[i].step == last_step { per_step + 1 } else { 1 };
+        assert(per_step <= termcade::CUES_PER_STEP);
+        last_step = cues[i].step;
+        counts[cues[i].id]++;
+    }
+    // Round starts are announced once per round, each round win once, and the match ends with one champion cue.
+    assert(counts[CUE_ROUND_START] == game.run.round + 1);
+    assert(counts[CUE_ROUND_WIN] == game.run.round + 1 && counts[CUE_MATCH_WIN] == 1);
+    assert(counts[CUE_DESTROY] > 0 && counts[CUE_SHOT] > 0 && counts[CUE_THRUST] > 0);
+    // The match's champion cue is the last one, on the step the match ended.
+    assert(cues[cues.len - 1].id == CUE_MATCH_WIN && cues[cues.len - 1].arg == game.run.champion);
+    // The first round starts when the opening countdown ends (pinned for the shipped replay).
+    for i in cues.len { if cues[i].id == CUE_ROUND_START { assert(cues[i].step == 174); break; } }
+    assert(termcade::cue_count() == 0);
+}
+
 fn checks() {
     if args().len > 1 && args()[1] == "--bots" {
         var n: i32 = 24;
@@ -607,6 +646,7 @@ fn checks() {
     check_aim_solver();
     check_ai_survival();
     check_ai_vs_idle();
+    check_cues();
     check_ladder(8);
     print("Gravwell checks passed");
 }

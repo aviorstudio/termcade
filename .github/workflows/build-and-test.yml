@@ -38,6 +38,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      # Goose's audio package builds SDL3 from source. SDL needs its X11 or Wayland headers at configure time and
+      # only builds the ALSA, PulseAudio and PipeWire backends (loaded at run time) when their headers are present,
+      # so without them the released Linux binaries would have no real audio output.
+      - name: Install the Linux packages SDL3 needs for video and audio backends
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxext-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev
       - name: Check out the pinned Goose toolchain source on Linux arm64
         if: matrix.target == 'Linux-arm64'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

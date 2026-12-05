@@ -25,7 +25,7 @@ if os.name != 'nt':
 
 
 class Arcade:
-    def __init__(self, *args, columns=80, rows=24, data_dir, splash=False):
+    def __init__(self, *args, columns=80, rows=24, data_dir, splash=False, env=None):
         self.master, self.slave = pty.openpty()
         self.screen = pyte.Screen(columns, rows)
         self.stream = pyte.Stream(self.screen)
@@ -45,7 +45,7 @@ class Arcade:
                 [sys.executable, ROOT / 'tests/pty_session.py', str(reply), str(release), BINARY, *args],
                 stdin=self.slave, stdout=self.slave, stderr=self.slave, cwd=ROOT,
                 preexec_fn=attach_terminal, pass_fds=(reply, release),
-                env=self.environment(data_dir, splash),
+                env=self.environment(data_dir, splash, env),
             )
         except BaseException:
             for descriptor in (self.master, self.slave, self.report, self.release):
@@ -56,8 +56,10 @@ class Arcade:
             os.close(release)
 
     @staticmethod
-    def environment(data_dir, splash):
-        env = dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir))
+    def environment(data_dir, splash, extra=None):
+        # Sound is muted unless a test asks for it, so the suite never makes noise.
+        env = dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir), TERMCADE_MUTE='1')
+        env.update(extra or {})
         if splash:
             env.pop('TERMCADE_NO_SPLASH', None)
         else:
@@ -607,6 +609,118 @@ class Journeys(unittest.TestCase):
                 arcade.restored()
             with Arcade(data_dir=data) as arcade:
                 arcade.contains('Pixel detail: Exact')
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_sound_setting(self):
+        sound = {'TERMCADE_MUTE': '0', 'SDL_AUDIO_DRIVER': 'dummy'}
+        with tempfile.TemporaryDirectory(prefix='termcade-sound-') as data:
+            saved = Path(data) / 'termcade/sound'
+            with Arcade(data_dir=data, columns=120, rows=36, env=sound) as arcade:
+                arcade.contains('Sound: Medium')
+                arcade.send(b's')
+                arcade.contains('Short synthesized cues')
+                arcade.contains('Medium')
+                if os.environ.get('CI'):
+                    # CI has the dummy driver, so a real mixer must have opened on it.
+                    arcade.contains('Press F2 at any time')
+                arcade.send(b'\x1b[C')
+                end = time.monotonic() + 5
+                while not saved.exists() and time.monotonic() < end:
+                    arcade.pump(.05)
+                self.assertEqual(saved.read_text().strip(), 'High')
+                arcade.send(b'\x1b[C')
+                arcade.send(b'\x1b[D')
+                arcade.send(b'\x1b[D')
+                end = time.monotonic() + 5
+                while saved.read_text().strip() != 'Medium' and time.monotonic() < end:
+                    arcade.pump(.05)
+                arcade.send(b'\x1b[D')
+                arcade.send(b'\x1b[D')
+                end = time.monotonic() + 5
+                while saved.read_text().strip() != 'Off' and time.monotonic() < end:
+                    arcade.pump(.05)
+                self.assertEqual(saved.read_text().strip(), 'Off')
+                arcade.send(b'\r')
+                arcade.contains('Sound: Off')
+                arcade.send(b'\x03')
+                arcade.restored()
+            with Arcade(data_dir=data, env=sound) as arcade:
+                arcade.contains('Sound: Off')
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_mute_key_and_flag(self):
+        sound = {'TERMCADE_MUTE': '0', 'SDL_AUDIO_DRIVER': 'dummy'}
+        with tempfile.TemporaryDirectory(prefix='termcade-mute-') as data:
+            with Arcade(data_dir=data, columns=120, rows=36, env=sound) as arcade:
+                arcade.contains('Sound: Medium')
+                arcade.send(b'\x1bOQ')
+                arcade.contains('Sound: Muted')
+                arcade.send(b'\r\r')
+                arcade.contains('NEXT')
+                arcade.contains('Muted · F2')
+                # F2 is global: it also works inside a game and the saved level is untouched.
+                arcade.send(b'\x1b[12~')
+                end = time.monotonic() + 5
+                while 'Muted · F2' in '\n'.join(arcade.screen.display) and time.monotonic() < end:
+                    arcade.pump(.05)
+                self.assertNotIn('Muted · F2', '\n'.join(arcade.screen.display))
+                arcade.send(b'\x1b')
+                arcade.send(b'\x1b')
+                arcade.contains('› Downstack')
+                arcade.contains('Sound: Medium')
+                arcade.send(b'\x03')
+                arcade.restored()
+            self.assertFalse((Path(data) / 'termcade/sound').exists())
+            # The flag and the environment mute a run from the start.
+            for arguments, extra in ((('--mute',), {'TERMCADE_MUTE': '0'}), ((), {'TERMCADE_MUTE': '1'})):
+                with Arcade(*arguments, data_dir=data, env={'SDL_AUDIO_DRIVER': 'dummy', **extra}) as arcade:
+                    arcade.contains('Sound: Muted')
+                    arcade.send(b'\x03')
+                    arcade.restored()
+            with Arcade('--mute', '--no-splash', data_dir=data) as arcade:
+                arcade.contains('Sound: Muted')
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_audio_session_cleanup_with_dummy_and_unavailable_drivers(self):
+        # A real mixer on SDL's dummy driver (threads and all), and a driver that cannot open: both
+        # play through the Library and a game and shut down cleanly, restoring the terminal.
+        for driver in ('dummy', 'termcade-no-such-driver'):
+            with self.subTest(driver=driver), tempfile.TemporaryDirectory(prefix='termcade-audio-') as data:
+                env = {'TERMCADE_MUTE': '0', 'SDL_AUDIO_DRIVER': driver}
+                with Arcade(data_dir=data, columns=100, rows=30, env=env) as arcade:
+                    arcade.contains('› Downstack')
+                    arcade.send(b'\x1b[B')
+                    arcade.contains('› Glyphstorm')
+                    arcade.send(b'\x1b[A')
+                    arcade.send(b'\r')
+                    arcade.contains('MARATHON')
+                    arcade.send(b'\r')
+                    arcade.contains('NEXT')
+                    for key in (b'\x1b[D', b'\x1b[C', b'\x1b[A', b' '):
+                        arcade.send(key)
+                        for _ in range(4):
+                            arcade.pump(.05)
+                    arcade.send(b'\x1b')
+                    arcade.send(b'\x1b')
+                    arcade.contains('› Downstack')
+                    os.kill(arcade.game_pid, signal.SIGTERM)
+                    arcade.restored()
+
+    def test_splash_plays_without_a_device(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-splash-sound-') as data:
+            env = {'TERMCADE_MUTE': '0', 'SDL_AUDIO_DRIVER': 'dummy'}
+            with Arcade(data_dir=data, splash=True, env=env) as arcade:
+                arcade.contains('A V I O R   S T U D I O')
+                arcade.contains('press any key')
+                # Hold the final frame (the logo lock sting has played by now), then enter the Library.
+                end = time.monotonic() + 3
+                while time.monotonic() < end:
+                    arcade.pump()
+                arcade.send(b'x')
+                arcade.contains('› Downstack')
                 arcade.send(b'\x03')
                 arcade.restored()
 

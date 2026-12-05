@@ -86,6 +86,27 @@ const D_HARD:   i32 = 2;
 let LEVEL_NAMES: const u8[:][3] = ["EASY", "NORMAL", "HARD"];
 
 // Score category of each difficulty, so the Library's first two lines are Normal and Hard.
+// Sound cues the simulation reports (see `termcade::cue`). `arg` is the player (0 or 1) unless noted, so the host can
+// pan P1 left and P2 right.
+const CUE_THRUST = 1;
+const CUE_SHOT = 2;
+const CUE_MINE = 3;
+const CUE_JUMP = 4;
+// arg: player + 10 * cause (1 shot, 2 mine, 3 well, 5 failed jump, others hazards).
+const CUE_DESTROY = 5;
+// A shield soaked a hit.
+const CUE_SHIELD = 6;
+// arg: the mine's owner.
+const CUE_MINE_BLAST = 7;
+// A shot swallowed by the well, a rock or a mine.
+const CUE_SHOT_LOST = 8;
+// arg: the winner, 0 or 1; 2 for a draw.
+const CUE_ROUND_WIN = 9;
+// arg: the champion.
+const CUE_MATCH_WIN = 10;
+const CUE_ROUND_START = 11;
+const CUE_PICKUP = 12;
+
 fn level_category(level: i32) -> i32 { return if level == D_NORMAL { 0 } else if level == D_HARD { 1 } else { 2 }; }
 
 // Colours.

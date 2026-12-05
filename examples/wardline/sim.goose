@@ -151,6 +151,9 @@ fn move_foes(g: Game&) {
 // Resolve kills and leaks, then spawn what died enemies leave behind.
 fn reap(g: Game&) {
     let r .= g.run;
+    var killed: i32 = 0;
+    var boss_down = false;
+    var lost_lives: i32 = 0;
     for i in g.dead.len {
         let e = g.dead[i];
         var body = Body { 0, 0, 0, 0 };
@@ -162,12 +165,13 @@ fn reap(g: Game&) {
         if foe.hp == LEAKED {
             r.lives -= k.leak;
             r.leaked += k.leak;
+            lost_lives += k.leak;
             r.leak_flash = 18;
             burst(g, body.x, body.y, 10 + 4 * k.leak, 0xff3050, 0xffd0d8, 0.14, 26);
             termcade::fx_shake(g.fx, if foe.kind == BOSS { 4.0 } else { 1.5 }, if foe.kind == BOSS { 50 } else { 14 });
             termcade::fx_flash(g.fx, 0xff2040, if foe.kind == BOSS { 120 } else { 55 }, 16);
             if foe.kind == BOSS { announce(g, 6, 120); }
-            if r.lives <= 0 && !r.god { r.lives = 0; r.phase = Phase.Lost; announce(g, 7, 200); termcade::tween_start(r.ended, 120); }
+            if r.lives <= 0 && !r.god { r.lives = 0; r.phase = Phase.Lost; announce(g, 7, 200); termcade::tween_start(r.ended, 120); termcade::cue(CUE_LOST); }
             if r.god { r.lives = max(r.lives, 1); }
             continue;
         }
@@ -176,8 +180,10 @@ fn reap(g: Game&) {
         r.earned += bounty;
         r.kills++;
         r.wave_kills++;
+        killed++;
         match foe.kind {
             BOSS => {
+                boss_down = true;
                 burst(g, body.x, body.y, 150, 0xffd166, 0xffffff, 0.3, 60);
                 burst(g, body.x, body.y, 60, color, 0xffffff, 0.2, 50);
                 termcade::fx_shake(g.fx, 4.0, 40);
@@ -198,6 +204,9 @@ fn reap(g: Game&) {
             _ => { burst(g, body.x, body.y, if foe.kind == SWARMER { 3 } else { 6 }, color, 0xffffff, 0.13, 20); },
         }
     }
+    if lost_lives > 0 { termcade::cue(CUE_LEAK, lost_lives); }
+    if boss_down { termcade::cue(CUE_BOSS_DOWN); }
+    if killed > 0 { termcade::cue(CUE_KILL, killed); }
     emden::despawn_many(g.world, g.dead[..]);
     g.dead.clear();
     for i in g.kids.len {
@@ -325,6 +334,7 @@ fn fire_tower(g: Game&, t: Tower&, body: Body) -> bool {
 
 fn fire_towers(g: Game&) {
     g.born.clear();
+    g.run.fired = 0;
     var cursor = emden::select<TowerRow>(g.world);
     var row = TowerRow { .. };
     while true {
@@ -335,6 +345,7 @@ fn fire_towers(g: Game&) {
         if t.flash > 0 { t.flash--; }
         if t.cool > 0 { t.cool--; }
         else if fire_tower(g, t, row.body) {
+            g.run.fired |= 1 << t.kind;
             t.cool = tower_reload(t.kind, t.level);
             t.flash = 7;
         }
@@ -441,4 +452,6 @@ fn simulate(g: Game&) {
     move_shots(g);
     reap(g);
     age_effects(g);
+    // Shots last, so a crowded step keeps its milestones; one cue per tower kind that fired.
+    for kind: i32 in TOWER_KINDS { if (g.run.fired & (1 << kind)) != 0 { termcade::cue(CUE_SHOT, kind); } }
 }

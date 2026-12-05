@@ -248,6 +248,58 @@ fn check_fixture(record: const u8[:]) {
     if record.len > 0 { print("Score ", report.score, " Complete ", report.complete, " ticks ", played.run.ticks, " towers ", game.run.built); }
 }
 
+// Sound cues are output of the simulation: the shipped replay raises the same ones every run, the result is the
+// same as without collecting them, and every cue sits on the step that caused it.
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/wardline/replay.txt", text));
+    var quiet = create(42, 1);
+    var plain = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(quiet, termcade::Timing.Fixed, text, plain, offset, step, result));
+    var game = create(42, 1);
+    var cues: termcade::Cue[>..] = [];
+    var report = termcade::Result { .. };
+    assert(termcade::replay_cues(game, termcade::Timing.Fixed, text, cues, report, offset, step, result));
+    assert(report.score == plain.score && fingerprint(game) == fingerprint(quiet));
+    var again = create(42, 1);
+    var cues_again: termcade::Cue[>..] = [];
+    assert(termcade::replay_cues(again, termcade::Timing.Fixed, text, cues_again, report, offset, step, result));
+    assert(cues.len > 0 && cues.len == cues_again.len);
+    var counts:      i32[16] = [0; 16];
+    var per_step:    i32     = 0;
+    var last_step:   i32     = -1;
+    var first_build: i32     = -1;
+    var first_wave:  i32     = -1;
+    for i in cues.len {
+        let c = cues[i];
+        assert(c.id == cues_again[i].id && c.arg == cues_again[i].arg && c.step == cues_again[i].step);
+        assert(c.step >= last_step);
+        per_step = if c.step == last_step { per_step + 1 } else { 1 };
+        assert(per_step <= termcade::CUES_PER_STEP);
+        last_step = c.step;
+        counts[c.id]++;
+        if c.id == CUE_BUILD && first_build < 0 { first_build = c.step; }
+        if c.id == CUE_WAVE && first_wave < 0 { first_wave = c.step; assert(c.arg == 1); }
+    }
+    assert(counts[CUE_BUILD] == game.run.built);
+    assert(counts[CUE_WAVE] + counts[CUE_BOSS] == game.run.wave);
+    assert(counts[CUE_SHOT] > 0);
+    assert(first_build >= 0 && first_wave > first_build);
+    assert(first_build == 9 && first_wave == 1499 && counts[CUE_KILL] > 0);
+    assert(termcade::cue_count() == 0);
+    // A refused build and a menu change each raise exactly one cue.
+    var g = create(42, 1);
+    termcade::cues_clear();
+    step(g, typed_input('3'));
+    assert(termcade::cue_count() == 1 && termcade::cue_at(0).id == CUE_PICK && termcade::cue_at(0).arg == 3);
+    termcade::cues_clear();
+    g.run.gold = 0;
+    build(g, 1, 6, 8);
+    assert(termcade::cue_count() == 1 && termcade::cue_at(0).id == CUE_DENIED);
+    termcade::cues_clear();
+}
+
 fn checks() {
     if args().len > 2 && args()[1] == "--record" { check_fixture(args()[2]); return; }
     if args().len > 1 && args()[1] == "--bot" {
@@ -283,6 +335,7 @@ fn checks() {
     check_determinism_and_limits();
     check_rendering();
     check_fixture("");
+    check_cues();
     print("Wardline checks passed");
 }
 

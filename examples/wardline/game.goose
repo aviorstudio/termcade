@@ -11,6 +11,32 @@ import loon;
 import emden;
 import std;
 
+// Sound cues the game reports each step (see `termcade::cue`). `arg` is noted where used. Kinds are tower kinds
+// (0 Wall, 1 Bolt, 2 Mortar, 3 Frost, 4 Arc, 5 Lance).
+// arg: tower kind.
+const CUE_BUILD = 1;
+// arg: tower kind.
+const CUE_UPGRADE = 2;
+const CUE_SELL = 3;
+// A refused action (no gold, blocked route, nothing there).
+const CUE_DENIED = 4;
+// The build menu selection changed. arg: the pick (0 none, 1 to 6 tower kinds plus one).
+const CUE_PICK = 5;
+// A tower fired this step; at most one per tower kind per step. arg: tower kind.
+const CUE_SHOT = 6;
+// Enemies destroyed this step. arg: how many.
+const CUE_KILL = 7;
+// Lives lost this step. arg: lives.
+const CUE_LEAK = 8;
+// A wave began. arg: wave number.
+const CUE_WAVE = 9;
+const CUE_WAVE_CLEAR = 10;
+// A boss wave began. arg: wave number.
+const CUE_BOSS = 11;
+const CUE_BOSS_DOWN = 12;
+const CUE_LOST = 13;
+const CUE_WON = 14;
+
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Wardline", controls: "Move: arrows/WASD · 1-6 pick · Space build/upgrade · X sell · N call wave · mouse optional",
         width: 80, height: 44, id: "wardline", layer_count: 3, pause_key: true,
@@ -66,7 +92,9 @@ fn step(g: Game&, input: termcade::Input) {
     termcade::tween_tick(r.banner);
     termcade::tween_tick(r.ended);
     if r.phase == Phase.Playing {
+        let picked = r.pick;
         handle_input(g, input);
+        if r.pick != picked { termcade::cue(CUE_PICK, r.pick); }
         simulate(g);
     } else {
         age_effects(g);

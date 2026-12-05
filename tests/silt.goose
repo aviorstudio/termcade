@@ -263,7 +263,61 @@ fn check_scoring() {
     assert(total_stars(h) == 1 && result(h).complete);
 }
 
+// The shipped replay raises the same sparse cues every run, and collecting them changes nothing about the result.
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/silt/replay.txt", text));
+    var plain_game = quiet();
+    var plain = termcade::Result { .. };
+    var at: i64 = 0;
+    assert(termcade::replay(plain_game, termcade::Timing.Fixed, text, plain, at, step, result));
+    var cues: termcade::Cue[>..] = [];
+    var first = quiet();
+    var res = termcade::Result { .. };
+    assert(termcade::replay_cues(first, termcade::Timing.Fixed, text, cues, res, at, step, result));
+    assert(res.score == plain.score && res.complete == plain.complete && res.complete);
+    var again: termcade::Cue[>..] = [];
+    var second = quiet();
+    assert(termcade::replay_cues(second, termcade::Timing.Fixed, text, again, res, at, step, result));
+    assert(cues.len == again.len && cues.len > 0);
+    var counts:   i32[16] = [0; 16];
+    var per_step: i32     = 0;
+    var last:     i32     = -1;
+    for i in cues.len {
+        assert(cues[i].id == again[i].id && cues[i].arg == again[i].arg && cues[i].step == again[i].step);
+        if cues[i].step == last { per_step++; } else { per_step = 1; last = cues[i].step; }
+        assert(per_step <= termcade::CUES_PER_STEP);
+        counts[cues[i].id]++;
+    }
+    // Pouring is throttled to every 7th step, so cues stay far below one per step.
+    assert(counts[CUE_POUR] > 0 && counts[CUE_POUR] < cues[cues.len - 1].step / 6);
+    assert(counts[CUE_POUR] == 0 || cues[0].id == CUE_CONFIRM);
+    assert(counts[CUE_CONFIRM] == 2 && counts[CUE_CLEAR] == 1 && counts[CUE_FAIL] == 0);
+    for i in cues.len { if cues[i].id == CUE_POUR { assert(cues[i].arg == SAND); } if cues[i].id == CUE_CLEAR { assert(cues[i].arg >= 1 && cues[i].arg <= 3); } }
+    assert(termcade::cue_count() == 0);
+    // Reactions are aggregated: lava on water reports one quench cue with a count, never one per cell.
+    var g = quiet();
+    start_sandbox(g);
+    termcade::cues_clear();
+    fill_cells(g.sim, 100, 60, 140, 70, WATER);
+    fill_cells(g.sim, 100, 50, 140, 59, LAVA);
+    var quench: i32 = 0;
+    for _ in 240 {
+        step(g, termcade::Input { .. });
+        for i in termcade::cue_count() { if termcade::cue_at(i).id == CUE_QUENCH { quench++; assert(termcade::cue_at(i).arg >= 1 && termcade::cue_at(i).arg <= 20); } }
+        termcade::cues_clear();
+    }
+    assert(quench >= 1 && quench <= 240 / 12 + 1);
+    // Menu moves and a locked level each sound once.
+    var m = quiet();
+    termcade::cues_clear();
+    step(m, termcade::tick_input(termcade::bit(termcade::Button.Down), 0, termcade::Input { .. }));
+    assert(termcade::cue_count() == 1 && termcade::cue_at(0).id == CUE_NAV);
+    termcade::cues_clear();
+}
+
 fn checks() {
+    check_cues();
     check_materials();
     check_determinism_and_chunks();
     check_scoring();

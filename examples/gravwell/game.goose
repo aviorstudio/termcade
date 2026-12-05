@@ -223,6 +223,7 @@ fn end_round(g: Game&) {
     }
     r.phase = Phase.RoundEnd;
     r.phase_t = 0;
+    termcade::cue(CUE_ROUND_WIN, r.winner);
 }
 
 fn end_match(g: Game&) {
@@ -237,6 +238,7 @@ fn end_match(g: Game&) {
     } else {
         r.finished = true;
     }
+    termcade::cue(CUE_MATCH_WIN, r.champion);
     termcade::fx_flash(g.fx, if r.champion == 0 { COLOR_P1 } else { COLOR_P2 }, 90, 20);
 }
 
@@ -266,7 +268,7 @@ fn step(g: Game&, input: termcade::Input) {
         Countdown => {
             r.phase_t++;
             // Pads are read during the countdown so latches and lamps are warm when the fight starts.
-            if r.phase_t >= count_ticks(r) { r.phase = Phase.Fight; r.phase_t = 0; r.banner = 40; }
+            if r.phase_t >= count_ticks(r) { r.phase = Phase.Fight; r.phase_t = 0; r.banner = 40; termcade::cue(CUE_ROUND_START); }
         },
         Fight => {
             r.phase_t++;

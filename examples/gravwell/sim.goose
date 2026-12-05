@@ -193,6 +193,7 @@ fn kill_ship(g: Game&, i: i32, cause: i32, by: i32) -> bool {
     if s.shield > 0 && (cause == 1 || cause == 2) {
         s.shield = 0;
         s.flash = 24;
+        termcade::cue(CUE_SHIELD, i);
         boom(g, s.x, s.y, 3, SHIP_COLOR[i], 7.0, 24);
         spray(g, s.x, s.y, 0x9fffd0, 18, 0.7, 24);
         termcade::fx_shake(g.fx, 1.0, 8);
@@ -200,6 +201,7 @@ fn kill_ship(g: Game&, i: i32, cause: i32, by: i32) -> bool {
     }
     s.alive = false;
     s.cause = cause;
+    termcade::cue(CUE_DESTROY, i + 10 * cause);
     r.stats[i].deaths[cause]++;
     boom(g, s.x, s.y, 0, SHIP_COLOR[i], 15.0, 46);
     spray(g, s.x, s.y, SHIP_COLOR[i], 70, 1.1, 54);
@@ -226,6 +228,7 @@ recursive fn detonate(g: Game&, index: i32) {
         if k != index { r.mines[keep] = r.mines[k]; keep++; }
     }
     r.mines.resize(keep);
+    termcade::cue(CUE_MINE_BLAST, m.owner);
     boom(g, m.x, m.y, 1, 0xffd166, MINE_BLAST, 34);
     spray(g, m.x, m.y, 0xffb347, 44, 1.0, 40);
     spray(g, m.x, m.y, 0xffffff, 12, 1.4, 22);
@@ -313,6 +316,7 @@ fn control_ship(g: Game&, i: i32, act: Pad) {
         ay += sin(s.ang) * THRUST;
         s.burn = 3;
         r.stats[i].burn++;
+        if r.stats[i].burn % 12 == 1 { termcade::cue(CUE_THRUST, i); }
     }
     if act.fire && s.cool == 0 && (s.ammo > 0 || s.rapid > 0) && r.shots.len < MAX_SHOTS {
         let dx = cos(s.ang);
@@ -322,6 +326,7 @@ fn control_ship(g: Game&, i: i32, act: Pad) {
         shot.trail[1] = shot.y;
         shot.trail_len = 1;
         r.shots.push(shot);
+        termcade::cue(CUE_SHOT, i);
         if s.rapid == 0 { s.ammo--; }
         s.cool = fire_gap(s);
         r.stats[i].shots++;
@@ -338,12 +343,14 @@ fn control_ship(g: Game&, i: i32, act: Pad) {
         s.mines--;
         s.mine_cd = MINE_GAP;
         r.stats[i].mines++;
+        termcade::cue(CUE_MINE, i);
     }
     if act.jump && s.jumps > 0 {
         s.jumps--;
         s.jump_t = JUMP_TICKS;
         s.jump_fail = termcade::below(r.rng, JUMP_RISK) == 0;
         r.stats[i].jumps++;
+        termcade::cue(CUE_JUMP, i);
         boom(g, s.x, s.y, 4, SHIP_COLOR[i], 9.0, 20);
         spray(g, s.x, s.y, SHIP_COLOR[i], 14, 0.7, 20);
         return;
@@ -390,7 +397,7 @@ fn update_shots(g: Game&) {
         }
         var gone = s.age >= SHOT_LIFE;
         let d, _ = nearest_well(r, s.x, s.y);
-        if d < kill * 0.9 { gone = true; spray(g, s.x, s.y, 0xc07bff, 4, 0.4, 12); }
+        if d < kill * 0.9 { gone = true; termcade::cue(CUE_SHOT_LOST, s.owner); spray(g, s.x, s.y, 0xc07bff, 4, 0.4, 12); }
         if r.arena == A_RING && !gone {
             for i: i32 in ROCKS {
                 if dist(s.x, s.y, rock_x(r, i), rock_y(r, i)) < rock_size(i) + SHOT_R {
@@ -456,6 +463,7 @@ fn update_mines(g: Game&) {
 fn apply_pick(g: Game&, i: i32, kind: i32) {
     let r .= g.run;
     let s .= r.ships[i];
+    termcade::cue(CUE_PICKUP, i);
     if kind == P_SHIELD { s.shield = 15 * TPS; }
     else if kind == P_RAPID { s.rapid = 8 * TPS; s.ammo = MAX_AMMO; }
     else if kind == P_MINES { s.mines = min(5, s.mines + 2); }

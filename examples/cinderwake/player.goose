@@ -438,6 +438,7 @@ fn update_picks(g: Game&) {
             match p.p.kind {
                 0 => {
                     r.xp += p.p.value;
+                    r.step_shards++;
                     if r.ticks % 3 == 0 { burst(g, p.b.x, p.b.y, 1, 0x7ce8ff, 0xffffff, 0.5, 10); }
                 },
                 1 => {
@@ -520,6 +521,7 @@ fn begin_choice(g: Game&) {
     r.picked = 0;
     r.lock = 36;
     r.phase = Phase.Choosing;
+    termcade::cue(CUE_LEVEL, r.level);
     announce(g, 6, 50);
     termcade::fx_flash(g.fx, 0xffd166, 90, 14);
     burst(g, r.px, r.py, 40, 0xffd166, 0xffffff, 1.6, 36);
@@ -552,6 +554,8 @@ fn check_level(g: Game&) {
 // Pick the choice at `index`, then either show the next pending level or resume the run.
 fn confirm_choice(g: Game&, index: i32) {
     let r .= g.run;
+    let evolving = r.choice[index] >= U_EVOLVE && r.choice[index] < U_EVOLVE + 4;
+    termcade::cue(if evolving { CUE_EVOLVE } else { CUE_CHOOSE });
     apply_upgrade(g, r.choice[index]);
     // A level is also a breather: a little health back.
     r.hp = min(r.max_hp, r.hp + 8);
