@@ -172,7 +172,8 @@ fn turn<Game, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> 
     if key.action == loon_terminal::KeyAction.Release || !plain(key) { return loon_terminal::LoopAction.Wait; }
     let mask = key_mask(key) & ~bit(Button.Pause);
     var input = Input { held: mask, pressed: mask, .. };
-    if key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' { type_char(input, key.scalar); }
+    let scalar = typed_scalar(key);
+    if scalar != 0 { type_char(input, scalar); }
     if mask == 0 && input.typed_count == 0 { return loon_terminal::LoopAction.Wait; }
     if app.recording {
         var text: u8[>..] = [];
@@ -194,7 +195,8 @@ fn note_key<Game>(app: Arcade<Game>&, event: loon_terminal::Event, key: loon_ter
     for i in 8 {
         if (mask & (1 << i)) != 0 && app.text.steps[i] < 255 { app.text.steps[i]++; }
     }
-    if key.code == loon_terminal::KeyCode.Character && key.scalar >= ' ' { type_char(app.text, key.scalar); }
+    let scalar = typed_scalar(key);
+    if scalar != 0 { type_char(app.text, scalar); }
 }
 
 fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, event: loon_terminal::Event,

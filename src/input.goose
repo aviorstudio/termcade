@@ -11,6 +11,7 @@ enum Button { Left, Right, Up, Down, A, B, Start, Pause }
 // One simulation tick of input. `held` is what is down this tick, `pressed` and `released`
 // are the changes since the previous tick, and `typed` holds the text characters typed this
 // tick as Unicode scalars (letters arrive both as text and, for the mapped keys, as buttons).
+// Tab arrives as 9 and Backspace as 8.
 // In Turn timing every press is its own Input and `held == pressed`.
 const MAX_TYPED = 8;
 
@@ -65,6 +66,17 @@ fn typed(input: const Input&, scalar: i64) -> bool {
 
 fn type_char(input: Input&, scalar: i64) {
     if input.typed_count < MAX_TYPED { input.typed[input.typed_count] = scalar; input.typed_count++; }
+}
+
+// The text a key press adds to `Input.typed`, or 0: printable characters as themselves, plus
+// Tab as 9 and Backspace as 8 so typing games can drop a target or erase.
+fn typed_scalar(key: loon_terminal::Key) -> i64 {
+    return match key.code {
+        Character => if key.scalar >= ' ' { key.scalar } else { 0 },
+        Tab => 9,
+        Backspace => 8,
+        _ => 0,
+    };
 }
 
 // The buttons a key press maps to, or 0.

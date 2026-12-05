@@ -176,7 +176,7 @@ fn check_turn_input() {
     termcade::update_game(app, context, key(loon_terminal::KeyCode.Right, 0, loon_terminal::KeyAction.Repeat), counter_reset, counter_step, counter_result);
     assert(app.game.ticks == 2);
     termcade::update_game(app, context, key(loon_terminal::KeyCode.Right, 0, loon_terminal::KeyAction.Release), counter_reset, counter_step, counter_result);
-    termcade::update_game(app, context, key(loon_terminal::KeyCode.Tab, 0), counter_reset, counter_step, counter_result);
+    termcade::update_game(app, context, key(loon_terminal::KeyCode.Home, 0), counter_reset, counter_step, counter_result);
     assert(app.game.ticks == 2);
     termcade::update_game(app, context, text_key('k'), counter_reset, counter_step, counter_result);
     assert(app.game.ticks == 3 && app.game.typed == 1 && app.screen == termcade::Screen.Playing);
