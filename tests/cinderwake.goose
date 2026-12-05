@@ -222,7 +222,7 @@ fn check_dash() {
     assert(h.run.dash_t > 0);
     spawn_foe(h, GNAT, h.run.px, h.run.py);
     step(h, input_of(0, 0));
-    assert(h.run.hp == 100);
+    assert(h.run.hp == h.run.max_hp);
     // The nova shoves and damages foes at the end of the dash.
     var n = quiet();
     spawn_foe(n, RAM, n.run.px + 400 * 0 + 20 * FP, n.run.py);
@@ -271,12 +271,13 @@ fn check_collision() {
     g.run.iframes = 0;
     spawn_foe(g, GNAT, g.run.px, g.run.py);
     step(g, termcade::Input { .. });
-    assert(g.run.hp == 96 && g.run.iframes > 40 && g.run.killer == GNAT);
+    let full = g.run.max_hp;
+    assert(g.run.hp == full - 4 && g.run.iframes > 40 && g.run.killer == GNAT);
     // Invulnerability frames absorb the next hits.
     for _ in 20 { step(g, termcade::Input { .. }); }
-    assert(g.run.hp == 96);
-    for _ in 40 { step(g, termcade::Input { .. }); }
-    assert(g.run.hp < 96);
+    assert(g.run.hp == full - 4);
+    for _ in 70 { step(g, termcade::Input { .. }); }
+    assert(g.run.hp < full - 4);
     // A bolt kills a foe, counts the kill and drops a shard.
     var b = quiet();
     spawn_foe(b, GNAT, b.run.px + 30 * FP, b.run.py);
@@ -298,12 +299,12 @@ fn check_collision() {
     s.run.iframes = 0;
     spawn_spit(s, s.run.px, s.run.py, 0, 0, 7);
     step(s, termcade::Input { .. });
-    assert(s.run.hp == 93 && s.run.killer == 7 && emden::count(s.world.stores.spit) == 0);
+    assert(s.run.hp == s.run.max_hp - 7 && s.run.killer == 7 && emden::count(s.world.stores.spit) == 0);
     var v = quiet();
     for k: i32 in 12 { spawn_spit(v, v.run.px + 24 * FP + (k - 6) * 2 * FP, v.run.py + 8 * FP, 0, 0, 7); }
     step(v, input_of(termcade::bit(termcade::Button.A), 0));
     for _ in 14 { step(v, input_of(0, 0)); }
-    assert(emden::count(v.world.stores.spit) == 0 && v.run.hp == 100);
+    assert(emden::count(v.world.stores.spit) == 0 && v.run.hp == v.run.max_hp);
     // Splitters leave buds, and kills near mines trigger them.
     var sp = quiet();
     spawn_foe(sp, SPORE, sp.run.px + 40 * FP, sp.run.py);
@@ -388,7 +389,7 @@ fn check_xp_and_upgrades() {
     // Stat upgrades have effects: Vigor raises health.
     var v = quiet();
     apply_upgrade(v, U_VIGOR);
-    assert(v.run.max_hp == 125 && v.run.hp == 125);
+    assert(v.run.max_hp == 120 + 25 && v.run.hp == 120 + 25);
     // Weapon and stat slots are limited and maxed items are not offered.
     var s = quiet();
     s.run.lv[0] = 1;
@@ -441,7 +442,7 @@ fn check_spawn_curve() {
     idle(g, 50);
     assert(foe_count(g) == 0);
     idle(g, 1200);
-    assert(foe_count(g) > 20 && foe_count(g) < 400);
+    assert(foe_count(g) > 10 && foe_count(g) < 120);
     // A warden at 1:40 and the Crown at 9:00.
     var w = quiet();
     w.run.ticks = ELITE_AT[0] * 60 - 1;
@@ -461,6 +462,36 @@ fn check_spawn_curve() {
     s.run.ticks = SURGES[0] * 60 - 151;
     step(s, termcade::Input { .. });
     assert(s.run.banner_id == 1);
+}
+
+// The balance pass: a gentle first minutes, forgiving damage and a late swarm that keeps coming.
+// A competent run (the kiting bot) should survive the early game on every seed, and the late
+// director should be able to fill the arena toward a thousand foes.
+fn check_balance() {
+    assert(gnat_rate(30) <= 6 && gnat_rate(60) <= 12 && gnat_rate(540) >= 450);
+    assert(want_gnats(60) <= 100 && want_gnats(180) <= 400 && want_gnats(330) == 1020);
+    assert(want_rams(60) == 0 && want_spores(90) == 0 && want_spitters(120) == 0);
+    // Damage grows with the clock by at most a quarter.
+    var late = quiet();
+    late.run.god = false;
+    late.run.ticks = 540 * TICKS_PER_SECOND;
+    late.run.iframes = 0;
+    hurt(late, 10, RAM);
+    assert(late.run.hp == late.run.max_hp - 12);
+    // The bot lives past the first warden on several seeds, with health to spare.
+    for seed: u64 in 1..4 {
+        var g = create(seed * 13, 1);
+        var presses: Press[>..] = [];
+        autoplay(g, 12000, presses);
+        assert(g.run.phase != Phase.Dead && g.run.ticks >= 7000 && g.run.level >= 12);
+    }
+    // Late in the run the director can pack the arena: with nobody killing, 8 minutes in the
+    // swarm is above 900 foes and dense but under the entity caps.
+    var packed = quiet();
+    packed.run.ticks = 400 * TICKS_PER_SECOND;
+    packed.run.elites = 2;
+    idle(packed, 2400);
+    assert(total_foes(packed) > 900 && emden::entity_count(packed.world) <= MAX_ENT);
 }
 
 fn check_win_and_loss() {
@@ -495,7 +526,7 @@ fn check_win_and_loss() {
     assert(d.run.phase == Phase.Dead);
     for _ in 70 { step(d, termcade::Input { .. }); }
     step(d, input_of(termcade::bit(termcade::Button.Start), 0));
-    assert(d.run.phase == Phase.Playing && d.run.hp == 100 && d.run.retries == 1 && d.run.kills == 0 && foe_count(d) == 0);
+    assert(d.run.phase == Phase.Playing && d.run.hp == 120 && d.run.retries == 1 && d.run.kills == 0 && foe_count(d) == 0);
     assert(!result(d).complete);
 }
 
@@ -544,7 +575,7 @@ fn check_determinism() {
 fn check_fixture(record: const u8[:]) {
     var game = create(42, 1);
     var presses: Press[>..] = [];
-    autoplay(game, 40000, presses);
+    autoplay(game, 40000, presses, false, RETIRE_AT);
     assert(game.run.phase == Phase.Dead || game.run.phase == Phase.Won);
     var encoded: u8[>..] = [];
     encoded.append(FIXTURE_HEADER);
@@ -626,7 +657,7 @@ fn checks() {
         var game = create(seed, 1);
         var presses: Press[>..] = [];
         let start = clock_ns();
-        autoplay(game, 36000, presses, true);
+        autoplay(game, 80000, presses, true);
         let r .= game.run;
         print("ticks ", r.ticks, " phase ", r.phase, " level ", r.level, " kills ", r.kills, " hp ", r.hp, " killer ", KILLERS[r.killer],
             " peak foes ", r.peak, " elites ", r.elites, " boss dead ", r.boss_dead, " ms ", (clock_ns() - start) / 1000000);
@@ -644,6 +675,7 @@ fn checks() {
     check_xp_and_upgrades();
     check_evolution();
     check_spawn_curve();
+    check_balance();
     check_win_and_loss();
     check_entity_limits();
     check_rendering();

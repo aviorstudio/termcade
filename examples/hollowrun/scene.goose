@@ -70,6 +70,8 @@ fn frect(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i6
 // A one device pixel wide vertical span between fixed point screen y values, edges blended.
 fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, y0: i64, y1: i64, p: loon::Pixel) {
     let s = c.scale as i64;
+    // The canvas origin (shake, or the Library card) shifts every column.
+    let col = (dcol + c.dx * s) as i32;
     let b0 = (max(y0, v.top * U) + c.dy * U) * s;
     let b1 = (min(y1, (v.top + v.h) * U) + c.dy * U) * s;
     if b1 <= b0 { return; }
@@ -77,12 +79,12 @@ fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, y0: i64, y1: i64, p: l
     let iy1 = b1 / 1024;
     let a = p.alpha as i64;
     if iy1 <= iy0 {
-        termcade::fill_device(c, dcol as i32, (b0 / 1024) as i32, 1, 1, lit(p, a * (b1 - b0) / 1024));
+        termcade::fill_device(c, col, (b0 / 1024) as i32, 1, 1, lit(p, a * (b1 - b0) / 1024));
         return;
     }
-    termcade::fill_device(c, dcol as i32, iy0 as i32, 1, (iy1 - iy0) as i32, p);
-    if iy0 * 1024 > b0 { termcade::fill_device(c, dcol as i32, (iy0 - 1) as i32, 1, 1, lit(p, a * (iy0 * 1024 - b0) / 1024)); }
-    if b1 > iy1 * 1024 { termcade::fill_device(c, dcol as i32, iy1 as i32, 1, 1, lit(p, a * (b1 - iy1 * 1024) / 1024)); }
+    termcade::fill_device(c, col, iy0 as i32, 1, (iy1 - iy0) as i32, p);
+    if iy0 * 1024 > b0 { termcade::fill_device(c, col, (iy0 - 1) as i32, 1, 1, lit(p, a * (iy0 * 1024 - b0) / 1024)); }
+    if b1 > iy1 * 1024 { termcade::fill_device(c, col, iy1 as i32, 1, 1, lit(p, a * (b1 - iy1 * 1024) / 1024)); }
 }
 
 // Filled disc with blended edges, built from device row slices.

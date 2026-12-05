@@ -146,6 +146,25 @@ def score_file(data, game, value, mode=''):
     (folder / str(value)).write_text('Termcade local high score\n')
 
 
+# Library order: name, one-line summary, status line text once the game is open.
+LIBRARY = [
+    ('Downstack', 'Falling-block puzzle', 'Downstack  Score 0'),
+    ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
+    ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
+    ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
+    ('Gloamdeep', 'Turn-based dungeon crawl', 'Gloamdeep  Score 0'),
+]
+
+
+def choose(arcade, index):
+    """Move from the first Library entry to `index` with Down only, so it is deterministic."""
+    for _ in range(index):
+        arcade.send(b'\x1b[B')
+    name, summary, _ = LIBRARY[index]
+    arcade.contains(f'› {name}')
+    arcade.contains(summary)
+
+
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
 class Journeys(unittest.TestCase):
     def test_bundled_library(self):
@@ -157,13 +176,17 @@ class Journeys(unittest.TestCase):
             arcade.contains('Best Marathon')
             arcade.contains('Best Sprint')
             arcade.contains('1:10.51')
+            # Every game is listed, Down walks the list in order and Up wraps to the last entry.
+            for name, _, _ in LIBRARY:
+                arcade.contains(name)
+            for index in range(1, len(LIBRARY)):
+                arcade.send(b'\x1b[B')
+                arcade.contains(f'› {LIBRARY[index][0]}')
+                arcade.contains(LIBRARY[index][1])
             arcade.send(b'\x1b[B')
-            arcade.contains('› Glyphstorm')
-            arcade.contains('Typing defense')
+            arcade.contains('› Downstack')
             arcade.send(b'\x1b[A')
-            arcade.contains('› Hollowrun')
-            arcade.send(b'\x1b[A')
-            arcade.contains('› Cinderwake')
+            arcade.contains(f'› {LIBRARY[-1][0]}')
             arcade.send(b'\x1b[B')
             arcade.contains('› Downstack')
             arcade.send(b'\r')
@@ -189,8 +212,7 @@ class Journeys(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='termcade-typing-') as data, Arcade(data_dir=data) as arcade:
             score_file(data, 'glyphstorm', 4321)
             arcade.contains('Library')
-            arcade.send(b'\x1b[B')
-            arcade.contains('› Glyphstorm')
+            choose(arcade, 1)
             arcade.contains('Best Score')
             arcade.contains('4321')
             arcade.send(b'\r')
@@ -217,9 +239,7 @@ class Journeys(unittest.TestCase):
     def test_hollowrun_from_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-cave-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
-            arcade.send(b'\x1b[B')
-            arcade.contains('› Hollowrun')
-            arcade.contains('Cave flyer')
+            choose(arcade, 2)
             arcade.send(b'\r')
             arcade.contains('Hollowrun  Score 0')
             arcade.contains('CAVE FLYER')
@@ -236,12 +256,10 @@ class Journeys(unittest.TestCase):
     def test_cinderwake_from_the_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-swarm-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
-            arcade.send(b'\x1b[B')
-            arcade.contains('› Cinderwake')
-            arcade.contains('Swarm survival')
+            choose(arcade, 3)
             arcade.send(b'\r')
             arcade.contains('Cinderwake  Score')
-            arcade.contains('HP 100/100')
+            arcade.contains('HP 120/120')
             arcade.contains('KILLS 0')
             # Held keys without releases keep the ember moving; the clock keeps running.
             for _ in range(12):
@@ -263,19 +281,18 @@ class Journeys(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='termcade-swarm-scale-') as data:
             with Arcade('dev', 'play', ROOT / 'examples/cinderwake', columns=160, rows=48, data_dir=data) as arcade:
                 arcade.contains('Cinderwake  Score')
-                arcade.contains('/100')
+                arcade.contains('/120')
                 arcade.contains('KILLS')
                 # The right-aligned kill counter sits at twice the 1x column once the layout is doubled.
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
 
-
     def test_gloamdeep_plays_from_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-gloamdeep-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
-            arcade.send(b'\x1b[A')
-            arcade.contains('› Gloamdeep')
+            choose(arcade, 4)
+            arcade.contains('Best Descent')
             arcade.send(b'\r')
             arcade.contains('Gloamdeep  Score 0')
             arcade.contains('DESCENT')
@@ -287,6 +304,34 @@ class Journeys(unittest.TestCase):
             arcade.contains('EQUIPPED')
             arcade.send(b'\x03')
             arcade.restored()
+
+    def test_every_game_opens_and_returns(self):
+        # One session walks the Library: open each game, see its status line, pause, and come back.
+        with tempfile.TemporaryDirectory(prefix='termcade-all-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            for index, (name, summary, status) in enumerate(LIBRARY):
+                if index:
+                    arcade.send(b'\x1b[B')
+                arcade.contains(f'› {name}')
+                arcade.contains(summary)
+                arcade.send(b'\r')
+                arcade.contains(status)
+                arcade.send(b'\x1b')
+                arcade.contains('Paused')
+                arcade.send(b'\x1b')
+                arcade.contains(f'› {name}')
+                arcade.contains('Enter Play')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_large_library_lists_every_game(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-large-') as data:
+            with Arcade(columns=160, rows=48, data_dir=data) as arcade:
+                for name, _, _ in LIBRARY:
+                    arcade.contains(name)
+                arcade.contains('CONTROLS')
+                arcade.send(b'\x03')
+                arcade.restored()
 
     def test_library_preserves_queued_keys(self):
         with tempfile.TemporaryDirectory(prefix='termcade-input-') as data, Arcade(data_dir=data) as arcade:

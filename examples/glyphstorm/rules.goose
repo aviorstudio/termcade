@@ -151,8 +151,9 @@ fn hull_damage(kind: Kind) -> i32 {
     return match kind { Tank => 2, Gunner => 2, Boss => 4, Power => 0, _ => 1 };
 }
 
+// Fall speed grows 6% of the base per wave for 24 waves.
 fn speed_of(core: const Core&, kind: Kind) -> i32 {
-    return base_speed(kind) * (100 + min(core.wave - 1, 24) * 9) / 100;
+    return base_speed(kind) * (100 + min(core.wave - 1, 24) * 6) / 100;
 }
 
 fn shielded_up(e: const Enemy&) -> bool { return e.shield > 0 && e.typed < e.shield; }
@@ -214,12 +215,14 @@ fn pick_word(core: Core&, length: i32, mask: u32) -> const u8[:] {
     return pick;
 }
 
+// Spawn weights per kind: Scout, Drifter, Tank, Splitter, Shielded, Gunner. Each new kind arrives
+// in small numbers. Gunners wait for wave 7: their bolts need the lock dropped with Tab.
 fn weight_row(wave: i32) -> i32[6] {
-    // Scout, Drifter, Tank, Splitter, Shielded, Gunner.
     if wave <= 1 { return [40, 60, 0, 0, 0, 0]; }
-    if wave == 2 { return [30, 40, 15, 0, 15, 0]; }
-    if wave == 3 { return [25, 30, 15, 15, 15, 0]; }
-    if wave <= 5 { return [20, 25, 15, 15, 15, 10]; }
+    if wave == 2 { return [35, 45, 10, 0, 10, 0]; }
+    if wave == 3 { return [30, 35, 12, 12, 11, 0]; }
+    if wave <= 6 { return [25, 30, 15, 15, 15, 0]; }
+    if wave == 7 { return [20, 25, 15, 15, 15, 10]; }
     return [15, 20, 15, 15, 20, 15];
 }
 
@@ -237,9 +240,9 @@ fn roll_kind(core: Core&) -> Kind {
     return Kind.Drifter;
 }
 
-fn word_length_for(core: Core&, kind: Kind) -> i32 {
-    let w = core.wave;
-    let jitter = termcade::below(core.rng, 2);
+fn word_length_for(core: Core&, kind: Kind) -> i32 { return word_length(core.wave, kind, termcade::below(core.rng, 2)); }
+
+fn word_length(w: i32, kind: Kind, jitter: i32) -> i32 {
     return match kind {
         Scout => 3 + (if w >= 4 { 1 } else { jitter }),
         Drifter => min(7, 4 + (w - 1) / 3 + jitter),
@@ -344,7 +347,8 @@ fn call_escort(core: Core&) {
     spawn_enemy(core, Kind.Scout, lane_x(lane), (TOP + 4) * ONE);
 }
 
-fn spawn_interval(wave: i32) -> i32 { return max(32, 170 - 12 * wave); }
+// Ticks between spawns. Wave 1 is 3.4 s apart and the floor of 40 ticks is reached at wave 25.
+fn spawn_interval(wave: i32) -> i32 { return max(40, 210 - 7 * wave); }
 fn wave_quota(wave: i32) -> i32 { return min(30, 7 + 2 * wave); }
 
 fn begin_wave(core: Core&) {
@@ -365,6 +369,25 @@ fn begin_wave(core: Core&) {
     core.w_bonus = 0;
     for i in MAX_ENEMIES { core.enemies[i].alive = false; }
     emit(core, Ev.WaveStart, 40, 20, core.wave);
+}
+
+// The typing speed that keeps up with a wave, in words per minute (five letters per word):
+// the letters in an average spawn per average spawn interval, plus 25% for locking on, shield
+// prefixes, power words, bolts and the boss phrase. Used to tune the curve, never in play.
+// Wave 1 asks for about 20 WPM, wave 5 about 35, wave 10 about 55 and wave 17 about 115.
+fn demand_wpm(wave: i32) -> i32 {
+    let row = weight_row(wave);
+    var total:   i32 = 0;
+    var letters: i32 = 0;
+    for k in 6 {
+        total += row[k];
+        let kind:   Kind = match k { 0 => Kind.Scout, 1 => Kind.Drifter, 2 => Kind.Tank, 3 => Kind.Splitter, 4 => Kind.Shielded, _ => Kind.Gunner };
+        let prefix: i32  = if kind == Kind.Shielded { (if wave >= 6 { 3 } else { 2 }) } else { 0 };
+        letters += row[k] * (word_length(wave, kind, 0) + word_length(wave, kind, 1) + 2 * prefix);
+    }
+    // `letters / total` is twice the mean word length.
+    let interval = spawn_interval(wave) + 10;
+    return letters * 720 * 125 / (total * 2 * 100 * interval);
 }
 
 fn wave_wpm(core: const Core&) -> i32 {

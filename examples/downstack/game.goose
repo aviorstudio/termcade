@@ -212,10 +212,12 @@ fn ghost_block(c: termcade::Canvas&, x: i32, y: i32, color: u32) {
     termcade::outline(c, x, y, BLOCK, BLOCK, termcade::rgba(color, 150));
 }
 
+// Cosmetic noise only. The mixing is unsigned so the multiplications wrap on purpose
+// (signed overflow aborts under `goose run --debug`).
 fn hash(a: i64) -> i64 {
-    var h = a * 2654435761 + 40503;
+    var h = (a as u64) * 2654435761 + 40503;
     h = (h ^ (h >> 13)) * 1274126177;
-    return (h ^ (h >> 16)) & 0x7fffffff;
+    return ((h ^ (h >> 16)) & 0x7fffffff) as i64;
 }
 
 fn backdrop(c: termcade::Canvas&, tick: i64, ms: i64) {

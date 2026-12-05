@@ -73,12 +73,12 @@ struct Kind { hp: i32, speed: i32, radius: i32, damage: i32, xp: i32, size: i32 
 // Per kind stats: speed in 1/64 pixel per tick, radius in 1/64 pixel, size in drawn pixels.
 let KINDS: Kind[7] = [
     Kind { hp: 3, speed: 27, radius: 80, damage: 4, xp: 1, size: 2 },
-    Kind { hp: 16, speed: 19, radius: 150, damage: 14, xp: 4, size: 4 },
+    Kind { hp: 16, speed: 19, radius: 150, damage: 11, xp: 4, size: 4 },
     Kind { hp: 22, speed: 13, radius: 170, damage: 8, xp: 3, size: 5 },
     Kind { hp: 4, speed: 31, radius: 100, damage: 4, xp: 1, size: 3 },
     Kind { hp: 11, speed: 17, radius: 130, damage: 6, xp: 5, size: 4 },
     Kind { hp: 300, speed: 13, radius: 330, damage: 20, xp: 80, size: 10 },
-    Kind { hp: 5000, speed: 9, radius: 580, damage: 28, xp: 400, size: 18 },
+    Kind { hp: 2400, speed: 9, radius: 580, damage: 28, xp: 400, size: 18 },
 ];
 
 const PLAYER_R: i32 = 118;
@@ -156,8 +156,8 @@ struct Run {
     face_y:  i32  = 0,
     drive_x: i32  = 0,
     drive_y: i32  = 0,
-    hp:      i32  = 100,
-    max_hp:  i32  = 100,
+    hp:      i32  = 120,
+    max_hp:  i32  = 120,
     iframes: i32  = 0,
     hurt:    i32  = 0,
     dash_t:  i32  = 0,
@@ -231,7 +231,7 @@ fn stores() -> Stores {
 fn has(game: const Game&, id: i32) -> bool { return game.run.lv[id] > 0; }
 
 // Level-ups needed: xp to go from `level` to `level + 1`.
-fn xp_need(level: i32) -> i32 { return (8 + 6 * level + level * level / 3 + level * level * level / 40) * 17 / 10; }
+fn xp_need(level: i32) -> i32 { return (8 + 6 * level + level * level / 3 + level * level * level / 40) * 14 / 10; }
 
 fn seconds(game: const Game&) -> i32 { return game.run.ticks / TICKS_PER_SECOND; }
 

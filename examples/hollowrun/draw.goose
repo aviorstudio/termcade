@@ -85,31 +85,42 @@ fn hud(c: termcade::Canvas&, game: const Game&) {
     termcade::fill_rect(c, 0, 0, w, 7, termcade::rgb(0x070a14));
     termcade::fill_rect(c, 0, 7, w, 1, termcade::rgb(0x1d2748));
     let dim: u32 = 0x8a93c8;
-    termcade::label(c, 2, 0, "DISTANCE M", label_style(dim));
-    digits(c, 2, 2, str(meters(core)), 0xf4f6ff);
-    termcade::label(c, 24, 0, "SCORE", label_style(dim));
-    digits(c, 24, 2, str(game.shown), 0xffd166);
-    termcade::label(c, 49, 0, "GEMS", label_style(dim));
-    digits(c, 49, 2, str(core.gems), 0xffe9a0);
+    // Each value starts at its usual column but is pushed right by the one before it, so
+    // long numbers never touch their neighbour (a label is as wide as its letters at 1x).
     let mult = mult_of(core);
-    termcade::label(c, 58, 0, "GRAZE", label_style(dim));
     let lit_mult: u32 = if termcade::tween_active(game.flash_mult) { 0xffffff } else if mult > 1 { 0x7ff5e0 } else { 0x5a6490 };
-    digits(c, 58, 2, str("x", mult), lit_mult);
+    // Capped so the widest possible row (5, 6 and 2 digits) still fits left of the fuel bars.
+    let distance = str(min(meters(core), 99999));
+    let score = str(min(game.shown, 999999));
+    let gems = str(min(core.gems, 99));
+    let grazing = str("x", mult);
+    var x: i32 = 2;
+    termcade::label(c, x, 0, "DISTANCE M", label_style(dim));
+    digits(c, x, 2, distance, 0xf4f6ff);
+    x = max(24, x + max(10, termcade::text_width_px(distance)) + 3);
+    termcade::label(c, x, 0, "SCORE", label_style(dim));
+    digits(c, x, 2, score, 0xffd166);
+    x = max(49, x + max(5, termcade::text_width_px(score)) + 3);
+    termcade::label(c, x, 0, "GEMS", label_style(dim));
+    digits(c, x, 2, gems, 0xffe9a0);
+    let graze_x = max(58, x + max(4, termcade::text_width_px(gems)) + 3);
+    termcade::label(c, graze_x, 0, "GRAZE", label_style(dim));
+    digits(c, graze_x, 2, grazing, lit_mult);
     if core.chain > 0 {
-        termcade::fill_rect(c, 58, 6, 7, 1, termcade::rgb(0x1d2748));
-        termcade::fill_rect(c, 58, 6, (core.chain_timer * 7 / CHAIN_TICKS) as i32 + 1, 1, termcade::rgb(0x7ff5e0));
+        termcade::fill_rect(c, graze_x, 6, 7, 1, termcade::rgb(0x1d2748));
+        termcade::fill_rect(c, graze_x, 6, (core.chain_timer * 7 / CHAIN_TICKS) as i32 + 1, 1, termcade::rgb(0x7ff5e0));
     }
     // Fuel and dash.
     let low = core.fuel < FUEL_MAX / 5;
     let flash = low && (game.low_fuel / 8) % 2 == 0;
-    termcade::label(c, 67, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
-    termcade::fill_rect(c, 67, 2, 11, 2, termcade::rgb(0x1d2748));
-    let fill = (core.fuel * 11 / FUEL_MAX) as i32;
-    termcade::fill_rect(c, 67, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
+    termcade::label(c, 68, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
+    termcade::fill_rect(c, 68, 2, 10, 2, termcade::rgb(0x1d2748));
+    let fill = (core.fuel * 10 / FUEL_MAX) as i32;
+    termcade::fill_rect(c, 68, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
     let ready = core.dash_cd == 0;
-    termcade::label(c, 67, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
-    termcade::fill_rect(c, 67, 6, 11, 1, termcade::rgb(0x1d2748));
-    termcade::fill_rect(c, 67, 6, if ready { 11 } else { ((DASH_COOLDOWN - core.dash_cd) * 11 / DASH_COOLDOWN) as i32 },
+    termcade::label(c, 68, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
+    termcade::fill_rect(c, 68, 6, 10, 1, termcade::rgb(0x1d2748));
+    termcade::fill_rect(c, 68, 6, if ready { 10 } else { ((DASH_COOLDOWN - core.dash_cd) * 10 / DASH_COOLDOWN) as i32 },
         1, termcade::rgb(if ready { 0x7ff5e0 } else { 0x3a6a80 }));
 }
 

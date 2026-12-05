@@ -13,7 +13,11 @@ import std;
 // walk into, with a pull toward shards, and plays the winner with the same inputs a person sends.
 // `termcade::replay` plays its output back, so it also builds and checks the replay fixture.
 
-const FIXTURE_HEADER = "# Run played by examples/cinderwake/autoplay.goose: kites the swarm and takes upgrades.\n";
+const FIXTURE_HEADER = "# Run played by examples/cinderwake/autoplay.goose: kites the swarm for two minutes, takes upgrades, then stands still.\n";
+
+// The replay fixture is the first two minutes of play (a warden arrives at 1:40) and then the
+// bot retires: it keeps picking upgrades but stops moving until the swarm ends the run.
+const RETIRE_AT: i32 = 7200;
 
 // One tick of bot output: held buttons and an optional typed character.
 struct Press { mask: u32, key: u8 }
@@ -98,7 +102,7 @@ fn upgrade_rank(id: i32) -> i32 {
 
 struct Bot { heading: i32 = 8, since: i32 = 0 }
 
-fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
+fn think_bot(g: const Game&, bot: Bot&, previous: u32, retire_at: i32 = 0) -> Press {
     let r .= g.run;
     if r.phase == Phase.Choosing {
         if r.lock > 0 { return Press { mask: 0, key: 0 }; }
@@ -111,6 +115,7 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
         return Press { mask: 0, key: ('1' + best) as! u8 };
     }
     if r.phase != Phase.Playing { return Press { mask: 0, key: 0 }; }
+    if retire_at > 0 && r.ticks >= retire_at { return Press { mask: 0, key: 0 }; }
     bot.since++;
     var mask = previous & (termcade::bit(termcade::Button.Left) | termcade::bit(termcade::Button.Right)
         | termcade::bit(termcade::Button.Up) | termcade::bit(termcade::Button.Down));
@@ -127,6 +132,14 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
                 seen++;
             }
         }
+        // Once the Crown is out, fight at medium range so the weapons reach it.
+        var crown = false;
+        var crown_x: i32 = 0;
+        var crown_y: i32 = 0;
+        for j in count {
+            let m .= r.mobs[j];
+            if !m.dead && m.f.kind == CROWN { crown = true; crown_x = m.b.x; crown_y = m.b.y; }
+        }
         var best:    i32 = 1000000000;
         var heading: i32 = 8;
         for h: i32 in 9 {
@@ -136,6 +149,7 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
             let y:     i32 = clamp(r.py + DY[h] * speed * diag / 256, 0, WORLD_UH);
             var score = danger(g, x, y, chargers[..]) * 4;
             if found { score += hypot(tx - x, ty - y) / 24; }
+            if crown { score += abs(hypot(crown_x - x, crown_y - y) - 36 * FP) / 10; }
             if h == bot.heading { score -= 6; }
             // Stay out of the corners and lean toward the middle of the arena.
             score += hypot(WORLD_UW / 2 - x, WORLD_UH / 2 - y) / 40;
@@ -153,13 +167,13 @@ fn think_bot(g: const Game&, bot: Bot&, previous: u32) -> Press {
 }
 
 // Play `limit` ticks (or until the run ends) from a fresh game. `presses` records every tick.
-fn autoplay(g: Game&, limit: i32, presses: Press[>..]&, trace: bool = false) {
+fn autoplay(g: Game&, limit: i32, presses: Press[>..]&, trace: bool = false, retire_at: i32 = 0) {
     var bot = Bot { .. };
     var previous: u32 = 0;
     for _ in limit {
         if g.run.phase == Phase.Dead || g.run.phase == Phase.Won { break; }
         // The grid is only valid after a tick has run; the bot reads the previous tick's state.
-        let press = think_bot(g, bot, previous);
+        let press = think_bot(g, bot, previous, retire_at);
         var input = termcade::Input { .. };
         if press.key != 0 { termcade::type_char(input, press.key); }
         input = termcade::tick_input(press.mask, previous, input);

@@ -24,6 +24,7 @@ fn main() {
     check_powers();
     check_spawning();
     check_wave_progression();
+    check_difficulty_curve();
     check_hit_stop_keeps_keys();
     check_presentation_events();
     check_determinism_and_fixture();
@@ -481,6 +482,34 @@ fn check_wave_progression() {
     }
     assert(summaries == 3 && game.core.wave == 4 && game.core.phase == glyphstorm::Phase.Over);
     assert(game.core.bosses >= 3 && game.core.misses == 2 && game.core.best_streak > 20);
+}
+
+// The curve is tuned for a ~40 WPM typist early and a ~100 WPM typist late: the typing speed a
+// wave asks for rises smoothly from about 17 WPM, gunners wait for wave 7, and steady typists
+// of those speeds get as far as the curve promises.
+fn check_difficulty_curve() {
+    var last = glyphstorm::demand_wpm(1);
+    for wave: i32 in 2..41 {
+        let need = glyphstorm::demand_wpm(wave);
+        assert(need >= last && need <= last + 20);
+        last = need;
+    }
+    assert(glyphstorm::demand_wpm(1) <= 20 && glyphstorm::demand_wpm(3) <= 25 && glyphstorm::demand_wpm(5) <= 32);
+    assert(glyphstorm::demand_wpm(10) >= 40 && glyphstorm::demand_wpm(10) <= 55 && glyphstorm::demand_wpm(25) >= 100);
+    for wave: i32 in 1..7 { assert(glyphstorm::weight_row(wave)[5] == 0); }
+    assert(glyphstorm::weight_row(7)[5] > 0);
+    assert(glyphstorm::spawn_interval(1) >= 200 && glyphstorm::spawn_interval(25) == 40 && glyphstorm::spawn_interval(60) == 40);
+    // A steady 40 WPM typist (a letter every 18 ticks) clears the first four waves with a full base (see the autoplay trace) and
+    // falls around wave 8 or 9; a steady 100 WPM typist (every 7 ticks) lasts past wave 20.
+    for pace in [18, 7] {
+        var game = glyphstorm::create(42, 1);
+        var masks: u32[>..] = [];
+        var keys:  u8[>..]  = [];
+        glyphstorm::autoplay(game, 99, 400000, masks, keys, pace as i32);
+        let wave = game.core.wave;
+        assert(game.core.phase == glyphstorm::Phase.Over);
+        if pace == 18 { assert(wave >= 7 && wave <= 12); } else { assert(wave >= 20); }
+    }
 }
 
 fn check_hit_stop_keeps_keys() {

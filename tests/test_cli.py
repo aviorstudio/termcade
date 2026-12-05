@@ -54,7 +54,7 @@ class Workflows(unittest.TestCase):
             self.assertIn('Unrecognized replay input at byte 4', invalid.stderr)
 
     def test_examples(self):
-        examples = [('starter', 6, 'yes'), ('downstack', 1890, 'yes'), ('glyphstorm', 15677, 'yes'), ('hollowrun', 994, 'yes'), ('cinderwake', 38928, 'yes'), ('gloamdeep', 1268, 'yes')]
+        examples = [('starter', 6, 'yes'), ('downstack', 1890, 'yes'), ('glyphstorm', 17993, 'yes'), ('hollowrun', 994, 'yes'), ('cinderwake', 9800, 'yes'), ('gloamdeep', 1268, 'yes')]
         for name, score, complete in examples:
             with self.subTest(name=name):
                 checked = termcade('dev', 'check', ROOT / 'examples' / name)

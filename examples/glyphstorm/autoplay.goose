@@ -14,7 +14,7 @@ const FIXTURE_HEADER = "# Played by examples/glyphstorm/autoplay.goose: three wa
 
 struct Bot { previous: u32 = 0, wait: i32 = 0, typed: i32 = 0 }
 
-// The letter to type next, or 0. Prefers a bolt, then the lowest enemy, and only picks a
+// The letter to type next, or 0. Prefers a bolt, then the enemy that lands soonest, and only picks a
 // letter that really locks the enemy it means.
 fn bot_pick(core: const Core&) -> u8 {
     if core.target >= 0 && core.enemies[core.target].alive { return next_char(core.enemies[core.target]); }
@@ -23,7 +23,8 @@ fn bot_pick(core: const Core&) -> u8 {
     for i in MAX_ENEMIES {
         let e = core.enemies[i];
         if !e.alive || e.typed >= e.len { continue; }
-        var score: i64 = e.y;
+        // Closest to landing first: a fast scout high up can beat a slow tank that is lower.
+        var score: i64 = 100000 - (BASE_LINE * ONE - e.y) / max(1, speed_of(core, e.kind));
         if e.kind == Kind.Bolt { score += 1000000; }
         if e.kind == Kind.Power { score += 6 * ONE; }
         if find_target(core, next_char(e)) != i as i32 { continue; }
@@ -31,6 +32,13 @@ fn bot_pick(core: const Core&) -> u8 {
     }
     if best < 0 { return 0; }
     return next_char(core.enemies[best]);
+}
+
+// A bolt is falling while the lock is on something else.
+fn bolt_waiting(core: const Core&) -> bool {
+    if core.target < 0 || core.enemies[core.target].kind == Kind.Bolt { return false; }
+    for i in MAX_ENEMIES { if core.enemies[i].alive && core.enemies[i].kind == Kind.Bolt && core.enemies[i].typed == 0 { return true; } }
+    return false;
 }
 
 // A key that is certain to miss right now.
@@ -55,7 +63,9 @@ fn feed(game: Game&, bot: Bot&, mask: u32, key: u8, masks: u32[>..]&, keys: u8[>
 }
 
 // One tick of the typist.
-fn bot_tick(game: Game&, bot: Bot&, spins: i32, waves: i32, masks: u32[>..]&, keys: u8[>..]&) {
+// With `pace` set the typist is a steadier human: one letter every `pace` ticks give or take two
+// (18 is about 40 WPM, 7 about 100), and it presses Tab to drop a word for an incoming bolt.
+fn bot_tick(game: Game&, bot: Bot&, spins: i32, waves: i32, masks: u32[>..]&, keys: u8[>..]&, pace: i32 = 0) {
     let core = game.core;
     var mask: u32 = 0;
     var key:  u8  = 0;
@@ -65,11 +75,12 @@ fn bot_tick(game: Game&, bot: Bot&, spins: i32, waves: i32, masks: u32[>..]&, ke
         if bot.wait > 0 { bot.wait--; }
         else {
             key = bot_pick(core);
+            if pace > 0 && bolt_waiting(core) { key = KEY_TAB; }
             if key != 0 {
                 bot.typed++;
-                if bot.typed == 40 || bot.typed == 130 { key = wrong_key(core); }
+                if pace == 0 && (bot.typed == 40 || bot.typed == 130) { key = wrong_key(core); }
                 if key == ' ' { mask = termcade::bit(termcade::Button.A); key = 0; }
-                bot.wait = 4 + (bot.typed * 5 + spins) % 4;
+                bot.wait = if pace > 0 { max(1, pace - 2 + (bot.typed * 5 + spins) % 5) } else { 4 + (bot.typed * 5 + spins) % 4 };
             }
         }
     }
@@ -77,12 +88,17 @@ fn bot_tick(game: Game&, bot: Bot&, spins: i32, waves: i32, masks: u32[>..]&, ke
 }
 
 // Plays from the title screen. `waves` is how many waves the typist clears before walking away.
-fn autoplay(game: Game&, waves: i32, limit: i32, masks: u32[>..]&, keys: u8[>..]&) {
+fn autoplay(game: Game&, waves: i32, limit: i32, masks: u32[>..]&, keys: u8[>..]&, pace: i32 = 0, trace: bool = false) {
     var bot = Bot { .. };
     var spins: i32 = 0;
+    var seen:  i32 = 0;
     while spins < limit && game.core.phase != Phase.Over {
         spins++;
-        bot_tick(game, bot, spins, waves, masks, keys);
+        if trace && game.core.wave != seen && game.core.phase == Phase.Fighting {
+            seen = game.core.wave;
+            print("wave ", seen, " hull ", game.core.hull, " wpm ", wave_wpm(game.core), " demand ", demand_wpm(seen));
+        }
+        bot_tick(game, bot, spins, waves, masks, keys, pace);
     }
 }
 

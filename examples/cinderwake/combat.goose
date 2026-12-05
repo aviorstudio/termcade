@@ -18,7 +18,7 @@ fn aim(dx: i32, dy: i32, speed: i32) -> i32, i32 {
     return dx * speed / d, dy * speed / d;
 }
 
-fn dmg_scale(g: const Game&, base: i32) -> i32 { return base * (100 + 15 * g.run.lv[U_MIGHT]) / 100; }
+fn dmg_scale(g: const Game&, base: i32) -> i32 { return base * (100 + 15 * g.run.lv[U_MIGHT] + 2 * min(g.run.level, 40)) / 100; }
 
 fn burst(g: Game&, x: i32, y: i32, count: i32, color: u32, color2: u32, speed: f64, life: i32) {
     if termcade::fx_particle_count(g.fx) > 1800 { return; }
@@ -105,10 +105,10 @@ fn blast(g: Game&, x: i32, y: i32, radius: i32, damage: i32, knock: i32) {
 fn hurt(g: Game&, damage: i32, source: i32) {
     let r .= g.run;
     if r.iframes > 0 || r.dash_t > 0 || r.phase != Phase.Playing { return; }
-    let scaled = damage * (100 + seconds(g) / 6) / 100;
+    let scaled = damage * (100 + seconds(g) / 24) / 100;
     if !r.god { r.hp -= scaled; }
     r.killer = source;
-    r.iframes = 50;
+    r.iframes = 66;
     r.hurt = 14;
     termcade::fx_shake(g.fx, min(3.0, 1.2 + scaled / 14.0), 12);
     termcade::fx_flash(g.fx, 0xff2244, 70, 10);

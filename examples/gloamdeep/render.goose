@@ -108,8 +108,10 @@ fn lit_pixel(base: loon::Pixel, lr: i32, lg: i32, lb: i32, glow_boost: i32 = 0) 
     return px(base.red * lr * 7 / 1020 + glow_boost, base.green * lg * 7 / 1020 + glow_boost, base.blue * lb * 7 / 1020 + glow_boost);
 }
 
+// Tiles you have seen but cannot see now: the same shapes in a cool slate, about half as bright
+// as a lit tile, so a map is easy to read and still plainly different from firelight.
 fn remembered(base: loon::Pixel) -> loon::Pixel {
-    return px(base.red * 66 / 255 + 4, base.green * 72 / 255 + 5, base.blue * 110 / 255 + 12);
+    return px(base.red * 120 / 255 + 20, base.green * 135 / 255 + 28, base.blue * 190 / 255 + 54);
 }
 
 fn sample(game: const Game&, fl: Flick, x: i32, y: i32, u: i32, v: i32, channel: i32) -> i32 {

@@ -121,11 +121,11 @@ fn spawn_surge(g: Game&, kind: i32, count: i32, distance: i32) {
 // Gnats arrive at a rate that climbs with the clock, in hundredths of a gnat per tick, until
 // `want_gnats` are alive. Kill them faster than they arrive and the field thins; fall behind
 // and the swarm builds toward a thousand.
-fn gnat_rate(sec: i32) -> i32 { return 3 + sec * 10 / 100 + sec * sec / 1500; }
-fn want_gnats(sec: i32) -> i32 { return 1020; }
-fn want_rams(sec: i32) -> i32 { return clamp((sec - 30) / 12, 0, 26); }
-fn want_spores(sec: i32) -> i32 { return clamp((sec - 60) / 16, 0, 16); }
-fn want_spitters(sec: i32) -> i32 { return clamp((sec - 90) / 14, 0, 22); }
+fn gnat_rate(sec: i32) -> i32 { return 2 + sec * 6 / 100 + sec * sec / 600; }
+fn want_gnats(sec: i32) -> i32 { return min(1020, 30 + sec * sec / 100); }
+fn want_rams(sec: i32) -> i32 { return clamp((sec - 60) / 12, 0, 26); }
+fn want_spores(sec: i32) -> i32 { return clamp((sec - 90) / 16, 0, 16); }
+fn want_spitters(sec: i32) -> i32 { return clamp((sec - 120) / 14, 0, 22); }
 
 let SURGES:   i32[8] = [50, 110, 170, 230, 290, 350, 410, 470];
 let ELITE_AT: i32[3] = [100, 250, 400];
@@ -137,7 +137,7 @@ fn director(g: Game&) {
     let r .= g.run;
     let sec = seconds(g);
     let t = r.ticks;
-    if t < 60 { return; }
+    if t < 150 { return; }
     r.budget += gnat_rate(sec);
     if r.budget >= 600 && r.counts[GNAT] < want_gnats(sec) {
         let flock = min(r.budget / 100, 24);

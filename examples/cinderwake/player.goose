@@ -126,7 +126,8 @@ fn nearest(g: const Game&, x: i32, y: i32, limit: i32, skip: i32[:]) -> i32 {
         if skipped { continue; }
         let dx = m.b.x - x;
         let dy = m.b.y - y;
-        let d2 = dx * dx + dy * dy;
+        // Wardens and the Crown draw fire from three times as far as the swarm around them.
+        let d2 = (dx * dx + dy * dy) / (if m.f.kind >= WARDEN { 9 } else { 1 });
         if d2 < best_d2 { best_d2 = d2; best = j; }
     }
     return best;
@@ -147,7 +148,7 @@ fn weapon_spark(g: Game&) {
     if target < 0 { r.spark_t = 4; return; }
     let evolved = r.lv[U_SPARK + U_EVOLVE] > 0;
     let count = if evolved { 6 } else { 1 + level / 2 + (if level == 5 { 0 } else { 0 }) };
-    let damage = dmg_scale(g, if evolved { 9 } else { 5 + level });
+    let damage = dmg_scale(g, if evolved { 12 } else { 6 + 2 * level });
     r.spark_t = if evolved { interval(g, 15) } else { interval(g, 30 - 3 * level) };
     let m .= r.mobs[target];
     let ux, uy = aim(m.b.x - r.px, m.b.y - r.py, 200);
@@ -167,7 +168,7 @@ fn weapon_halo(g: Game&) {
     r.halo_a = (r.halo_a + 50 + level * 5) & 4095;
     let blades = if evolved { 8 } else { 1 + level };
     let radius = (12 + level + 2 * r.lv[U_REACH] + (if evolved { 6 } else { 0 })) * FP;
-    let damage = dmg_scale(g, (if evolved { 5 } else { 2 }) + level);
+    let damage = dmg_scale(g, (if evolved { 7 } else { 3 }) + 2 * level);
     for b: i32 in blades {
         let a = (r.halo_a >> 4) + b * 256 / blades;
         let bx = r.px + cos_a(a) * radius / 1024;
@@ -216,7 +217,7 @@ fn weapon_arc(g: Game&) {
     }
     if found == 0 { r.arc_t = 5; return; }
     r.arc_t = if evolved { interval(g, 44) } else { interval(g, 124 - 12 * level) };
-    let damage = dmg_scale(g, (if evolved { 14 } else { 8 }) + 2 * level);
+    let damage = dmg_scale(g, (if evolved { 18 } else { 10 }) + 3 * level);
     let jumps = if evolved { 7 } else { 1 + level };
     var hit:   i32[48] = [-1; 48];
     var total: i32     = 0;
@@ -251,7 +252,7 @@ fn weapon_seeds(g: Game&) {
     r.seed_t = if evolved { interval(g, 100) } else { interval(g, 220 - 22 * level) };
     if r.mines >= cap { return; }
     let radius = 13 + level + r.lv[U_REACH] + (if evolved { 4 } else { 0 });
-    let damage = dmg_scale(g, (if evolved { 22 } else { 12 }) + 4 * level);
+    let damage = dmg_scale(g, (if evolved { 28 } else { 14 }) + 5 * level);
     spawn_shot(g, 1, r.px - r.pvx * 3, r.py - r.pvy * 3, 0, 0, damage, 900, radius);
     burst(g, r.px, r.py, 4, 0x9be86a, 0xe6ffc0, 0.4, 16);
 }
@@ -552,6 +553,8 @@ fn check_level(g: Game&) {
 fn confirm_choice(g: Game&, index: i32) {
     let r .= g.run;
     apply_upgrade(g, r.choice[index]);
+    // A level is also a breather: a little health back.
+    r.hp = min(r.max_hp, r.hp + 8);
     r.pending--;
     if r.pending > 0 { begin_choice(g); return; }
     r.phase = Phase.Playing;
