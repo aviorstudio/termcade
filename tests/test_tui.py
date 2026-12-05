@@ -140,38 +140,38 @@ class Arcade:
         self.process.wait(timeout=5)
 
 
+def score_file(data, game, value, mode=''):
+    folder = Path(data) / 'termcade/goose-scores' / f'game-{game}{mode}'
+    folder.mkdir(parents=True)
+    (folder / str(value)).write_text('Termcade local high score\n')
+
+
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
 class Journeys(unittest.TestCase):
     def test_bundled_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-library-') as data, Arcade(data_dir=data) as arcade:
+            score_file(data, 'downstack', 1234)
+            score_file(data, 'downstack', 777, '-mode1')
             arcade.contains('Library')
-            games = [
-                ('Paddle Rally', 'CPU 0'),
-                ('Downstack', 'NEXT'),
-                ('Coil Run', 'Arrow keys to start'),
-                ('Brick Circuit', 'BRICKS 36'),
-                ('Drift Field', 'ROCKS 7'),
-                ('Signal Siege', 'WAVE 1/3'),
-            ]
-            for i, (name, playfield) in enumerate(games):
-                with self.subTest(game=name):
-                    if i:
-                        arcade.send(b'\x1b[B')
-                    arcade.contains(f'› {name}')
-                    arcade.send(b'\r')
-                    arcade.contains(f'{name}  Score 0')
-                    arcade.contains(playfield)
-                    arcade.contains('Ready')
-                    arcade.send(b' ')
-                    arcade.contains('Esc pause')
-                    arcade.send(b'\x1b')
-                    arcade.contains('Paused')
-                    arcade.send(b'\x1b')
-                    arcade.contains(f'› {name}')
-            arcade.resize(30, 7)
-            arcade.contains('› Signal Siege')
+            arcade.contains('› Downstack')
+            arcade.contains('Best Marathon')
+            arcade.send(b'\x1b[A')
+            arcade.contains('› Downstack')
+            arcade.send(b'\r')
+            arcade.contains('Downstack  Score 0')
+            arcade.contains('MARATHON')
+            arcade.contains('Best 1234')
             arcade.send(b'\x1b[B')
-            arcade.contains('› Paddle Rally')
+            arcade.contains('Best 777')
+            arcade.send(b'\r')
+            arcade.contains('NEXT')
+            arcade.contains('Rotate')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Downstack')
+            arcade.resize(30, 7)
+            arcade.contains('› Downstack')
             arcade.send(b'\x03')
             arcade.restored()
 
@@ -179,71 +179,89 @@ class Journeys(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='termcade-input-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
             clears = arcade.raw.count(b'\x1b[2J')
-            arcade.send(b'\x1b[B\x1b[B\r\x1b[C')
-            arcade.contains('SPARKS')
-            arcade.send(b'\x1b\x1b\x1b[B\r ')
-            arcade.contains('Brick Circuit  Score 0')
-            arcade.contains('Esc pause')
+            arcade.send(b'\r\r')
+            arcade.contains('NEXT')
+            arcade.send(b'\x1b\x1b\r')
+            arcade.contains('MARATHON')
             self.assertEqual(arcade.raw.count(b'\x1b[2J'), clears)
-            arcade.send(b'q')
+            arcade.send(b'\x03')
             arcade.restored()
 
     def test_resize_stops_gameplay(self):
         with tempfile.TemporaryDirectory(prefix='termcade-resize-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')
-            arcade.send(b'\x1b[B\r')
+            arcade.send(b'\r')
             arcade.contains('Downstack  Score 0')
             arcade.resize(34, 13)
-            arcade.contains('Resize to 41×23')
+            arcade.contains('need 70×24')
             arcade.send(b' ')
-            arcade.resize(80, 24)
-            arcade.contains('Ready')
-            arcade.contains('Downstack  Score 0')
-            arcade.send(b' ')
-            arcade.contains('Downstack  Score 1')
-            arcade.resize(38, 16)
-            arcade.contains('Resize to 41×23')
-            arcade.send(b'\r ')
             arcade.resize(80, 24)
             arcade.contains('Paused')
-            arcade.contains('Downstack  Score 1')
-            arcade.send(b'\r ')
-            arcade.contains('Downstack  Score 2')
-            arcade.send(b'q')
+            arcade.contains('Downstack  Score 0')
+            arcade.send(b'\r')
+            arcade.contains('Move')
+            arcade.send(b'\r')
+            arcade.contains('NEXT')
+            arcade.resize(38, 16)
+            arcade.contains('need 70×24')
+            arcade.resize(80, 24)
+            arcade.contains('Paused')
+            arcade.send(b'\r')
+            arcade.contains('NEXT')
+            arcade.send(b'\x03')
             arcade.restored()
+
+    def test_big_terminal_scales_up(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-scale-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/downstack', columns=150, rows=50, data_dir=data) as arcade:
+                arcade.contains('Downstack  Score 0')
+                arcade.send(b'\r')
+                arcade.contains('NEXT')
+                # Labels sit at twice the 1x column once the layout is doubled.
+                self.assertTrue(any(line.find('NEXT') >= 2 * 47 + 5 for line in arcade.screen.display))
+                arcade.send(b'\x03')
+                arcade.restored()
 
     def test_bundled_score_persists(self):
         with tempfile.TemporaryDirectory(prefix='termcade-scores-') as data:
             with Arcade(data_dir=data) as arcade:
                 arcade.contains('Library')
-                arcade.send(b'\x1b[B' * 2)
-                arcade.contains('› Coil Run')
-                arcade.send(b'\r')
-                arcade.contains('Coil Run  Score 0')
-                arcade.send(b'\x1b[C')
-                arcade.contains('Game complete')
-                arcade.contains('Score 2')
-                arcade.contains('Best 2')
-                arcade.send(b'r')
-                arcade.contains('Ready')
-                arcade.send(b'\x1b[C')
-                arcade.contains('Esc pause')
-                arcade.send(b'\x1b[O')
-                arcade.contains('Paused · Focus lost')
-                arcade.send(b'\r')
-                arcade.contains('Esc pause')
-                arcade.resize(42, 5)
-                arcade.contains('Resize to 28×19')
-                arcade.send(b'q')
+                arcade.send(b'\r\r')
+                arcade.contains('NEXT')
+                time.sleep(2.4)
+                for _ in range(80):
+                    arcade.send(b' ')
+                    end = time.monotonic() + .3
+                    while time.monotonic() < end:
+                        arcade.pump(.05)
+                    if 'Run complete' in '\n'.join(arcade.screen.display):
+                        break
+                arcade.contains('Run complete')
+                arcade.send(b'\x03')
                 arcade.restored()
+            scores = list((Path(data) / 'termcade/goose-scores/game-downstack').iterdir())
+            self.assertEqual(len(scores), 1)
+            best = scores[0].name
+            self.assertGreater(int(best), 0)
             with Arcade(data_dir=data) as arcade:
-                arcade.contains('Library')
-                arcade.send(b'\x1b[B' * 2)
-                arcade.contains('› Coil Run')
+                arcade.contains(f'Best Marathon')
+                arcade.contains(best)
                 arcade.send(b'\r')
-                arcade.contains('Best 2')
-                arcade.send(b'q')
+                arcade.contains(f'Best {best}')
+                arcade.send(b'\x03')
                 arcade.restored()
+
+    def test_focus_loss_pauses(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-focus-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            arcade.send(b'\r\r')
+            arcade.contains('NEXT')
+            arcade.send(b'\x1b[O')
+            arcade.contains('Paused · Focus lost')
+            arcade.send(b'\r')
+            arcade.contains('Move')
+            arcade.send(b'\x03')
+            arcade.restored()
 
     def test_generated_game_and_signal_cleanup(self):
         with tempfile.TemporaryDirectory(prefix='termcade-pty-') as temporary:
@@ -251,23 +269,23 @@ class Journeys(unittest.TestCase):
             result = termcade('dev', 'new', 'example', cwd=folder)
             self.assertEqual(result.returncode, 0, result.stderr)
             project = folder / 'example'
-            with Arcade('dev', 'play', project, columns=35, rows=10, data_dir=folder / 'data') as arcade:
-                arcade.contains('Spark Run  Score 0')
+            with Arcade('dev', 'play', project, columns=70, rows=24, data_dir=folder / 'data') as arcade:
+                arcade.contains('Starter  Score 0')
+                arcade.contains('orbs 0/6')
                 arcade.send(b'\x1b[C')
-                arcade.contains('..@...*...')
                 os.kill(arcade.game_pid, signal.SIGTERM)
                 arcade.restored()
 
-    def test_fixed_step_example(self):
-        with tempfile.TemporaryDirectory(prefix='termcade-fixed-') as data:
-            with Arcade('dev', 'play', ROOT / 'examples/signal-relay', data_dir=data) as arcade:
-                arcade.contains('Signal Relay  Score 0')
-                arcade.contains('Time 25s')
+    def test_example_runs_from_source(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-source-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/downstack', data_dir=data) as arcade:
+                arcade.contains('Downstack  Score 0')
+                arcade.contains('MARATHON')
                 arcade.send(b'\x1b')
                 arcade.contains('Paused')
                 arcade.send(b'r')
-                arcade.contains('Time 26s')
-                arcade.send(b'q')
+                arcade.contains('MARATHON')
+                arcade.send(b'\x03')
                 arcade.restored()
 
     def test_preview_recovers_terminal_after_game_error(self):
@@ -278,11 +296,11 @@ class Journeys(unittest.TestCase):
             project = folder / 'failure'
             game = project / 'game.goose'
             source = game.read_text(encoding='utf-8')
-            edited = source.replace('assert(termcade::move(game.world, game.player, next));', 'assert(false);')
+            edited = source.replace('game.x += SPEED;', 'assert(false);')
             self.assertNotEqual(edited, source)
             game.write_text(edited, encoding='utf-8')
-            with Arcade('dev', 'play', project, data_dir=folder / 'data') as arcade:
-                arcade.contains('Spark Run  Score 0')
+            with Arcade('dev', 'play', project, columns=70, rows=24, data_dir=folder / 'data') as arcade:
+                arcade.contains('Starter  Score 0')
                 arcade.send(b'\x1b[C')
                 arcade.restored(status=1)
                 self.assertIn(b'The local game exited with status 1', arcade.raw)

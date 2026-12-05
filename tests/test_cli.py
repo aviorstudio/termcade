@@ -35,30 +35,26 @@ class Workflows(unittest.TestCase):
             project = folder / 'my-game'
             first = termcade('dev', 'check', cwd=project)
             self.assertEqual(first.returncode, 0, first.stderr)
-            self.assertEqual(first.stdout.strip(), 'Score 1\nComplete yes')
+            self.assertEqual(first.stdout.strip(), 'Score 6\nComplete yes')
 
             game = project / 'game.goose'
             original = game.read_text(encoding='utf-8')
-            changed = original.replace('const GOAL = 6;', 'const GOAL = 3;')
+            changed = original.replace('const GOAL = 6;', 'const GOAL = 2;')
             self.assertNotEqual(changed, original)
             game.write_text(changed, encoding='utf-8')
             replay = project / 'replay.txt'
-            replay.write_text('right right\n', encoding='utf-8')
+            replay.write_text('14L 4U 28R\n', encoding='utf-8')
             edited = termcade('dev', 'check', project)
             self.assertEqual(edited.returncode, 0, edited.stderr)
-            self.assertEqual(edited.stdout.strip(), 'Score 1\nComplete yes')
+            self.assertEqual(edited.stdout.strip(), 'Score 2\nComplete yes')
 
-            replay.write_text('right invalid\n', encoding='utf-8')
+            replay.write_text('14L invalid\n', encoding='utf-8')
             invalid = termcade('dev', 'check', project)
             self.assertNotEqual(invalid.returncode, 0)
-            self.assertIn('Unrecognized replay action at byte 6', invalid.stderr)
+            self.assertIn('Unrecognized replay input at byte 4', invalid.stderr)
 
     def test_examples(self):
-        examples = [
-            ('spark', 1, 'yes'), ('signal-relay', 3, 'yes'),
-            ('paddle', 1, 'no'), ('downstack', 128, 'yes'), ('coil', 2, 'yes'),
-            ('brick', 1, 'no'), ('drift', 1, 'no'), ('siege', 2, 'no'),
-        ]
+        examples = [('starter', 6, 'yes'), ('downstack', 15886, 'yes')]
         for name, score, complete in examples:
             with self.subTest(name=name):
                 checked = termcade('dev', 'check', ROOT / 'examples' / name)
