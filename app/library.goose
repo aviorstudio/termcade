@@ -40,7 +40,7 @@ fn entries() -> Entry[2] {
     return [Entry { downstack::info(), "Falling-block puzzle", "Stack, clear and chase combos in Marathon or race 40 lines in Sprint.",
         ["Marathon", "Sprint"], 0xffb347 },
         Entry { hollowrun::info(), "Cave flyer", "Hold to thrust through winding caves, graze the rock for multipliers, dash through hazards and race your ghost.",
-        ["Score", ""], 0x7ff5e0 }];
+            ["Score", ""], 0x7ff5e0 }];
 }
 
 fn load_bests(model: Library&) {
