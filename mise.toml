@@ -55,13 +55,17 @@ run = [
   "goose check --offline tests/downstack_autoplay.goose",
   "goose check --offline tests/glyphstorm.goose",
   "goose check --offline tests/glyphstorm_autoplay.goose",
+  "goose check --offline examples/hollowrun/main.goose",
+  "goose check --offline tests/hollowrun.goose",
+  "goose check --offline tests/hollowrun_autoplay.goose",
 ]
 
 [tasks."test:unit"]
-description = "Check input, timing, effects, Downstack and Glyphstorm rules headlessly"
+description = "Check input, timing, effects and every game's rules headlessly"
 run = [
   "goose run --offline --debug tests/core.goose",
   "goose run --offline --debug tests/glyphstorm.goose",
+  "goose run --offline --debug tests/hollowrun.goose",
 ]
 
 [tasks."test:security"]
