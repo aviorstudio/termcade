@@ -71,6 +71,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | [Glyphstorm](examples/glyphstorm) | Typing defense | Lock onto falling words, type them apart, break shields, chain streaks and survive a boss every wave. |
 | [Hollowrun](examples/hollowrun) | Cave flyer | Hop through endless caves on a three-hit hull, grab power-ups, graze walls for multipliers and race the Daily ghost. |
 | [Cinderwake](examples/cinderwake) | Swarm survival | Ten minute run: auto-fire, dash, weapon evolutions, wardens and a final boss against a thousand enemies. |
+| [Silt](examples/silt) | Falling-sand puzzles | Every pixel is a material: twelve starred challenges with material budgets, plus a sandbox. |
 | [Starter](examples/starter) | Scaffold | The `dev new` scaffold: collect orbs with held keys. |
 
 | Game | Controls |
@@ -79,6 +80,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | Glyphstorm | A to Z type, Space for boss phrases, Tab or Backspace drops the lock, Enter starts and continues. |
 | Hollowrun | Tap Space, Z or Up to hop (hold to climb), X dash, Left and Right pick Run or Daily, Enter or Space launches and retries. |
 | Cinderwake | Arrows or WASD move, Space, Z or X dash, Left and Right then Enter or 1 to 3 pick upgrades. |
+| Silt | Arrows or WASD move the brush, hold Space or Enter to pour, 1 to 9 or [ ] pick a material, + and - resize the brush, R retries, M returns to the menus. |
 
 ### Downstack
 
@@ -110,3 +112,7 @@ mise run test
 ```
 
 The tests cover input, timing, effects, every bundled game's rules, the scaffold and example replays, and real terminal behavior on Linux and macOS, including opening each game from the Library. `mise run fmt` formats the Goose sources.
+
+### Silt
+
+Silt is a falling-sand world with puzzle goals. Its grid is the playfield's own device pixels (Octant by default, stepping down to Sextant, Quadrant or HalfBlock with the Pixel detail setting), so a bigger terminal or finer detail shows the same puzzle with more pixels, and a resize rebuilds the scene. Materials: sand, water, oil, fire, smoke, steam, stone, wood, plants, acid, lava, ice, seeds, glass, ash, bedrock, spouts and drains. Fire burns wood, plants, buds and oil; water puts fire out, cools lava into stone and lets plants and seeds grow; acid eats most solids; ice melts near heat. Challenges are twelve hand-built puzzles with a budget per material, one to three stars (cleared, material used under par, time under par), and progress saved in the data directory (`termcade/silt-progress`); each opens once the previous is cleared. Esc pauses, `M` goes back, `R` retries. The sandbox adds `E` (what a spout emits), `C` (clear) and `P` (pause the world). `examples/silt/replay.txt` is played by `examples/silt/autoplay.goose` (rebuild it with `goose run --offline --debug tests/silt.goose -- --record examples/silt/replay.txt`); the same bot solves every challenge, `goose run --offline tests/silt.goose -- --bot all [columns rows]` prints its results and `-- --bench` times the simulation. The world is cut into 16x16 chunks that sleep when nothing moves, rows are swept bottom up with alternating direction, and everything runs on integers and a private generator so a script replays exactly.

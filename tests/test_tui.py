@@ -161,6 +161,7 @@ LIBRARY = [
     ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
     ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
     ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
+    ('Silt', 'Falling-sand puzzles', 'Silt  Score'),
 ]
 
 
@@ -333,6 +334,38 @@ class Journeys(unittest.TestCase):
             arcade.contains('Paused')
             arcade.send(b'\x1b')
             arcade.contains('› Cinderwake')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_silt_from_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-silt-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            choose(arcade, 4)
+            arcade.send(b'\r')
+            arcade.contains('Silt  Score')
+            arcade.contains('Challenges')
+            arcade.contains('Sandbox')
+            # Enter opens the level list, Enter again the first challenge.
+            arcade.send(b'\r')
+            arcade.contains('CHALLENGES')
+            arcade.send(b'\r')
+            arcade.contains('First Pour')
+            arcade.contains('GOAL')
+            # Pick sand, move and pour for a moment.
+            arcade.send(b'1')
+            for _ in range(10):
+                arcade.send(b'd')
+                arcade.send(b' ')
+                end = time.monotonic() + .06
+                while time.monotonic() < end:
+                    arcade.pump(.02)
+            arcade.contains('Sand')
+            arcade.send(b'm')
+            arcade.contains('CHALLENGES')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Silt')
             arcade.send(b'\x03')
             arcade.restored()
 

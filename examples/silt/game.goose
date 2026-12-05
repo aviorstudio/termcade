@@ -53,12 +53,12 @@ struct Game {
     stars:   i32[12] = [0; 12],
     lvl:     Level,
     // Play state.
-    sel:    i32 = 0,
-    brush:  i32 = 2,
-    emit:   i32 = 0,
-    cx:     i32 = 0,
-    cy:     i32 = 0,
-    drive:  i32 = 0,
+    sel:    i32  = 0,
+    brush:  i32  = 2,
+    emit:   i32  = 0,
+    cx:     i32  = 0,
+    cy:     i32  = 0,
+    drive:  i32  = 0,
     paused: bool = false,
     frame:  i32  = 0,
     // Budgets in cells, by material.
@@ -239,6 +239,8 @@ fn start_level(g: Game&, i: i32) {
     g.map = map_for(g.sim.w, g.sim.h);
     set_scale(g.sim, g.map.k);
     sim_resize(g.sim, g.sim.w, g.sim.h);
+    g.sim.rng = 2463534242 ^ ((g.level as u32 + 1) * 2654435761);
+    g.sim.tick = 0;
     build(g.sim, g.map, g.level);
     for i in g.lvl.n {
         let cells = cells_for(g.map, g.lvl.units[i]);

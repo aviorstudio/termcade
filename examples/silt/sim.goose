@@ -11,30 +11,30 @@ import std;
 // detail setting. It is cut into 16x16 chunks that sleep when nothing in them changed.
 // Everything is integers and a private xorshift generator, so a seed and a script replay exactly.
 
-const AIR:   i32 = 0;
-const WALL:  i32 = 1;
-const STONE: i32 = 2;
-const SAND:  i32 = 3;
-const WATER: i32 = 4;
-const OIL:   i32 = 5;
-const FIRE:  i32 = 6;
-const SMOKE: i32 = 7;
-const STEAM: i32 = 8;
-const WOOD:  i32 = 9;
-const PLANT: i32 = 10;
-const ACID:  i32 = 11;
-const LAVA:  i32 = 12;
-const ICE:   i32 = 13;
-const SEED:  i32 = 14;
-const SPOUT: i32 = 15;
-const DRAIN: i32 = 16;
-const BUD:   i32 = 17;
-const GLASS: i32 = 18;
-const ASH:   i32 = 19;
+const AIR:       i32 = 0;
+const WALL:      i32 = 1;
+const STONE:     i32 = 2;
+const SAND:      i32 = 3;
+const WATER:     i32 = 4;
+const OIL:       i32 = 5;
+const FIRE:      i32 = 6;
+const SMOKE:     i32 = 7;
+const STEAM:     i32 = 8;
+const WOOD:      i32 = 9;
+const PLANT:     i32 = 10;
+const ACID:      i32 = 11;
+const LAVA:      i32 = 12;
+const ICE:       i32 = 13;
+const SEED:      i32 = 14;
+const SPOUT:     i32 = 15;
+const DRAIN:     i32 = 16;
+const BUD:       i32 = 17;
+const GLASS:     i32 = 18;
+const ASH:       i32 = 19;
 const MATERIALS: i32 = 20;
 
 // 0 static, 1 powder, 2 liquid, 3 gas.
-let KIND: i32[20] = [0, 0, 0, 1, 2, 2, 3, 3, 3, 0, 0, 2, 2, 0, 1, 0, 0, 0, 0, 1];
+let KIND:    i32[20] = [0, 0, 0, 1, 2, 2, 3, 3, 3, 0, 0, 2, 2, 0, 1, 0, 0, 0, 0, 1];
 let DENSITY: i32[20] = [0, 99, 99, 8, 4, 2, 0, 0, 0, 99, 99, 5, 9, 99, 6, 99, 99, 99, 99, 3];
 let NAMES: const u8[:][20] = ["Air", "Bedrock", "Stone", "Sand", "Water", "Oil", "Fire", "Smoke", "Steam", "Wood", "Plant",
     "Acid", "Lava", "Ice", "Seed", "Spout", "Drain", "Bud", "Glass", "Ash"];
@@ -58,10 +58,10 @@ struct Sim {
     rng:  u32 = 2463534242,
     // Resolution scale in sixteenths of a design unit per cell: 16 is one cell per unit. Speeds,
     // fall steps and reaction chances follow it so a finer grid plays like a coarser one.
-    k:     i32 = 16,
-    fall:  i32 = 1,
-    awake: i32 = 0,
-    stamp: u32 = 0,
+    k:     i32      = 16,
+    fall:  i32      = 1,
+    awake: i32      = 0,
+    stamp: u32      = 0,
     wake:  u8[1024] = [0; 1024],
     // The grid, row by row. Capacity is for the largest terminal the arcade draws.
     cells: u32[..],

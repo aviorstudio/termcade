@@ -8,11 +8,11 @@ import math;
 // whatever grid the terminal gives (a finer grid keeps the same picture with more detail). Budgets
 // are in design units squared, so they scale with the grid too. Features are at least 4 units wide.
 
-const DESIGN_W: i32 = 160;
-const DESIGN_H: i32 = 80;
-const LEVELS: i32 = 12;
+const DESIGN_W:  i32 = 160;
+const DESIGN_H:  i32 = 80;
+const LEVELS:    i32 = 12;
 const MAX_CONDS: i32 = 3;
-const MAX_MATS: i32 = 6;
+const MAX_MATS:  i32 = 6;
 
 // A goal condition: how many cells of `mat` sit in a rectangle (design units).
 //   COUNT_MIN_START: at least `pct` percent of what the rectangle held at the start.
@@ -31,7 +31,7 @@ struct Level {
     units: i32[6] = [0; 6],
     n:     i32    = 0,
     conds: Cond[3],
-    nc:    i32    = 0,
+    nc:    i32 = 0,
     // Ticks (at scale 16) every condition must hold before the level is cleared.
     hold: i32 = 30,
     // Par time in seconds and par material use in percent of the whole budget, for three stars.
@@ -47,51 +47,51 @@ fn no_cond() -> Cond { return Cond { -1, 0, 0, 0, 0, 0, 0 }; }
 fn level(i: i32) -> Level {
     return match i {
         0 => Level { name: "First Pour", hint: "Hold Space to pour sand. Fill the cup up to the line.",
-            mats: [SAND, 0, 0, 0, 0, 0], units: [1400, 0, 0, 0, 0, 0], n: 1,
+            mats:  [SAND, 0, 0, 0, 0, 0], units: [1400, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(SAND, 105, 62, 30, 15, COUNT_MIN_AREA, 80), no_cond(), no_cond()], nc: 1,
             hold: 40, par_time: 15, par_mat: 80, protect: false },
         1 => Level { name: "Fill It Up", hint: "Water runs downhill. Fill the glass to the line and no more is needed.",
-            mats: [WATER, 0, 0, 0, 0, 0], units: [1150, 0, 0, 0, 0, 0], n: 1,
+            mats:  [WATER, 0, 0, 0, 0, 0], units: [1150, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(WATER, 71, 45, 18, 32, COUNT_MIN_AREA, 90), no_cond(), no_cond()], nc: 1,
             hold: 60, par_time: 14, par_mat: 85, protect: false },
         2 => Level { name: "Bridge Out", hint: "Burn the bridge. Spare the hut: water stops flames.",
-            mats: [FIRE, WATER, 0, 0, 0, 0], units: [260, 900, 0, 0, 0, 0], n: 2,
+            mats:  [FIRE, WATER, 0, 0, 0, 0], units: [260, 900, 0, 0, 0, 0], n: 2,
             conds: [cond(WOOD, 45, 44, 70, 6, COUNT_MAX_START, 6), cond(WOOD, 137, 28, 17, 20, COUNT_MIN_START, 85), no_cond()], nc: 2,
             hold: 60, par_time: 28, par_mat: 30, protect: false },
         3 => Level { name: "Thirsty Bud", hint: "The drain steals the water. Dam it with sand so the pool climbs over the wall.",
-            mats: [SAND, 0, 0, 0, 0, 0], units: [900, 0, 0, 0, 0, 0], n: 1,
+            mats:  [SAND, 0, 0, 0, 0, 0], units: [900, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(BLOOM, 120, 60, 37, 17, COUNT_MIN_START, 100), no_cond(), no_cond()], nc: 1,
             hold: 20, par_time: 25, par_mat: 85, protect: false },
         4 => Level { name: "Fire Drill", hint: "The house is burning. Put every flame out and save the timber.",
-            mats: [WATER, 0, 0, 0, 0, 0], units: [700, 0, 0, 0, 0, 0], n: 1,
-            conds: [cond(FIRE, 0, 0, 160, 80, COUNT_MAX_START, 0), cond(WOOD, 50, 36, 60, 44, COUNT_MIN_START, 40), no_cond()], nc: 2,
+            mats:  [WATER, 0, 0, 0, 0, 0], units: [700, 0, 0, 0, 0, 0], n: 1,
+            conds: [cond(FIRE, 0, 0, 160, 80, COUNT_MAX_START, 0), cond(WOOD, 50, 36, 60, 44, COUNT_MIN_START, 30), no_cond()], nc: 2,
             hold: 90, par_time: 18, par_mat: 85, protect: false },
         5 => Level { name: "Open Sesame", hint: "Acid eats stone. Let the lake out to the bud.",
-            mats: [ACID, 0, 0, 0, 0, 0], units: [170, 0, 0, 0, 0, 0], n: 1,
+            mats:  [ACID, 0, 0, 0, 0, 0], units: [170, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(BLOOM, 118, 60, 40, 17, COUNT_MIN_START, 100), no_cond(), no_cond()], nc: 1,
             hold: 20, par_time: 20, par_mat: 85, protect: true },
         6 => Level { name: "Thaw", hint: "Ice melts near flame. A wood fire burns long.",
-            mats: [WOOD, FIRE, 0, 0, 0, 0], units: [420, 200, 0, 0, 0, 0], n: 2,
+            mats:  [WOOD, FIRE, 0, 0, 0, 0], units: [420, 200, 0, 0, 0, 0], n: 2,
             conds: [cond(BLOOM, 118, 60, 40, 17, COUNT_MIN_START, 100), no_cond(), no_cond()], nc: 1,
             hold: 20, par_time: 25, par_mat: 40, protect: false },
         7 => Level { name: "Magma Moat", hint: "Water cools lava into stone. Get a drop to the bud across the moat.",
-            mats: [WATER, 0, 0, 0, 0, 0], units: [800, 0, 0, 0, 0, 0], n: 1,
+            mats:  [WATER, 0, 0, 0, 0, 0], units: [800, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(BLOOM, 136, 50, 14, 12, COUNT_MIN_START, 100), no_cond(), no_cond()], nc: 1,
             hold: 20, par_time: 15, par_mat: 60, protect: false },
         8 => Level { name: "Climb", hint: "Seeds grow into water. Carry the stream to the tube and plant a seed.",
-            mats: [STONE, SEED, 0, 0, 0, 0], units: [520, 40, 0, 0, 0, 0], n: 2,
+            mats:  [STONE, SEED, 0, 0, 0, 0], units: [520, 40, 0, 0, 0, 0], n: 2,
             conds: [cond(PLANT, 84, 31, 8, 8, COUNT_MIN_AREA, 40), no_cond(), no_cond()], nc: 1,
             hold: 30, par_time: 60, par_mat: 50, protect: false },
         9 => Level { name: "Slick", hint: "Oil floats. Burn the dock, keep the grove: a stone slab holds a slick back.",
-            mats: [OIL, FIRE, STONE, 0, 0, 0], units: [520, 130, 140, 0, 0, 0], n: 3,
+            mats:  [OIL, FIRE, STONE, 0, 0, 0], units: [520, 130, 140, 0, 0, 0], n: 3,
             conds: [cond(WOOD, 100, 44, 56, 20, COUNT_MAX_START, 10), cond(PLANT, 4, 40, 18, 22, COUNT_MIN_START, 70), no_cond()], nc: 2,
             hold: 60, par_time: 40, par_mat: 80, protect: false },
         10 => Level { name: "Chasm", hint: "The stream falls into a drain. Stone stays where you put it.",
-            mats: [STONE, 0, 0, 0, 0, 0], units: [320, 0, 0, 0, 0, 0], n: 1,
+            mats:  [STONE, 0, 0, 0, 0, 0], units: [320, 0, 0, 0, 0, 0], n: 1,
             conds: [cond(BLOOM, 126, 20, 14, 10, COUNT_MIN_START, 100), no_cond(), no_cond()], nc: 1,
             hold: 20, par_time: 20, par_mat: 55, protect: false },
         _ => Level { name: "Wildfire", hint: "The forest burns toward the village. Cut the fuse. Acid eats plants.",
-            mats: [ACID, WATER, SAND, 0, 0, 0], units: [90, 350, 350, 0, 0, 0], n: 3,
+            mats:  [ACID, WATER, SAND, 0, 0, 0], units: [90, 350, 350, 0, 0, 0], n: 3,
             conds: [cond(BUD, 120, 60, 37, 17, COUNT_MIN_START, 100), cond(FIRE, 0, 0, 160, 80, COUNT_MAX_START, 0), no_cond()], nc: 2,
             hold: 120, par_time: 30, par_mat: 30, protect: true },
     };

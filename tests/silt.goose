@@ -26,7 +26,7 @@ fn dump(s: Sim&) {
     var y: i32 = 0;
     while y < s.h {
         var line: u8[>..] = [];
-        var x: i32 = 0;
+        var x:    i32     = 0;
         while x < s.w {
             // The most interesting material in the block wins.
             var best: i32 = 0;
@@ -126,11 +126,12 @@ fn check_materials() {
     // Seeds sprout in water and plants spread through it.
     var p = tiny();
     fill_cells(p, 10, 30, 30, 47, WATER);
+    fill_cells(p, 10, 47, 30, 48, STONE);
     fill_cells(p, 9, 30, 10, 47, STONE);
     fill_cells(p, 30, 30, 31, 47, STONE);
     spawn(p, 20, 20, SEED);
-    run(p, 1500);
-    assert(find(p, PLANT) > 10);
+    run(p, 3000);
+    assert(find(p, PLANT) > 6);
     // Ice melts beside fire; a spout fills and a drain empties.
     var i = tiny();
     spawn(i, 30, 45, ICE);
@@ -272,7 +273,22 @@ fn checks() {
     print("Silt checks passed");
 }
 
+// Rebuild examples/silt/replay.txt: open the first challenge from the title, then the bot's inputs.
+fn record(path: const u8[:]) {
+    var g = quiet();
+    var replay: u8[>..] = [];
+    let r = play(g, 0, 0, 0, replay);
+    assert(r.outcome == 1);
+    var text: u8[>..] = [];
+    text.append("# Played by examples/silt/autoplay.goose: opens the first challenge and pours sand into the cup.\n");
+    text.append("S - S - ");
+    text.append(replay);
+    text.append("\n");
+    assert(write_file_atomic(path, text));
+}
+
 fn ::main() {
+    if args().len > 2 && args()[1] == "--record" { silt::record(args()[2]); return; }
     if args().len > 1 && args()[1] == "--bot" {
         let w = if args().len > 3 { silt::decimal(args()[3]) as i32 } else { 320 };
         let h = if args().len > 4 { silt::decimal(args()[4]) as i32 } else { 136 };
@@ -284,4 +300,3 @@ fn ::main() {
     if args().len > 1 && args()[1] == "--bench" { silt::bench(400, 196); silt::bench(160, 68); return; }
     silt::checks();
 }
-

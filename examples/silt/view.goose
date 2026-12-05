@@ -305,7 +305,7 @@ fn draw_title(g: Game&, world: termcade::Canvas&) {
     let top = max(2, (area_h - (size * 5 + 18)) / 3);
     let cx = world.width / 2;
     let letters: const u8[:] = "SILT";
-    let tints: u32[4] = [0xe0c068, 0x2f7de1, 0xffa020, 0x3fae4a];
+    let tints:   u32[4]      = [0xe0c068, 0x2f7de1, 0xffa020, 0x3fae4a];
     for i: i32 in 4 {
         let lx = cx - logo_w / 2 + i * 4 * size;
         let one = [letters[i]];
@@ -330,7 +330,7 @@ fn draw_levels(g: Game&, world: termcade::Canvas&) {
     let area_h = world.height - HUD_ROWS * 2;
     shade_over(world, 150);
     let cw = clamp((world.width - 4) / 4 - 2, 14, 24);
-    let ch: i32 = 8;
+    let ch:  i32 = 8;
     let gap: i32 = 2;
     let gw = cw * 4 + gap * 3;
     let gh = ch * 3 + 2 * 2;
@@ -373,8 +373,8 @@ fn draw_outcome(g: Game&, world: termcade::Canvas&) {
     if t < 0.15 { return; }
     let won = g.outcome == Outcome.Won;
     let accent: u32 = if won { 0xffd166 } else { 0xff5c7a };
-    let w: i32 = 40;
-    let h: i32 = if won { 18 } else { 12 };
+    let w:      i32 = 40;
+    let h:      i32 = if won { 18 } else { 12 };
     let px_x, px_y = panel(world, w, h, accent);
     let cx = px_x + w / 2;
     if won {

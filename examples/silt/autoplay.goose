@@ -64,8 +64,9 @@ fn solution(ops: Op[>..]&, i: i32) {
     } else if i == 4 {
         use_mat(ops, WATER);
         size(ops, 3);
-        slide(ops, 52, 30, 70, 30, 120);
-        slide(ops, 70, 30, 52, 30, 120);
+        slide(ops, 56, 34, 70, 34, 70);
+        slide(ops, 70, 34, 56, 34, 70);
+        slide(ops, 56, 34, 70, 34, 70);
         wait(ops, 600);
     } else if i == 5 {
         use_mat(ops, ACID);
@@ -189,8 +190,8 @@ fn play(g: Game&, i: i32, extra: i32, limit: i32, replay: u8[>..]&) -> Report {
     var ops: Op[>..] = [];
     solution(ops, i);
     var bot = Bot { .. };
-    var previous: u32 = 0;
-    var run_mask: u32 = 0;
+    var previous:  u32 = 0;
+    var run_mask:  u32 = 0;
     var run_count: i32 = 0;
     var tail = 0;
     var finished = 0;
