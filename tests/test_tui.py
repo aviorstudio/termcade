@@ -161,6 +161,9 @@ LIBRARY = [
     ('Glyphstorm', 'Typing defense', 'Glyphstorm  Score 0'),
     ('Hollowrun', 'Cave flyer', 'Hollowrun  Score 0'),
     ('Cinderwake', 'Swarm survival', 'Cinderwake  Score'),
+    ('Wardline', 'Tower defense', 'Wardline  Score'),
+    ('Gravwell', 'Space duel with gravity', 'Gravwell  Score'),
+    ('Silt', 'Falling-sand puzzles', 'Silt  Score'),
 ]
 
 
@@ -336,6 +339,38 @@ class Journeys(unittest.TestCase):
             arcade.send(b'\x03')
             arcade.restored()
 
+    def test_silt_from_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-silt-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            choose(arcade, 6)
+            arcade.send(b'\r')
+            arcade.contains('Silt  Score')
+            arcade.contains('Challenges')
+            arcade.contains('Sandbox')
+            # Enter opens the level list, Enter again the first challenge.
+            arcade.send(b'\r')
+            arcade.contains('CHALLENGES')
+            arcade.send(b'\r')
+            arcade.contains('First Pour')
+            arcade.contains('GOAL')
+            # Pick sand, move and pour for a moment.
+            arcade.send(b'1')
+            for _ in range(10):
+                arcade.send(b'd')
+                arcade.send(b' ')
+                end = time.monotonic() + .06
+                while time.monotonic() < end:
+                    arcade.pump(.02)
+            arcade.contains('Sand')
+            arcade.send(b'm')
+            arcade.contains('CHALLENGES')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Silt')
+            arcade.send(b'\x03')
+            arcade.restored()
+
     def test_cinderwake_scales_up(self):
         with tempfile.TemporaryDirectory(prefix='termcade-swarm-scale-') as data:
             with Arcade('dev', 'play', ROOT / 'examples/cinderwake', columns=160, rows=48, data_dir=data) as arcade:
@@ -346,6 +381,106 @@ class Journeys(unittest.TestCase):
                 self.assertTrue(any(line.find('KILLS') >= 2 * 60 for line in arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
+
+    def test_wardline_from_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-wardline-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            choose(arcade, 4)
+            arcade.send(b'\r')
+            arcade.contains('Wardline  Score')
+            arcade.contains('GOLD')
+            arcade.contains('LIVES 20')
+            # Pick the Bolt tower, move the cursor and build with Space; gold drops and the tower row shows.
+            arcade.send(b'2')
+            arcade.send(b'd')
+            arcade.send(b' ')
+            arcade.contains('GOLD  13')
+            arcade.send(b'u')
+            arcade.send(b'n')
+            arcade.contains('WAVE 1/20')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Wardline')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_wardline_mouse_click_builds(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-wardline-mouse-') as data:
+            with Arcade('dev', 'play', ROOT / 'examples/wardline', columns=120, rows=36, data_dir=data) as arcade:
+                arcade.contains('Wardline  Score')
+                arcade.send(b'2')
+                # SGR press and release on a field cell (column 21, row 8 are 1-based).
+                arcade.send(b'\x1b[<0;21;8M')
+                arcade.send(b'\x1b[<0;21;8m')
+                arcade.contains('GOLD  13')
+                arcade.send(b'\x03')
+                arcade.restored()
+    @staticmethod
+    def settle(arcade, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            arcade.pump(.02)
+
+    def start_gravwell_versus(self, arcade):
+        arcade.contains('Library')
+        choose(arcade, 5)
+        arcade.send(b'\r')
+        arcade.contains('Gravwell  Score')
+        arcade.contains('MODE')
+        # Right on the first row switches Solo to Versus.
+        arcade.send(b'\x1b[C')
+        arcade.contains('[VERSUS]')
+        arcade.send(b'\r')
+        arcade.contains('turn left')
+        self.settle(arcade, .4)
+        arcade.send(b'\r')
+        arcade.contains('ROUND 1')
+
+    def test_gravwell_two_players_hold_keys_with_releases(self):
+        # Kitty keyboard protocol: press and release events for keys of both players at once.
+        def key(code, event, final='u', mods=1):
+            return f'\x1b[{code};{mods}:{event}{final}'.encode()
+        with tempfile.TemporaryDirectory(prefix='termcade-gravwell-') as data, Arcade(data_dir=data) as arcade:
+            self.start_gravwell_versus(arcade)
+            arcade.contains('P1  J2 M3')
+            arcade.contains('P2  J2 M3')
+            self.settle(arcade, 3.2)
+            # P1 holds W (thrust) and P2 holds Up while both lay a mine, all in one burst.
+            arcade.send(key(119, 1) + b'\x1b[1;1:1A' + key(103, 1) + key(47, 1))
+            for _ in range(10):
+                arcade.pump(.05)
+            arcade.send(key(103, 3) + key(47, 3))
+            arcade.contains('P1  J2 M2')
+            arcade.contains('P2  J2 M2')
+            # Releasing the thrust keys and jumping with both at once costs both a jump.
+            arcade.send(key(119, 3) + b'\x1b[1;1:3A')
+            arcade.send(key(115, 1) + b'\x1b[1;1:1B')
+            arcade.send(key(115, 3) + b'\x1b[1;1:3B')
+            arcade.contains('P1  J1 M2')
+            arcade.contains('P2  J1 M2')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_gravwell_without_key_releases_still_plays(self):
+        # A terminal with no release events: plain bytes. Taps still register and rolling between
+        # the two players' keys does not break anything.
+        with tempfile.TemporaryDirectory(prefix='termcade-gravwell-legacy-') as data, Arcade(data_dir=data) as arcade:
+            self.start_gravwell_versus(arcade)
+            self.settle(arcade, 3.2)
+            for _ in range(30):
+                arcade.send(b'wd' + b'\x1b[A' + b'\x1b[C')
+                arcade.pump(.03)
+            arcade.send(b'g')
+            arcade.contains('P1  J2 M2')
+            arcade.send(b'/')
+            arcade.contains('P2  J2 M2')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Gravwell')
+            arcade.send(b'\x03')
+            arcade.restored()
 
     def test_every_game_opens_and_returns(self):
         # One session walks the Library: open each game, see its status line, pause, and come back.

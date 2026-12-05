@@ -300,7 +300,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         loon::text(frame, frame.area, left + 2, row, item.game.name, row_style(if chosen { item.accent } else { MUTED }, chosen, background));
         row += gap;
     }
-    row += if gap == 1 { 1 } else { 0 };
+    row += if gap == 1 && height >= 30 { 1 } else { 0 };
     let info = entry.game;
     loon::text(frame, frame.area, left, row, entry.summary, row_style(BRIGHT, true));
     row = wrapped(frame, left, row + 1, column, entry.detail, row_style(MUTED), height - 3);

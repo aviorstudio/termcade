@@ -2,7 +2,7 @@ namespace downstack;
 
 import termcade from "..";
 import loon from "nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb";
-import emden from "aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee";
+import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.downstack.rules;
 import termcade.examples.downstack.autoplay;
 import termcade.examples.downstack.game;
@@ -100,6 +100,18 @@ fn check_input_codec() {
     assert(first.pressed == held && first.released == 0);
     let last = termcade::tick_input(0, held, termcade::Input { .. });
     assert(last.released == held && last.pressed == 0);
+    // Raw keys tell apart what the logical buttons fold together, and survive simultaneous holds.
+    assert(termcade::raw_bit('W') == termcade::raw_bit('w') && termcade::raw_bit('w') != termcade::raw_key(loon_terminal::Key { code: loon_terminal::KeyCode.Up, .. }));
+    var tracker = loon_terminal::KeyTracker { .. };
+    tracker.release_text = true;
+    tracker.release_keys = true;
+    loon_terminal::tracker_event(tracker, key(loon_terminal::KeyCode.Up, 0), 0);
+    loon_terminal::tracker_event(tracker, text_key('w'), 0);
+    loon_terminal::tracker_event(tracker, text_key('.'), 0);
+    let both = termcade::tracker_raw(tracker, false);
+    assert(both == (termcade::RAW_UP | termcade::raw_bit('w') | termcade::raw_bit('.')));
+    loon_terminal::tracker_event(tracker, key(loon_terminal::KeyCode.Up, 0, loon_terminal::KeyAction.Release), 10);
+    assert(termcade::tracker_raw(tracker, false) == (termcade::raw_bit('w') | termcade::raw_bit('.')));
 }
 
 fn new_counter_arcade(keys: loon_terminal::KeyTracker&, surface: loon::Surface&, scratch: termcade::Scratch&) -> termcade::Arcade<Counter> {

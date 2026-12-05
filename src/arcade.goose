@@ -37,12 +37,42 @@ struct Arcade<Game> {
     clock_running:   bool               = false,
     focus_paused:    bool               = false,
     held:            u32                = 0,
+    raw_held:        u64                = 0,
     text:            Input              = Input { .. },
     highs:           HighScore[4]       = [HighScore { .. }; 4],
     loaded:          u32                = 0,
     recording:       bool               = false,
     run_count:       i64                = 0,
     run_held:        u32                = 0,
+    pointer:         Pointer            = Pointer { .. },
+}
+
+// The mouse since the last tick. `col` and `row` are terminal cells; presses, releases and
+// wheel turns accumulate until the next `sample` hands them to the game.
+struct Pointer {
+    col:      i32  = -1,
+    row:      i32  = -1,
+    seen:     bool = false,
+    held:     u32  = 0,
+    pressed:  u32  = 0,
+    released: u32  = 0,
+    wheel:    i32  = 0,
+}
+
+// Where the game's drawing area sits in the terminal, from the same rules the arcade paints with.
+struct Stage { x0: i32, y0: i32, scale: i32, surface_w: i32, surface_h: i32, pixel_rows: i32 }
+
+fn stage_for(info: GameInfo, width: i32, height: i32) -> Stage {
+    var scale: i32 = 1;
+    var surface_w = min(width, MAX_VIEW_W);
+    var surface_h = min((height - 2) * 2, MAX_VIEW_H);
+    if info.fit == Fit.Board {
+        scale = clamp(pick_scale(info.width, info.height, width, height - 2, info.max_zoom), 1, max(1, info.max_zoom));
+        surface_w = info.width * scale;
+        surface_h = info.height * scale;
+    }
+    let pixel_rows = (surface_h + 1) / 2;
+    return Stage { (width - surface_w) / 2, 1 + (height - 2 - pixel_rows) / 2, scale, surface_w, surface_h, pixel_rows };
 }
 
 // Inferred releases are for terminals that never report them: a tap must not look like a
@@ -70,7 +100,11 @@ fn begin_session<Game>(app: Arcade<Game>&) {
     loon_terminal::tracker_end_frame(app.keys);
     app.keys.timeouts = held_timeouts();
     app.held = 0;
+    app.raw_held = 0;
     app.text = Input { .. };
+    app.pointer.pressed = 0;
+    app.pointer.released = 0;
+    app.pointer.wheel = 0;
     app.previous_ns = clock_ns();
     app.tick_remainder = 0;
     app.focus_paused = false;
@@ -146,10 +180,58 @@ fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
     let mask = tracker_mask(app.keys, true) & ~bit(Button.Pause);
     var input = tick_input(mask, app.held, app.text);
     input.inferred = !app.keys.release_keys;
+    fill_pointer(app, input);
+    input.raw = tracker_raw(app.keys, true);
+    input.raw_pressed = input.raw & ~app.raw_held;
+    input.raw_events = app.text.raw_events;
+    app.raw_held = input.raw;
     app.held = mask;
     app.text = Input { .. };
     loon_terminal::tracker_end_frame(app.keys);
     return input;
+}
+
+// Hand the accumulated mouse state to the tick's input and clear the edges.
+fn fill_pointer<Game>(app: Arcade<Game>&, input: Input&) {
+    let p .= app.pointer;
+    let stage = stage_for(app.info, app.size.width, app.size.height);
+    input.view_w = stage.surface_w / stage.scale;
+    input.view_h = stage.surface_h / stage.scale;
+    if !p.seen { return; }
+    let x, y, inside = pointer_pixel(p.col, p.row, stage.x0, stage.y0, stage.scale, stage.surface_w / stage.scale, stage.surface_h / stage.scale);
+    input.pointer_x = x;
+    input.pointer_y = y;
+    input.pointer_inside = inside;
+    input.pointer_seen = true;
+    input.pointer_held = p.held;
+    input.pointer_pressed = p.pressed;
+    input.pointer_released = p.released;
+    input.wheel = p.wheel;
+    p.pressed = 0;
+    p.released = 0;
+    p.wheel = 0;
+}
+
+// Track a mouse report. Position and held buttons always update; edges and wheel turns are
+// kept only while the game is running, so clicks on a pause or results screen do nothing.
+fn note_mouse<Game>(app: Arcade<Game>&, mouse: loon_terminal::Mouse) {
+    let p .= app.pointer;
+    p.col = mouse.x;
+    p.row = mouse.y;
+    p.seen = true;
+    let bit = pointer_button_of(mouse.button);
+    let live = app.screen == Screen.Playing;
+    match mouse.action {
+        Press => { p.held |= bit; if live { p.pressed |= bit; } },
+        Release => { p.held &= ~bit; if live { p.released |= bit; } },
+        Move => {},
+        Scroll => {
+            if live {
+                if mouse.button == loon_terminal::MouseButton.WheelUp { p.wheel++; }
+                else if mouse.button == loon_terminal::MouseButton.WheelDown { p.wheel--; }
+            }
+        },
+    }
 }
 
 fn tick<Game, Step, GameResult>(app: Arcade<Game>&, now: i64) -> loon_terminal::LoopAction {
@@ -198,6 +280,7 @@ fn note_key<Game>(app: Arcade<Game>&, event: loon_terminal::Event, key: loon_ter
     for i in 8 {
         if (mask & (1 << i)) != 0 && app.text.steps[i] < 255 { app.text.steps[i]++; }
     }
+    app.text.raw_events |= raw_key(key);
     let scalar = typed_scalar(key);
     if scalar != 0 { type_char(app.text, scalar); }
 }
@@ -206,7 +289,13 @@ fn handle_key<Game, Reset, Step, GameResult>(app: Arcade<Game>&, event: loon_ter
     key: loon_terminal::Key) -> loon_terminal::LoopAction {
     if quit_key(key) && (key.modifiers.control || app.screen != Screen.Playing) { return loon_terminal::LoopAction.Quit; }
     let press = key.action == loon_terminal::KeyAction.Press && plain(key);
-    if press && key.code == loon_terminal::KeyCode.Escape {
+    let pause_p = press && app.info.pause_key && key.code == loon_terminal::KeyCode.Character && (key.scalar == 'p' || key.scalar == 'P');
+    // A game that sets `pause_key` lets P pause and resume as well (it is not for typing games).
+    if pause_p && app.screen == Screen.Paused && fits(app.info, app.size) {
+        set_screen(app, Screen.Playing);
+        return loon_terminal::LoopAction.Draw;
+    }
+    if (press && key.code == loon_terminal::KeyCode.Escape) || (pause_p && app.screen == Screen.Playing) {
         match app.screen {
             Playing => { set_screen(app, Screen.Paused); },
             Paused, Finished => {
@@ -239,6 +328,7 @@ fn update_game<Game, Reset, Step, GameResult>(app: Arcade<Game>&, context: loon_
     var action = loon_terminal::LoopAction.Wait;
     match event {
         Key key => { action = handle_key(app, event, key.key, Reset, Step, GameResult); },
+        Mouse mouse => { note_mouse(app, mouse.mouse); },
         Tick timer => { if timer.id == GAME_TIMER { action = tick(app, clock_ns(), Step, GameResult); } },
         Resize resize => {
             app.size = resize.size;
@@ -316,17 +406,13 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         put(frame, max(0, (width - loon::text_width(line1) as i32) / 2), height / 2 - 1, line1, text_style(0xffd166, true));
         put(frame, max(0, (width - loon::text_width(line2) as i32) / 2), height / 2, line2, text_style(0x8a93b8));
     } else {
-        var scale: i32 = 1;
-        var surface_w = min(width, MAX_VIEW_W);
-        var surface_h = min((height - 2) * 2, MAX_VIEW_H);
-        if app.info.fit == Fit.Board {
-            scale = clamp(pick_scale(app.info.width, app.info.height, width, height - 2, app.info.max_zoom), 1, max(1, app.info.max_zoom));
-            surface_w = app.info.width * scale;
-            surface_h = app.info.height * scale;
-        }
-        let pixel_rows = (surface_h + 1) / 2;
-        let x0 = (width - surface_w) / 2;
-        let y0 = 1 + (height - 2 - pixel_rows) / 2;
+        let stage = stage_for(app.info, width, height);
+        let scale = stage.scale;
+        let surface_w = stage.surface_w;
+        let surface_h = stage.surface_h;
+        let pixel_rows = stage.pixel_rows;
+        let x0 = stage.x0;
+        let y0 = stage.y0;
         if app.info.fit == Fit.Board { backdrop(frame, x0, y0, surface_w, pixel_rows); }
         // The arcade clears each layer, calls the game, then composites the layers bottom-up.
         var canvas = begin_canvas(app.info, app.scratch, app.surface, scale, surface_w, surface_h,
@@ -367,7 +453,9 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
 
 fn terminal_options() -> loon::TerminalOptions {
     var options = loon_terminal::options();
-    options.input = loon::InputModes { focus: true, extended_keys: true, all_keys: true, .. };
+    // Motion reporting gives hover; games that ignore the pointer never see it. Shift-drag still
+    // selects text in most terminals.
+    options.input = loon::InputModes { mouse: loon::MouseMode.Motion, focus: true, extended_keys: true, all_keys: true, .. };
     return options;
 }
 
