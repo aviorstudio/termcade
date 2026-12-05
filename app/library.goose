@@ -29,8 +29,12 @@ struct Library {
     screen:     i32    = 0,
     started_ns: i64    = 0,
     bests:      i64[4] = [0; 4],
-    // The start-up splash is playing; it hands over to the Library after TOTAL_MS or any key.
-    splash: bool = false,
+    // The start-up splash holds on its final frame until a key; the first key during the intro
+    // only jumps to that frame (`splash_skip_ms` advances the timeline), the next starts the
+    // hand-off (`splash_leave_ns`), after which the Library takes over.
+    splash:         bool = false,
+    splash_skip_ms: i64  = 0,
+    splash_leave_ns: i64 = 0,
 }
 
 fn new_library(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&,
@@ -114,19 +118,24 @@ fn end_splash(model: Library&, context: loon_terminal::EventLoop&) {
     loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
 }
 
-// Any key skips the splash and is consumed (Ctrl-C still quits); the Library never sees it.
+fn splash_ms(model: Library&) -> i64 { return (clock_ns() - model.started_ns) / 1000000 + model.splash_skip_ms; }
+
+// Keys are consumed by the splash (Ctrl-C still quits); the Library never sees them.
 fn update_splash(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
     match event {
         Key input => {
             let key = input.key;
             if key.action == loon_terminal::KeyAction.Release { return loon_terminal::LoopAction.Wait; }
             if key.modifiers.control && termcade::quit_key(key) { return loon_terminal::LoopAction.Quit; }
-            end_splash(model, context);
+            if model.splash_leave_ns != 0 { return loon_terminal::LoopAction.Wait; }
+            let shown = splash_ms(model);
+            if shown < termcade_splash::HOLD_MS { model.splash_skip_ms += termcade_splash::HOLD_MS - shown; }
+            else { model.splash_leave_ns = clock_ns(); }
             return loon_terminal::LoopAction.Draw;
         },
         Tick timer => {
             if timer.id != LIBRARY_TIMER { return loon_terminal::LoopAction.Wait; }
-            if (clock_ns() - model.started_ns) / 1000000 >= termcade_splash::TOTAL_MS { end_splash(model, context); }
+            if model.splash_leave_ns != 0 && (clock_ns() - model.splash_leave_ns) / 1000000 >= termcade_splash::GLIDE_MS { end_splash(model, context); }
             return loon_terminal::LoopAction.Draw;
         },
         Resize resize => {
@@ -432,7 +441,8 @@ fn paint_detail(model: Library&, frame: loon::Frame&) {
 
 fn paint_screen(model: Library&, frame: loon::Frame&) {
     if model.splash && !model.playing {
-        termcade_splash::paint(frame, model.scratch, (clock_ns() - model.started_ns) / 1000000);
+        let leave = if model.splash_leave_ns == 0 { -1 } else { (clock_ns() - model.splash_leave_ns) / 1000000 };
+        termcade_splash::paint(frame, model.scratch, splash_ms(model), (clock_ns() - model.started_ns) / 1000000, leave);
         return;
     }
     if !model.playing && model.screen == 1 { paint_detail(model, frame); return; }

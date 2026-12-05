@@ -15,7 +15,7 @@ termcade
 
 On Windows, unpack the ZIP and run `termcade.exe`. Keep the versioned toolkit file next to the executable for game authoring.
 
-A short start-up splash (about 2.4 s) shows the TERMCADE letters assembling above the Avior Studio name before the Library opens. Any key skips it and is not passed on. Skip it with `termcade --no-splash` or `TERMCADE_NO_SPLASH=1`; it also never plays on terminals smaller than 78x22.
+A start-up splash shows the TERMCADE letters assembling above the Avior Studio name and holds there until you press a key (a key during the intro jumps to the held frame; the key is not passed on), then glides into the Library. Skip it with `termcade --no-splash` or `TERMCADE_NO_SPLASH=1`; it also never plays on terminals smaller than 78x22.
 
 Termcade opens to the Library, a pixel-art screen with all four bundled games, an animated preview of the selected one and its best scores. Use Up and Down to select and Enter to play. In a game, Esc pauses and a second Esc returns to the Library. While paused, Enter resumes and R restarts. Ctrl+C exits at any time and Q exits from menus and pauses. Terminals that report key releases (kitty protocol, Windows) give exact held keys. Others infer releases from key repeat, so auto-shift is rougher there.
 

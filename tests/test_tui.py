@@ -175,30 +175,54 @@ def choose(arcade, index):
 
 @unittest.skipIf(os.name == 'nt', 'POSIX PTY checks run on Linux and macOS')
 class Journeys(unittest.TestCase):
-    def test_splash_plays_skips_and_hands_off(self):
+    def test_splash_holds_until_a_key_then_hands_off(self):
+        def wait(arcade, seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                arcade.pump()
+
+        def screen(arcade):
+            return '\n'.join(arcade.screen.display)
+
         with tempfile.TemporaryDirectory(prefix='termcade-splash-') as data:
-            # Left alone it shows the name and the studio, then lands in the Library.
+            # Left alone it shows the logo, the studio and the prompt, and stays there.
             with Arcade(data_dir=data, splash=True) as arcade:
                 arcade.contains('Termcade v')
+                arcade.contains('press any key')
                 arcade.contains('A V I O R   S T U D I O')
+                wait(arcade, 4)
+                self.assertIn('A V I O R   S T U D I O', screen(arcade))
+                self.assertIn('press any key', screen(arcade))
+                self.assertNotIn('› Downstack', screen(arcade))
+                # A key on the held frame enters the Library and is not passed on to it.
+                arcade.send(b'\r')
+                arcade.contains('› Downstack')
+                wait(arcade, 1)
+                self.assertNotIn('Score 0', screen(arcade))
+                self.assertNotIn('A V I O R', screen(arcade))
+                arcade.send(b'q')
+                arcade.restored()
+            # A key during the intro only jumps to the held frame; the second one continues.
+            with Arcade(data_dir=data, splash=True) as arcade:
+                wait(arcade, .3)
+                arcade.send(b'q')
+                arcade.contains('A V I O R   S T U D I O')
+                arcade.contains('press any key')
+                wait(arcade, 1)
+                self.assertNotIn('› Downstack', screen(arcade))
+                arcade.send(b'q')
                 arcade.contains('› Downstack')
                 arcade.send(b'q')
                 arcade.restored()
-            # A key skips it and is not passed on: Enter must not start the game.
+            # Ctrl-C quits at once, even from the splash.
             with Arcade(data_dir=data, splash=True) as arcade:
                 arcade.contains('A V I O R')
-                arcade.send(b'\r')
-                arcade.contains('› Downstack')
-                end = time.monotonic() + 1
-                while time.monotonic() < end:
-                    arcade.pump()
-                self.assertNotIn('Score 0', '\n'.join(arcade.screen.display))
-                arcade.send(b'q')
+                arcade.send(b'\x03')
                 arcade.restored()
             # The flag turns it off from the start.
             with Arcade('--no-splash', data_dir=data, splash=True) as arcade:
                 arcade.contains('› Downstack')
-                self.assertNotIn('A V I O R', '\n'.join(arcade.screen.display))
+                self.assertNotIn('A V I O R', screen(arcade))
                 arcade.send(b'q')
                 arcade.restored()
 
