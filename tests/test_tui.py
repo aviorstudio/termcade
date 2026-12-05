@@ -158,6 +158,8 @@ class Journeys(unittest.TestCase):
             arcade.contains('Best Sprint')
             arcade.contains('1:10.51')
             arcade.send(b'\x1b[A')
+            arcade.contains('› Hollowrun')
+            arcade.send(b'\x1b[A')
             arcade.contains('› Downstack')
             arcade.send(b'\r')
             arcade.contains('Downstack  Score 0')
