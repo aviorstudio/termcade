@@ -1,7 +1,7 @@
 namespace cinderwake;
 
 import termcade from "..";
-import loon from "nicodes/loon@b659cb110a0701ef895392ba55d73ae57879848b";
+import loon from "nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb";
 import emden from "aviorstudio/emden@68f114d708ededf88e771171f9bf62c1a91b1cee";
 import termcade.examples.cinderwake.grid;
 import termcade.examples.cinderwake.model;

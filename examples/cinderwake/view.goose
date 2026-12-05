@@ -11,7 +11,15 @@ import std;
 // Everything below draws into the pixel canvas at device resolution, one pixel per terminal
 // column, so bigger terminals show more arena rather than bigger pixels. Labels go to the text layer.
 
-struct Cam { x: i32, y: i32, scale: i32 }
+// `fx` is how many device pixels a logical pixel is wide and `fy` how many two logical rows are
+// tall on the layer being drawn (HalfBlock 1 and 2, Sextant 2 and 3), so the same world lands in
+// the same place on any layer and a finer one just resolves it more finely. `fine` layers draw
+// rounded, slightly smaller sprites.
+struct Cam { x: i32, y: i32, scale: i32, fx: i32, fy: i32, fine: bool, shrink: f64 }
+
+// Sprite size in a finer layer, as a share of the HalfBlock size. Positions and spacing stay put,
+// so the swarm looks as dense as before but each piece is smaller and rounder.
+const FINE_SHRINK: f64 = 0.8;
 
 fn cam_for(g: const Game&, c: termcade::Canvas&) -> Cam {
     let dx, dy = termcade::shake_offset(g.fx);
@@ -19,7 +27,9 @@ fn cam_for(g: const Game&, c: termcade::Canvas&) -> Cam {
     // more of the arena around the same centre, and a view wider than the arena centres it.
     let x = view_axis(g.run.cam_x + VIEW_W * FP / 2, c.width, WORLD_UW);
     let y = view_axis(g.run.cam_y + VIEW_H * FP / 2, c.height, WORLD_UH);
-    return Cam { x: x * c.scale / FP - dx * c.scale, y: y * c.scale / FP - dy * c.scale, scale: c.scale };
+    let fx = c.scale * c.px_w;
+    let fy = c.scale * c.px_h;
+    return Cam { x: x * fx / FP - dx * fx, y: y * fy / (2 * FP) - dy * fy / 2, scale: c.scale, fx: fx, fy: fy, fine: termcade::fine(c), shrink: FINE_SHRINK };
 }
 
 // Left edge, in 1/FP pixels, of a `view`-pixel window centred on `center` and kept inside `world`.
@@ -29,33 +39,61 @@ fn view_axis(center: i32, view: i32, world: i32) -> i32 {
     return clamp(center - span / 2, 0, world - span);
 }
 
-fn screen_x(cam: Cam, wx: i32) -> i32 { return wx * cam.scale / FP - cam.x; }
-fn screen_y(cam: Cam, wy: i32) -> i32 { return wy * cam.scale / FP - cam.y; }
+fn screen_x(cam: Cam, wx: i32) -> i32 { return wx * cam.fx / FP - cam.x; }
+fn screen_y(cam: Cam, wy: i32) -> i32 { return wy * cam.fy / (2 * FP) - cam.y; }
 
-// A w x h pixel rectangle centered on a world position.
+// Device pixels spanned by `n` logical pixels, across and down.
+fn span_x(cam: Cam, n: i32) -> i32 { return n * cam.fx; }
+fn span_y(cam: Cam, n: i32) -> i32 { return (n * cam.fy + 1) / 2; }
+
+// A w x h pixel part centered on a world position. A HalfBlock layer draws it as the square
+// it always was. A finer layer draws parts at least 3 across as ellipses (squares become
+// discs) and every part at FINE_SHRINK of the size, so sprites are rounder and smaller.
 fn blot(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, w: i32, h: i32, color: loon::Pixel) {
-    let s = cam.scale;
-    termcade::fill_device(c, screen_x(cam, wx) - w * s / 2, screen_y(cam, wy) - h * s / 2, w * s, h * s, color);
+    let x = screen_x(cam, wx);
+    let y = screen_y(cam, wy);
+    if !cam.fine {
+        termcade::fill_device(c, x - span_x(cam, w) / 2, y - span_y(cam, h) / 2, span_x(cam, w), span_y(cam, h), color);
+        return;
+    }
+    let dw = max(1, (span_x(cam, w) * cam.shrink + 0.5) as! i32);
+    let dh = max(1, (span_y(cam, h) * cam.shrink + 0.5) as! i32);
+    if w < 3 || h < 3 {
+        termcade::fill_device(c, x - dw / 2, y - dh / 2, dw, dh, color);
+        return;
+    }
+    // Ellipse through device pixel centres, so it is as round as the layer allows.
+    let rx = dw / 2.0;
+    let ry = dh / 2.0;
+    for v in -(dh / 2) - 1..dh / 2 + 2 {
+        let fy = (v + 0.5 - (dh % 2) / 2.0) / ry;
+        for u in -(dw / 2) - 1..dw / 2 + 2 {
+            let fx = (u + 0.5 - (dw % 2) / 2.0) / rx;
+            if fx * fx + fy * fy <= 1.0 { loon::surface_draw(c.surface, x + u, y + v, color); }
+        }
+    }
 }
 
 fn on_screen(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, margin: i32) -> bool {
     let x = screen_x(cam, wx);
     let y = screen_y(cam, wy);
-    let m = margin * cam.scale;
-    return x > -m && y > -m && x < c.width * cam.scale + m && y < c.height * cam.scale + m;
+    let mx = span_x(cam, margin);
+    let my = span_y(cam, margin);
+    return x > -mx && y > -my && x < c.surface.width + mx && y < c.surface.height + my;
 }
 
 fn circle(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, radius: i32, color: loon::Pixel) {
     let cx = screen_x(cam, wx);
     let cy = screen_y(cam, wy);
-    let r = radius * cam.scale / FP;
-    if r < 1 { return; }
-    var px = cx + r;
+    let rx = radius * cam.fx / FP;
+    let ry = radius * cam.fy / (2 * FP);
+    if rx < 1 { return; }
+    var px = cx + rx;
     var py = cy;
     for k: i32 in 1..33 {
         let a = k * 8;
-        let x = cx + cos_a(a) * r / 1024;
-        let y = cy + sin_a(a) * r / 1024;
+        let x = cx + cos_a(a) * rx / 1024;
+        let y = cy + sin_a(a) * ry / 1024;
         loon::surface_line(c.surface, px, py, x, y, color);
         px = x;
         py = y;
@@ -65,10 +103,14 @@ fn circle(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, radius: i32, color: 
 fn pix(hex: u32) -> loon::Pixel { return termcade::rgb(hex); }
 fn pixa(hex: u32, alpha: i32) -> loon::Pixel { return termcade::rgba(hex, clamp(alpha, 0, 255) as u8); }
 
+// A translucent colour for the canvas `c`: on the transparent HUD layer it is solid or gone.
+fn pa(c: termcade::Canvas&, hex: u32, alpha: i32) -> loon::Pixel { return termcade::fade(c, pixa(hex, alpha)); }
+
 fn floor_layer(c: termcade::Canvas&, cam: Cam, ms: i64) {
-    let s = cam.scale;
-    let w = c.width * s;
-    let h = c.height * s;
+    let sx = span_x(cam, 1);
+    let sy = span_y(cam, 1);
+    let w = c.surface.width;
+    let h = c.surface.height;
     termcade::fill_device(c, 0, 0, w, h, pix(0x04050d));
     let ax0 = screen_x(cam, 0);
     let ay0 = screen_y(cam, 0);
@@ -86,18 +128,18 @@ fn floor_layer(c: termcade::Canvas&, cam: Cam, ms: i64) {
     }
     for gx: i32 in 0..WORLD_W / 16 + 1 {
         let x = screen_x(cam, gx * 16 * FP);
-        if x >= left && x < right { termcade::fill_device(c, x, top, 1, bottom - top, pixa(0x3a4590, if gx % 4 == 0 { 70 } else { 34 })); }
+        if x >= left && x < right { termcade::fill_device(c, x, top, sx, bottom - top, pixa(0x3a4590, if gx % 4 == 0 { 70 } else { 34 })); }
     }
     for gy: i32 in 0..WORLD_H / 16 + 1 {
         let y = screen_y(cam, gy * 16 * FP);
-        if y >= top && y < bottom { termcade::fill_device(c, left, y, right - left, 1, pixa(0x3a4590, if gy % 4 == 0 { 70 } else { 34 })); }
+        if y >= top && y < bottom { termcade::fill_device(c, left, y, right - left, sy, pixa(0x3a4590, if gy % 4 == 0 { 70 } else { 34 })); }
     }
     // Arena wall.
     let wall = pix(0x6b78d8);
-    if ax0 >= 0 && ax0 < w { termcade::fill_device(c, ax0 - s, top, s, bottom - top, wall); }
-    if ax1 >= 0 && ax1 < w { termcade::fill_device(c, ax1, top, s, bottom - top, wall); }
-    if ay0 >= 0 && ay0 < h { termcade::fill_device(c, left, ay0 - s, right - left, s, wall); }
-    if ay1 >= 0 && ay1 < h { termcade::fill_device(c, left, ay1, right - left, s, wall); }
+    if ax0 >= 0 && ax0 < w { termcade::fill_device(c, ax0 - sx, top, sx, bottom - top, wall); }
+    if ax1 >= 0 && ax1 < w { termcade::fill_device(c, ax1, top, sx, bottom - top, wall); }
+    if ay0 >= 0 && ay0 < h { termcade::fill_device(c, left, ay0 - sy, right - left, sy, wall); }
+    if ay1 >= 0 && ay1 < h { termcade::fill_device(c, left, ay1, right - left, sy, wall); }
 }
 
 fn draw_pickups(g: const Game&, c: termcade::Canvas&, cam: Cam) {
@@ -273,8 +315,11 @@ fn draw_bolts(g: const Game&, c: termcade::Canvas&, cam: Cam) {
     }
 }
 
-fn draw_player(g: const Game&, c: termcade::Canvas&, cam: Cam) {
+fn draw_player(g: const Game&, c: termcade::Canvas&, world: Cam) {
     let r .= g.run;
+    // The player keeps its full size on a finer layer so it stays easy to find in a swarm.
+    var cam = world;
+    cam.shrink = 1.0;
     let x = r.px;
     let y = r.py;
     if r.phase == Phase.Dead { return; }
@@ -314,8 +359,8 @@ fn draw_effects(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         let y0 = screen_y(cam, z.y0);
         let x1 = screen_x(cam, z.x1);
         let y1 = screen_y(cam, z.y1);
-        let mx = (x0 + x1) / 2 + ((z.ttl * 7 + i as i32 * 3) % 5 - 2) * cam.scale;
-        let my = (y0 + y1) / 2 + ((z.ttl * 5 + i as i32) % 5 - 2) * cam.scale;
+        let mx = (x0 + x1) / 2 + ((z.ttl * 7 + i as i32 * 3) % 5 - 2) * cam.fx;
+        let my = (y0 + y1) / 2 + ((z.ttl * 5 + i as i32) % 5 - 2) * cam.fy / 2;
         loon::surface_line(c.surface, x0, y0, mx, my, pixa(0x8fd8ff, a));
         loon::surface_line(c.surface, mx, my, x1, y1, pixa(0xffffff, a));
     }
@@ -326,7 +371,22 @@ fn draw_effects(g: const Game&, c: termcade::Canvas&, cam: Cam) {
 }
 
 // Particles are Emden entities in the Fx world; draw them through the camera.
-fn draw_particles(g: const Game&, c: termcade::Canvas&, cam: Cam) {
+// Whether the world layer is dark floor under the cell of `spark` that holds device pixel (x, y).
+// A cell holds one glyph, so a Braille spark over a sprite would erase it; sparks are only shown
+// where the arena underneath is plain floor.
+fn floor_under(world: termcade::Canvas&, spark: termcade::Canvas&, x: i32, y: i32) -> bool {
+    let cx = x / spark.px_w;
+    let cy = y / spark.px_h;
+    for j in world.px_h {
+        for i in world.px_w {
+            let p, found = loon::surface_get(world.surface, cx * world.px_w + i, cy * world.px_h + j);
+            if found && max(p.red, max(p.green, p.blue)) > 110 { return false; }
+        }
+    }
+    return true;
+}
+
+fn draw_particles(g: const Game&, world: termcade::Canvas&, c: termcade::Canvas&, cam: Cam) {
     var cursor = emden::join(g.fx.world, g.fx.world.stores.motion, g.fx.world.stores.look);
     while true {
         let row = emden::next(g.fx.world, cursor, g.fx.world.stores.motion, g.fx.world.stores.look);
@@ -335,34 +395,41 @@ fn draw_particles(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         var look = termcade::Look { 0, 0, 0, 0.0 };
         emden::read(g.fx.world, g.fx.world.stores.motion, row.entity, motion);
         emden::read(g.fx.world, g.fx.world.stores.look, row.entity, look);
-        let alpha = clamp(look.life * 512 / look.total, 0, 255) as u8;
-        let size = max(1, (look.size * cam.scale) as! i32);
-        termcade::fill_device(c, (motion.x * cam.scale) as! i32 - cam.x, (motion.y * cam.scale) as! i32 - cam.y, size, size,
-            termcade::rgba(look.color, alpha));
+        var alpha = clamp(look.life * 512 / look.total, 0, 255) as u8;
+        // A transparent layer drops translucent pixels: stay solid, then vanish.
+        if !c.backed { if look.life * 4 < look.total { continue; } alpha = 255; }
+        // A finer layer shows a spark as half a logical pixel: a single dot in Octant or Braille.
+        let grain: f64 = if cam.fine { 0.5 } else { 1.0 };
+        let w = max(1, (look.size * cam.fx * grain) as! i32);
+        let h = max(1, (look.size * cam.fy / 2 * grain) as! i32);
+        let x = (motion.x * cam.fx) as! i32 - cam.x;
+        let y = (motion.y * cam.fy / 2) as! i32 - cam.y;
+        if !c.backed && !floor_under(world, c, x, y) { continue; }
+        termcade::fill_device(c, x, y, w, h, termcade::rgba(look.color, alpha));
     }
 }
 
+// Damage numbers, in the pixel font at logical scale. `c` is the layer they go on (HalfBlock).
 fn draw_pops(g: const Game&, c: termcade::Canvas&, cam: Cam) {
     let r .= g.run;
     for i in r.pops.len {
         let p = r.pops[i];
         let text = str(p.value);
-        let x = screen_x(cam, p.x) / cam.scale - termcade::text_width_px(text) / 2;
-        let y = screen_y(cam, p.y) / cam.scale;
         let fade = clamp(p.ttl * 14, 0, 255);
-        let sc = c.scale;
-        // Pixel font at logical scale: draw with fill_device for sub-pixel smooth rise.
         let tw = termcade::text_width_px(text);
+        // A transparent layer would draw the shadow as a solid block, so it goes without one.
+        let shadow = if c.backed { pixa(0x05060f, fade) } else { loon::Pixel { .. } };
+        let ink = termcade::fade(c, pixa(p.color, fade));
         for ch, at in text {
             let rows = termcade::font_rows[termcade::glyph_index(ch)];
             for row: i32 in 5 {
                 let bits = rows[row as i64] - '0';
                 for col: i32 in 3 {
                     if (bits & (4 >> col)) != 0 {
-                        let ox = screen_x(cam, p.x) - tw * sc / 2 + (at as i32 * 4 + col) * sc;
-                        let oy = screen_y(cam, p.y) + row * sc;
-                        termcade::fill_device(c, ox + sc, oy + sc, sc, sc, pixa(0x05060f, fade));
-                        termcade::fill_device(c, ox, oy, sc, sc, pixa(p.color, fade));
+                        let ox = screen_x(cam, p.x) - span_x(cam, tw) / 2 + span_x(cam, at as i32 * 4 + col);
+                        let oy = screen_y(cam, p.y) + span_y(cam, row);
+                        termcade::fill_device(c, ox + span_x(cam, 1), oy + span_y(cam, 1), span_x(cam, 1), span_y(cam, 1), shadow);
+                        termcade::fill_device(c, ox, oy, span_x(cam, 1), span_y(cam, 1), ink);
                     }
                 }
             }
@@ -375,16 +442,18 @@ fn vignette(c: termcade::Canvas&, r: const Run&) {
     if pct >= 40 || r.phase == Phase.Dead { return; }
     let pulse:    i32 = 60 + (if ((c.ms / 260) % 2) == 0 { 30 } else { 0 });
     let strength: i32 = (40 - pct) * pulse / 40;
-    let s = c.scale;
-    let w = c.width * s;
-    let h = c.height * s;
+    let sx = c.scale * c.px_w;
+    let sy = (c.scale * c.px_h + 1) / 2;
+    let w = c.surface.width;
+    let h = c.surface.height;
     for band: i32 in 0..7 {
         let a: i32 = strength * (7 - band) / 7;
-        let t = band * s;
-        termcade::fill_device(c, 0, t, w, s, pixa(0xff1030, a));
-        termcade::fill_device(c, 0, h - t - s, w, s, pixa(0xff1030, a));
-        termcade::fill_device(c, t, 0, s, h, pixa(0xff1030, a));
-        termcade::fill_device(c, w - t - s, 0, s, h, pixa(0xff1030, a));
+        let tx = band * sx;
+        let ty = band * sy;
+        termcade::fill_device(c, 0, ty, w, sy, pixa(0xff1030, a));
+        termcade::fill_device(c, 0, h - ty - sy, w, sy, pixa(0xff1030, a));
+        termcade::fill_device(c, tx, 0, sx, h, pixa(0xff1030, a));
+        termcade::fill_device(c, w - tx - sx, 0, sx, h, pixa(0xff1030, a));
     }
 }
 
@@ -404,9 +473,9 @@ fn clock(ticks: i32) -> u8[>..] {
 fn hud(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
     let w = c.width;
-    termcade::fill_rect(c, 0, 0, w, 5, pixa(0x05060f, 175));
+    termcade::fill_rect(c, 0, 0, w, 5, pa(c, 0x05060f, 175));
     let bottom = c.height - 4;
-    termcade::fill_rect(c, 0, bottom, w, 4, pixa(0x05060f, 175));
+    termcade::fill_rect(c, 0, bottom, w, 4, pa(c, 0x05060f, 175));
     // Health.
     let pct = clamp(r.hp * 100 / max(1, r.max_hp), 0, 100);
     let hp_color: u32 = if pct > 55 { 0x5ce87a } else if pct > 28 { 0xffd166 } else { 0xff4466 };
@@ -438,6 +507,13 @@ fn hud(g: const Game&, c: termcade::Canvas&) {
     label_right(c, w - 1, bottom + 2, build, label_style(0xdde3f5));
 }
 
+// Darken everything the game has drawn so far with a full-screen overlay card on top. On the
+// transparent HUD layer that means dimming the layers below; on a shared surface it is a plain fill.
+fn shade(c: termcade::Canvas&, hex: u32, alpha: i32) {
+    if c.backed { termcade::fill_rect(c, 0, 0, c.width, c.height, pixa(hex, alpha)); }
+    else { termcade::dim_other_layers(c, pix(hex), alpha); }
+}
+
 fn banner(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
     if !termcade::tween_active(r.banner) { return; }
@@ -450,9 +526,9 @@ fn banner(g: const Game&, c: termcade::Canvas&) {
     let size: i32 = if name.len > 12 { 1 } else { 2 };
     let y = 8 - rise + 3;
     let width = termcade::text_width_px(name, size);
-    termcade::fill_rect(c, 0, y - 2, c.width, 5 * size + 4, pixa(0x05060f, (alpha * 120.0) as! i32));
-    termcade::text_px(c, c.width / 2 - width / 2 + size, y + size, name, pixa(0x05060f, (alpha * 220.0) as! i32), size);
-    termcade::text_px(c, c.width / 2 - width / 2, y, name, pixa(colors[r.banner_id], (alpha * 255.0) as! i32), size);
+    termcade::fill_rect(c, 0, y - 2, c.width, 5 * size + 4, pa(c, 0x05060f, (alpha * 120.0) as! i32));
+    termcade::text_px(c, c.width / 2 - width / 2 + size, y + size, name, pa(c, 0x05060f, (alpha * 220.0) as! i32), size);
+    termcade::text_px(c, c.width / 2 - width / 2, y, name, pa(c, colors[r.banner_id], (alpha * 255.0) as! i32), size);
 }
 
 fn boss_bar(g: const Game&, c: termcade::Canvas&) {
@@ -473,7 +549,9 @@ fn boss_bar(g: const Game&, c: termcade::Canvas&) {
     }
 }
 
-fn draw_world(g: const Game&, c: termcade::Canvas&) {
+// `c` is layer 0 (the arena), `sparks` the particle layer and `hud` the HUD layer. They are
+// drawn in this order so that when they share one surface the picture is the single canvas one.
+fn draw_world(g: const Game&, c: termcade::Canvas&, sparks: termcade::Canvas&, hud: termcade::Canvas&) {
     let cam = cam_for(g, c);
     floor_layer(c, cam, c.ms);
     draw_pickups(g, c, cam);
@@ -483,8 +561,8 @@ fn draw_world(g: const Game&, c: termcade::Canvas&) {
     draw_player(g, c, cam);
     draw_bolts(g, c, cam);
     draw_effects(g, c, cam);
-    draw_particles(g, c, cam);
-    draw_pops(g, c, cam);
+    draw_particles(g, c, sparks, cam_for(g, sparks));
+    draw_pops(g, hud, cam_for(g, hud));
     vignette(c, g.run);
 }
 
@@ -534,7 +612,7 @@ fn card(g: const Game&, c: termcade::Canvas&, index: i32, x: i32, y0: i32) {
     let y = if selected { y0 - 1 } else { y0 };
     let accent = accent_of(id);
     let pulse: i32 = if selected { 150 + (if ((c.ms / 180) % 2) == 0 { 60 } else { 0 }) } else { 0 };
-    if selected { termcade::fill_rect(c, x - 2, y - 2, w + 4, h + 4, pixa(accent, 90 + pulse / 3)); }
+    if selected { termcade::fill_rect(c, x - 2, y - 2, w + 4, h + 4, pa(c, accent, 90 + pulse / 3)); }
     termcade::fill_rect(c, x - 1, y - 1, w + 2, h + 2, pix(if selected { 0xffffff } else { 0x4a5399 }));
     termcade::fill_rect(c, x, y, w, h, pix(0x0b0e26));
     termcade::fill_rect(c, x, y, w, 3, pix(accent));
@@ -555,7 +633,7 @@ fn card(g: const Game&, c: termcade::Canvas&, index: i32, x: i32, y0: i32) {
 
 fn choose_screen(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
-    termcade::fill_rect(c, 0, 0, c.width, c.height, pixa(0x03040a, 200));
+    shade(c, 0x03040a, 200);
     // The cards are laid out for 80x44 pixels and centred in whatever space there is.
     c.dx += (c.width - VIEW_W) / 2;
     c.dy += (c.height - VIEW_H) / 2;
@@ -573,7 +651,7 @@ fn final_screen(g: const Game&, c: termcade::Canvas&) {
     let r .= g.run;
     let won = r.phase == Phase.Won;
     let t = termcade::tween_t(r.ended);
-    termcade::fill_rect(c, 0, 0, c.width, c.height, pixa(0x03040a, (190.0 * min(1.0, t * 2.0)) as! i32));
+    shade(c, 0x03040a, (190.0 * min(1.0, t * 2.0)) as! i32);
     if t < 0.25 { return; }
     c.dx += (c.width - VIEW_W) / 2;
     c.dy += (c.height - VIEW_H) / 2;
@@ -611,13 +689,15 @@ fn final_screen(g: const Game&, c: termcade::Canvas&) {
 }
 
 fn draw(g: const Game&, c: termcade::Canvas&) {
-    draw_world(g, c);
+    var sparks = termcade::layer(c, 1);
+    var hud_layer = termcade::layer(c, 2);
+    draw_world(g, c, sparks, hud_layer);
     if g.run.phase == Phase.Playing {
-        hud(g, c);
-        boss_bar(g, c);
-        banner(g, c);
+        hud(g, hud_layer);
+        boss_bar(g, hud_layer);
+        banner(g, hud_layer);
     }
-    if g.run.phase == Phase.Choosing { choose_screen(g, c); }
-    if g.run.phase == Phase.Dead || g.run.phase == Phase.Won { final_screen(g, c); }
+    if g.run.phase == Phase.Choosing { choose_screen(g, hud_layer); }
+    if g.run.phase == Phase.Dead || g.run.phase == Phase.Won { final_screen(g, hud_layer); }
     termcade::fx_draw_flash(g.fx, c);
 }

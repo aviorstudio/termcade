@@ -391,6 +391,30 @@ class Journeys(unittest.TestCase):
                 arcade.send(b'\x03')
                 arcade.restored()
 
+    def test_pixel_detail_setting(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-detail-') as data:
+            saved = Path(data) / 'termcade/pixel-detail'
+            with Arcade(data_dir=data, columns=120, rows=36) as arcade:
+                arcade.contains('Library')
+                arcade.contains('Pixel detail: Auto')
+                arcade.send(b'p')
+                arcade.contains('Octant')
+                arcade.contains('Quadrant')
+                arcade.send(b'\x1b[C')
+                arcade.contains('Exact')
+                end = time.monotonic() + 5
+                while not saved.exists() and time.monotonic() < end:
+                    arcade.pump(.05)
+                self.assertEqual(saved.read_text().strip(), 'Exact')
+                arcade.send(b'\r')
+                arcade.contains('Pixel detail: Exact')
+                arcade.send(b'\x03')
+                arcade.restored()
+            with Arcade(data_dir=data) as arcade:
+                arcade.contains('Pixel detail: Exact')
+                arcade.send(b'\x03')
+                arcade.restored()
+
     def test_focus_loss_pauses(self):
         with tempfile.TemporaryDirectory(prefix='termcade-focus-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')

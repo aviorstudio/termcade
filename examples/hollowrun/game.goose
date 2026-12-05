@@ -84,7 +84,11 @@ struct Game {
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Hollowrun",
         controls: "Tap Space/Z/↑ hop, hold to climb · X dash · ←/→ mode · Enter retry",
-        width: WIDTH, height: HEIGHT, id: "hollowrun", .. };
+        width:    WIDTH, height: HEIGHT, id: "hollowrun", layer_count: 2,
+        // The cave, ship and HUD stay exact HalfBlock (soft gradients and anti-aliased edges). Sparks
+        // and debris are single Braille dots on top.
+        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 // Demo flights start at a zone's calm stretch so each loop shows a different set piece.

@@ -47,7 +47,12 @@ struct Game {
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Glyphstorm",
         controls: "a-z Type words · Tab/Backspace Release lock · Enter Continue",
-        width: WIDTH, height: HEIGHT, id: "glyphstorm", .. };
+        width:    WIDTH, height: HEIGHT, id: "glyphstorm", layer_count: 2,
+        // The scene (gradient, wall, ship sprites, words, HUD) stays exact HalfBlock. Beams,
+        // impact flashes, the lock-on reticle and sparks go to a Sextant layer above it, where
+        // lines and circles are far crisper. Under Exact both share one surface.
+        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 fn create(seed: u64, owner: u64) -> Game {
@@ -432,11 +437,38 @@ fn turret(c: termcade::Canvas&, game: const Game&) {
     }
 }
 
+// Colour `hex` at strength t/255 over the storm backdrop, as a solid pixel for a transparent layer.
+fn over_storm(hex: u32, t: i32) -> loon::Pixel { return termcade::mix(termcade::rgb(0x15112f), termcade::rgb(hex), t); }
+
+// A thin glowing beam from the turret to the target, drawn at the layer's own resolution.
+fn beam_fine(c: termcade::Canvas&, b: const Beam&, t: i32) {
+    let ox = base_x(c) + 0.5;
+    let oy = base_y(c) - 2 + 0.5;
+    let ex = fx(c, b.x1) + 0.5;
+    let ey = fy(c, b.y1) + 0.5;
+    let dx = ex - ox;
+    let dy = ey - oy;
+    let length = max(1.0, sqrt(dx * dx + dy * dy));
+    // Start a few pixels out from the barrel. A logical pixel wide core, with a dimmer glow either side.
+    let sx = ox + dx / length * 4.0;
+    let sy = oy + dy / length * 4.0;
+    let nx = -dy / length;
+    let ny = dx / length;
+    let glow = over_storm(b.color, t * 3 / 5);
+    let core = over_storm(0xffffff, max(t, 160));
+    for k in [-1.0, 1.0] {
+        termcade::line_f(c, sx + nx * 0.95 * k, sy + ny * 0.95 * k, ex + nx * 0.95 * k, ey + ny * 0.95 * k, glow);
+        termcade::line_f(c, sx + nx * 0.3 * k, sy + ny * 0.3 * k, ex + nx * 0.3 * k, ey + ny * 0.3 * k, core);
+    }
+    termcade::line_f(c, sx, sy, ex, ey, core);
+}
+
 fn beams(c: termcade::Canvas&, game: const Game&) {
     for i in BEAMS {
         let b = game.beams[i];
         if b.life <= 0 { continue; }
         let t = clamp(b.life * 255 / b.total, 0, 255);
+        if termcade::fine(c) { beam_fine(c, b, t); continue; }
         let ox = base_x(c);
         let oy = base_y(c) - 2;
         let ex = fx(c, b.x1);
@@ -460,6 +492,11 @@ fn impacts(c: termcade::Canvas&, game: const Game&) {
         let t = clamp(b.life * 255 / b.total, 0, 255);
         let ix = fx(c, b.x1);
         let iy = fy(c, b.y1);
+        if termcade::fine(c) {
+            termcade::fill_circle(c, ix + 0.5, iy + 0.5, 2.8, over_storm(b.color, t / 2));
+            termcade::fill_circle(c, ix + 0.5, iy + 0.5, 1.6, over_storm(0xffffff, t));
+            continue;
+        }
         termcade::fill_rect(c, ix - 2, iy - 2, 5, 5, termcade::rgba(b.color, (t / 2) as u8));
         termcade::fill_rect(c, ix - 1, iy - 1, 3, 3, termcade::rgba(0xffffff, t as u8));
     }
@@ -477,6 +514,27 @@ fn reticle(c: termcade::Canvas&, game: const Game&) {
     let h = sprite_height(kind_index(e.kind)) / 2 + 2;
     let pulse = ((c.ms / 160) % 2) as i32;
     let r = termcade::rgba(color, 220);
+    let ox = base_x(c);
+    let oy = base_y(c);
+    let steps = max(abs(x - ox), abs(y - oy)) / 3;
+    if termcade::fine(c) {
+        // Corner brackets as thin lines and a dotted guide, all at the layer's resolution.
+        let ink = termcade::solid(r);
+        for sx: i32 in 2 {
+            for sy: i32 in 2 {
+                let dx: f64 = if sx == 0 { -1.0 } else { 1.0 };
+                let dy: f64 = if sy == 0 { -1.0 } else { 1.0 };
+                let cx = x + 0.5 + dx * (w + pulse);
+                let cy = y + 0.5 + dy * (h + pulse);
+                termcade::line_f(c, cx, cy, cx - dx * 2.2, cy, ink);
+                termcade::line_f(c, cx, cy, cx, cy - dy * 2.2, ink);
+            }
+        }
+        for s: i32 in 1..steps {
+            termcade::spark(c, ox + 0.5 + (x - ox) * s / steps, oy + 0.5 + (y - oy) * s / steps, over_storm(color, 90));
+        }
+        return;
+    }
     for sx: i32 in 2 {
         for sy: i32 in 2 {
             let dx: i32 = if sx == 0 { -1 } else { 1 };
@@ -487,9 +545,6 @@ fn reticle(c: termcade::Canvas&, game: const Game&) {
             termcade::fill_rect(c, cx, cy - (if dy < 0 { 0 } else { 1 }), 1, 2, r);
         }
     }
-    let ox = base_x(c);
-    let oy = base_y(c);
-    let steps = max(abs(x - ox), abs(y - oy)) / 3;
     for s: i32 in 1..steps {
         termcade::plot(c, ox + (x - ox) * s / steps, oy + (y - oy) * s / steps, termcade::rgba(color, 90));
     }
@@ -795,14 +850,15 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     let dx, dy = termcade::shake_offset(game.fx);
     c.dx = dx;
     c.dy = dy;
+    var action = termcade::layer(c, 1);
     wall(c, game);
-    beams(c, game);
+    beams(action, game);
     let overlay = core.phase == Phase.Over || core.phase == Phase.Summary;
     enemies(c, game, !overlay);
-    impacts(c, game);
-    reticle(c, game);
+    impacts(action, game);
+    reticle(action, game);
     turret(c, game);
-    termcade::fx_draw_particles(game.fx, c, c.width / (WIDTH as f64), (c.height - READOUT) / (FIELD_H as f64));
+    termcade::fx_draw_particles(game.fx, action, c.width / (WIDTH as f64), (c.height - READOUT) / (FIELD_H as f64));
     freeze_tint(c, game);
     if !overlay { pops_draw(c, game); }
     c.dx = 0;
@@ -821,6 +877,7 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
 // A stateless looping attract: four words fall toward the base, a typist locks on, strips
 // their letters one by one with beams, and each word bursts apart. Works at any canvas size.
 fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
+    var action = termcade::layer(c, 1);
     let w = c.width;
     let h = c.height;
     termcade::gradient(c, 0, 0, w, h, termcade::rgb(0x0d1030), termcade::rgb(0x1b0f33));
@@ -863,7 +920,7 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
                     let speed = 0.4 + (hh / 7 % 100) / 90.0;
                     let px = x + cos(angle) * speed * t;
                     let py = y + sin(angle) * speed * t * 0.8 + 0.02 * t * t;
-                    termcade::plot(c, px as! i32, py as! i32, termcade::rgba(kind_color((hh % 9) as i32), ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8)));
+                    termcade::spark(action, px, py, termcade::fade(action, termcade::rgba(kind_color((hh % 9) as i32), ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8))));
                 }
                 if labels { termcade::text_px_centered(c, x, y - 4 - (t / 4.0) as! i32, str("+", len * 10), termcade::rgba(0xfff1a8, ((max(0.0, 1.0 - t / 26.0) * 255.0) as! u8)), 1); }
             }
@@ -884,8 +941,13 @@ fn attract(c: termcade::Canvas&, ms: i64, labels: bool = true) {
             }
             let since = (age - start - 500) % strip_ms;
             if since < 90 && typed < len + 1 {
-                termcade::line(c, w / 2, base_y - 3, x, y, termcade::rgba(0xffffff, 220));
-                termcade::fill_rect(c, x - 1, y - 1, 3, 3, termcade::rgba(0xffffff, 220));
+                if termcade::fine(action) {
+                    termcade::line_f(action, w / 2 + 0.5, base_y - 3 + 0.5, x + 0.5, y + 0.5, termcade::rgb(0xffffff));
+                    termcade::fill_circle(action, x + 0.5, y + 0.5, 1.6, termcade::rgb(0xffffff));
+                } else {
+                    termcade::line(c, w / 2, base_y - 3, x, y, termcade::rgba(0xffffff, 220));
+                    termcade::fill_rect(c, x - 1, y - 1, 3, 3, termcade::rgba(0xffffff, 220));
+                }
             }
         }
         if remaining > 0 && labels {

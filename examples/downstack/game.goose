@@ -40,7 +40,10 @@ struct Game {
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Downstack",
         controls: "←→ Move · ↓ Soft · Space Drop · ↑ Rotate · Z/X Rotate back · C Hold",
-        width: WIDTH, height: HEIGHT, id: "downstack", timed: 2, fit: termcade::Fit.Board, max_zoom: 2, .. };
+        width:    WIDTH, height: HEIGHT, id: "downstack", timed: 2, fit: termcade::Fit.Board, max_zoom: 2,
+        // The board and everything exact stay HalfBlock; line-clear sparks are Braille dots on top.
+        layer_count: 2, layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 fn create(seed: u64, owner: u64) -> Game {
@@ -515,7 +518,8 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     locked_cells(c, game);
     trail(c, game);
     active_piece(c, game);
-    termcade::fx_draw_particles(game.fx, c);
+    var sparks = termcade::layer(c, 1);
+    termcade::fx_draw_particles(game.fx, sparks, 1.0, 1.0, 0.0, if termcade::fine(sparks) { 0.5 } else { 1.0 });
     c.dx = 0;
     c.dy = 0;
     hud(c, game);
@@ -569,6 +573,7 @@ fn preview(c: termcade::Canvas&, ms: i64) {
         }
     }
     if t >= clear_start && t < 5600 {
+        var sparks = termcade::layer(c, 1);
         let age = (t - clear_start) / 40.0;
         for k: i32 in 0..40 {
             let h = hash(k + 99);
@@ -577,7 +582,7 @@ fn preview(c: termcade::Canvas&, ms: i64) {
             let x = x0 + cols * BLOCK / 2 + cos(angle) * speed * age;
             let y = rows * BLOCK - 4 + sin(angle) * speed * age * 0.6 + 0.03 * age * age;
             let alpha = max(0.0, 1.0 - age / 30.0) * 255.0;
-            termcade::plot(c, x as! i32, y as! i32, termcade::rgba(color_of((h % 7) as i32), alpha as! u8));
+            termcade::spark(sparks, x, y, termcade::fade(sparks, termcade::rgba(color_of((h % 7) as i32), alpha as! u8)));
         }
         let rise = min(1.0, (t - clear_start) / 200.0);
         termcade::text_px_centered(c, c.width / 2, 6 + ((1.0 - rise) * 6.0) as! i32, "QUAD",

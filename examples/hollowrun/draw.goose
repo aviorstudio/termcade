@@ -352,11 +352,13 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     dust(c, v, cam, core.tick, biome_kind(core.zone));
     ghost_ship(c, v, game, cam);
     if core.alive { ship_with_ghost(c, v, game, core, sx * U + lead); }
-    // Particles live in world pixels: shift the canvas origin to the camera.
+    // Particles live in world pixels: shift the canvas origin to the camera. They are drawn on
+    // their own layer, as single dots where that layer is Braille.
     let cam_px = cam / U;
-    c.dx += i32_of(-cam_px);
-    c.dy += i32_of(v.top + v.off / U - v.shift / U);
-    termcade::fx_draw_particles(game.fx, c);
+    var sparks = termcade::layer(c, 1);
+    sparks.dx = c.dx + i32_of(-cam_px);
+    sparks.dy = c.dy + i32_of(v.top + v.off / U - v.shift / U);
+    termcade::fx_draw_particles(game.fx, sparks, 1.0, 1.0, 0.0, if termcade::fine(sparks) { 0.5 } else { 1.0 });
     c.dx = 0;
     c.dy = 0;
     if title {

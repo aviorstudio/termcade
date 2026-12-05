@@ -328,21 +328,33 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         let x0 = (width - surface_w) / 2;
         let y0 = 1 + (height - 2 - pixel_rows) / 2;
         if app.info.fit == Fit.Board { backdrop(frame, x0, y0, surface_w, pixel_rows); }
-        loon::surface_resize(app.surface, surface_w, surface_h);
-        loon::surface_clear(app.surface, rgb(BACKGROUND));
-        var canvas = Canvas { app.surface, app.scratch, scale, surface_w / scale, surface_h / scale,
-            (clock_ns() - app.started_ns) / 1000000, .. };
+        // The arcade clears each layer, calls the game, then composites the layers bottom-up.
+        var canvas = begin_canvas(app.info, app.scratch, app.surface, scale, surface_w, surface_h,
+            (clock_ns() - app.started_ns) / 1000000, rgb(BACKGROUND));
         for i in CATEGORIES { canvas.bests[i] = high(app, i as i32).value; }
         Paint(app.game, canvas);
         if app.screen == Screen.Paused {
             app.scratch.labels.clear();
             app.scratch.text.clear();
-            loon::surface_fill_rect(app.surface, loon::Rect { 0, 0, app.surface.width, app.surface.height }, rgba(0x05060c, 190));
             canvas.dx = 0;
             canvas.dy = 0;
-            text_px_centered(canvas, canvas.width / 2, canvas.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
+            if app.info.layer_count == 0 {
+                loon::surface_fill_rect(app.surface, loon::Rect { 0, 0, app.surface.width, app.surface.height }, rgba(0x05060c, 190));
+                text_px_centered(canvas, canvas.width / 2, canvas.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
+            } else {
+                for i in canvas.layers.count { if canvas.layers.slots[i].target == i { dim_surface(layer_surface(i), rgb(0x05060c), 190); } }
+                // The pause text is drawn on its own transparent overlay so every layer mode is dimmed alike.
+                let overlay = layer_surface(OVERLAY_LAYER);
+                loon::surface_resize(overlay, surface_w, pixel_rows * 2);
+                loon::surface_clear(overlay);
+                var banner = Canvas { overlay, app.scratch, scale, canvas.width, canvas.height, canvas.ms, .. };
+                text_px_centered(banner, banner.width / 2, banner.height / 2 - 3, "PAUSED", rgb(0xf4f6ff), 1);
+            }
         }
-        loon::render_surface(frame, loon::Rect { x0, y0, surface_w, pixel_rows }, app.surface, loon::SurfaceMode.HalfBlock);
+        render_layers(frame, x0, y0, canvas);
+        if app.screen == Screen.Paused && app.info.layer_count > 0 {
+            loon::render_surface(frame, loon::Rect { x0, y0, surface_w, pixel_rows }, layer_surface(OVERLAY_LAYER), loon::SurfaceMode.HalfBlock);
+        }
         flush_labels(frame, app.scratch, x0, y0);
         hint = match app.screen {
             Playing => str(app.info.controls),
@@ -389,6 +401,8 @@ fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64,
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
     var scratch = Scratch { .. };
+    scratch.auto_detail = detect_auto_detail();
+    scratch.detail = load_detail();
     let recording = record_path.len > 0;
     var target: u8[>..] = [];
     target.append(record_path);
