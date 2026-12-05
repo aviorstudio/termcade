@@ -211,7 +211,7 @@ fn summary(c: termcade::Canvas&, game: const Game&) {
     let accent: u32 = if won { 0xffd166 } else { 0xff6f91 };
     termcade::text_px_centered(c, 28, 8, if won { "VICTORY" } else { "YOU DIED" }, tr(accent, alpha), 1);
     if t < 0.5 { return; }
-    termcade::label_centered(c, 28, 15, if won { "The Pale Wickward is no more. The lamp burns again." } else { game.cause[..] },
+    termcade::label_centered(c, 28, 15, if won { "The Wickward falls; the lamp burns on." } else { text_fit(game.cause[..], 38) },
         termcade::label_color(accent, true));
     let score = score_of(game);
     for i: i32 in 0..6 {

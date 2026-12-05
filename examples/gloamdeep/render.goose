@@ -109,7 +109,7 @@ fn lit_pixel(base: loon::Pixel, lr: i32, lg: i32, lb: i32, glow_boost: i32 = 0) 
 }
 
 fn remembered(base: loon::Pixel) -> loon::Pixel {
-    return px(base.red * 38 / 255 + 3, base.green * 42 / 255 + 4, base.blue * 62 / 255 + 8);
+    return px(base.red * 66 / 255 + 4, base.green * 72 / 255 + 5, base.blue * 110 / 255 + 12);
 }
 
 fn sample(game: const Game&, fl: Flick, x: i32, y: i32, u: i32, v: i32, channel: i32) -> i32 {

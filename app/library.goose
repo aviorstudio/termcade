@@ -39,7 +39,7 @@ fn entries() -> Entry[2] {
     return [Entry { downstack::info(), "Falling-block puzzle", "Stack, clear and chase combos in Marathon or race 40 lines in Sprint.",
         ["Marathon", "Sprint"], 0xffb347 },
         Entry { gloamdeep::info(), "Turn-based dungeon crawl", "Carry one candle down nine floors of a lightless keep: read the telegraphs, trade blows, drink unknown potions and face the guardian.",
-            ["Descent", "Fixed seed"], 0xffd166 }];
+            ["Descent", "Seeded"], 0xffd166 }];
 }
 
 fn load_bests(model: Library&) {
