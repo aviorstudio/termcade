@@ -158,6 +158,9 @@ class Journeys(unittest.TestCase):
             arcade.contains('Best Sprint')
             arcade.contains('1:10.51')
             arcade.send(b'\x1b[A')
+            arcade.contains('› Gloamdeep')
+            arcade.contains('Best Descent')
+            arcade.send(b'\x1b[B')
             arcade.contains('› Downstack')
             arcade.send(b'\r')
             arcade.contains('Downstack  Score 0')
@@ -175,6 +178,23 @@ class Journeys(unittest.TestCase):
             arcade.contains('› Downstack')
             arcade.resize(30, 7)
             arcade.contains('› Downstack')
+            arcade.send(b'\x03')
+            arcade.restored()
+
+    def test_gloamdeep_plays_from_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-gloamdeep-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            arcade.send(b'\x1b[A')
+            arcade.contains('› Gloamdeep')
+            arcade.send(b'\r')
+            arcade.contains('Gloamdeep  Score 0')
+            arcade.contains('DESCENT')
+            arcade.send(b'\r')
+            arcade.contains('HEALTH')
+            arcade.contains('FLOOR 1')
+            arcade.send(b'\x1b[C')
+            arcade.send(b'x')
+            arcade.contains('EQUIPPED')
             arcade.send(b'\x03')
             arcade.restored()
 

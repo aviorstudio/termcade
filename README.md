@@ -64,9 +64,12 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 | Game | Goal |
 | --- | --- |
 | [Downstack](examples/downstack) | Falling-block puzzle with hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
+| [Gloamdeep](examples/gloamdeep) | Turn-based dungeon crawl: nine procedural floors by candle light, telegraphed monsters, unidentified potions and scrolls, gear and a final guardian. |
 | [Starter](examples/starter) | The `dev new` scaffold: collect orbs with held keys. |
 
 Downstack controls are Left and Right to move (hold to auto-shift; terminals without key releases shift once per key repeat), Down to soft drop, Space to hard drop, Up to rotate clockwise, Z or X to rotate back, and C or Enter to hold. Marathon ranks by points and Sprint by completion time; only a cleared Sprint is recorded. Marathon levels up every 10 lines and plays until the stack tops out. Sprint is 40 lines against the clock. Replays retired with the old format, and `examples/downstack/replay.txt` is a Sprint played by `examples/downstack/autoplay.goose` (rebuild it with `goose run --offline tests/downstack_autoplay.goose -- examples/downstack/replay.txt`).
+
+Gloamdeep controls are the arrow keys or WASD to move and bump-attack (Y U B N for diagonals), Space to act (rest, pick up, take stairs, pray at altars), Enter to auto-explore until something hostile appears, X to open the pack, 1-9 to use or equip that pack slot, Right in the pack to drop and Esc to pause. Orange outlines and arrows on the map show where a monster will strike next turn. Potion colours and scroll labels are shuffled every run; drink to identify. The score counts depth, kills, gold and level, and Descent seeds each run from the clock while Fixed seed replays one dungeon. The map, lighting and sight (shadowcasting with coloured, flickering lights and dim remembered tiles) are pixels, labels and the log are text. `examples/gloamdeep/replay.txt` is a run played by `examples/gloamdeep/autoplay.goose` (rebuild it with `goose run --offline tests/gloamdeep_autoplay.goose -- examples/gloamdeep/replay.txt`).
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
 

@@ -5,8 +5,9 @@ import loon;
 import math;
 import std;
 import termcade.examples.downstack.game;
+import termcade.examples.gloamdeep.game;
 
-const COUNT = 1;
+const COUNT = 2;
 const LIBRARY_TIMER = 2;
 const PREVIEW_WIDTH = 40;
 const PREVIEW_HEIGHT = 24;
@@ -21,9 +22,10 @@ struct Entry {
 }
 
 struct Library {
-    entries:    Entry[1],
+    entries:    Entry[2],
     size:       loon::TerminalSize,
     downstack:  termcade::Arcade<downstack::Game>,
+    gloamdeep:  termcade::Arcade<gloamdeep::Game>,
     surface:    loon::Surface&,
     scratch:    termcade::Scratch&,
     keys:       loon_terminal::KeyTracker&,
@@ -33,9 +35,11 @@ struct Library {
     bests:      i64[4] = [0; 4],
 }
 
-fn entries() -> Entry[1] {
+fn entries() -> Entry[2] {
     return [Entry { downstack::info(), "Falling-block puzzle", "Stack, clear and chase combos in Marathon or race 40 lines in Sprint.",
-        ["Marathon", "Sprint"], 0xffb347 }];
+        ["Marathon", "Sprint"], 0xffb347 },
+        Entry { gloamdeep::info(), "Turn-based dungeon crawl", "Carry one candle down nine floors of a lightless keep: read the telegraphs, trade blows, drink unknown potions and face the guardian.",
+            ["Descent", "Fixed seed"], 0xffd166 }];
 }
 
 fn load_bests(model: Library&) {
@@ -44,9 +48,15 @@ fn load_bests(model: Library&) {
 }
 
 fn enter(model: Library&) {
-    model.downstack.size = model.size;
-    model.downstack.loaded = 0;
-    termcade::restart(model.downstack, downstack::reset);
+    if model.selected == 1 {
+        model.gloamdeep.size = model.size;
+        model.gloamdeep.loaded = 0;
+        termcade::restart(model.gloamdeep, gloamdeep::reset);
+    } else {
+        model.downstack.size = model.size;
+        model.downstack.loaded = 0;
+        termcade::restart(model.downstack, downstack::reset);
+    }
     model.playing = true;
 }
 
@@ -86,8 +96,16 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_termi
         _ => {},
     }
     if !model.playing { return update_menu(model, context, terminal); }
-    let action = termcade::update_game(model.downstack, context, terminal, downstack::reset, downstack::step, downstack::result);
-    if model.downstack.back_to_library {
+    var action = loon_terminal::LoopAction.Wait;
+    var back = false;
+    if model.selected == 1 {
+        action = termcade::update_game(model.gloamdeep, context, terminal, gloamdeep::reset, gloamdeep::step, gloamdeep::result);
+        back = model.gloamdeep.back_to_library;
+    } else {
+        action = termcade::update_game(model.downstack, context, terminal, downstack::reset, downstack::step, downstack::result);
+        back = model.downstack.back_to_library;
+    }
+    if back {
         model.playing = false;
         load_bests(model);
         loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
@@ -163,7 +181,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     var preview = termcade::Canvas { model.surface, model.scratch, scale, PREVIEW_WIDTH, PREVIEW_HEIGHT, ms,
         px / scale, py * 2 / scale };
     let entry = model.entries[model.selected];
-    downstack::preview(preview, ms);
+    if model.selected == 1 { gloamdeep::preview(preview, ms); } else { downstack::preview(preview, ms); }
     loon::render_surface(frame, loon::Rect { 0, 0, width, height }, model.surface, loon::SurfaceMode.HalfBlock);
 
     termcade::label_centered(chrome, width / 2, 14, "Library", style(0x8a93c8));
@@ -201,7 +219,8 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
 
 fn paint(model: Library&, frame: loon::Frame&) {
     if !model.playing { paint_library(model, frame); return; }
-    termcade::paint_arcade(model.downstack, frame, downstack::draw, downstack::result);
+    if model.selected == 1 { termcade::paint_arcade(model.gloamdeep, frame, gloamdeep::draw, gloamdeep::result); }
+    else { termcade::paint_arcade(model.downstack, frame, downstack::draw, downstack::result); }
 }
 
 fn open() -> bool {
@@ -217,6 +236,7 @@ fn open() -> bool {
         var model = Library {
             entries:    catalog, size: size,
             downstack:  termcade::new_arcade<downstack::Game>(catalog[0].game, SEED, true, size, keys, game_surface, scratch, downstack::create),
+            gloamdeep:  termcade::new_arcade<gloamdeep::Game>(catalog[1].game, SEED, true, size, keys, game_surface, scratch, gloamdeep::create),
             surface:    surface, scratch: scratch, keys: keys,
             started_ns: clock_ns(),
             .. };
