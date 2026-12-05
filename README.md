@@ -67,7 +67,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | --- | --- | --- |
 | [Downstack](examples/downstack) | Falling-block puzzle | Hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
 | [Glyphstorm](examples/glyphstorm) | Typing defense | Lock onto falling words, type them apart, break shields, chain streaks and survive a boss every wave. |
-| [Hollowrun](examples/hollowrun) | Cave flyer | Thrust through procedurally generated biomes, graze walls for multipliers, dash through hazards and race your best-run ghost. |
+| [Hollowrun](examples/hollowrun) | Cave flyer | Hop through endless caves on a three-hit hull, grab power-ups, graze walls for multipliers and race the Daily ghost. |
 | [Cinderwake](examples/cinderwake) | Swarm survival | Ten minute run: auto-fire, dash, weapon evolutions, wardens and a final boss against a thousand enemies. |
 | [Starter](examples/starter) | Scaffold | The `dev new` scaffold: collect orbs with held keys. |
 
@@ -75,7 +75,7 @@ The Library lists these in order. Esc pauses, a second Esc returns to the Librar
 | --- | --- |
 | Downstack | Left and Right move (hold to auto-shift), Down soft drop, Space hard drop, Up rotate, Z or X rotate back, C or Enter hold. |
 | Glyphstorm | A to Z type, Space for boss phrases, Tab or Backspace drops the lock, Enter starts and continues. |
-| Hollowrun | Hold Space, Z or Up to thrust, X dash, Enter or Space launches and retries. |
+| Hollowrun | Tap Space, Z or Up to hop (hold to climb), X dash, Left and Right pick Run or Daily, Enter or Space launches and retries. |
 | Cinderwake | Arrows or WASD move, Space, Z or X dash, Left and Right then Enter or 1 to 3 pick upgrades. |
 
 ### Downstack
@@ -88,7 +88,7 @@ Glyphstorm is played with the whole keyboard. Words fall on your base. Type the 
 
 ### Hollowrun
 
-Hollowrun controls are Space, Z or Up (hold) to thrust against gravity, X to dash (a short phase through mines, jaws and gates with a cooldown), Enter or Space to launch from the title and to retry from the results, and Esc to pause. The cave is a pure function of the seed (`--seed`, default 42): its width narrows with distance and the biome changes every 300 m (glow caverns, rust mines with drifting mines, crystal veins with snapping jaws, gale tunnels with wind, magma depths with narrow gates). Grazing a wall or hazard builds a chain that raises the score multiplier; gems add multiplied score and fuel cells keep the engine running. Score is distance plus bonuses, and the best run is stored as its input stream in `goose-scores/game-hollowrun/ghost` next to the score records and replays as a translucent ghost ship on the same course. On terminals that never report key releases, thrust is held while key repeats keep arriving and is carried over the delay before the first repeat. `examples/hollowrun/replay.txt` is a flight by the rollout autopilot in `examples/hollowrun/autoplay.goose` (rebuild it with `goose run --offline tests/hollowrun_autoplay.goose -- examples/hollowrun/replay.txt`); headless replays never touch the stored ghost.
+Hollowrun is a cave flyer on a three-hit hull. Each tap of Space, Z or Up is an immediate hop (a fixed upward impulse under constant gravity with a capped fall speed), and holding the key repeats it; X dashes through mines, jaws and gates with a cooldown; Left and Right pick Run or Daily on the title; Enter or Space launches and retries; Esc pauses. A wall scrape or hazard costs one hull, with sparks, a knock toward the corridor centre and about a second of invulnerability; the run ends at zero hull. Every Run is a new random cave; Daily flies one course per UTC date and keeps the best-run ghost for that day. Caves start wide and slow and speed up each 400 m zone, each biome has a set piece (lantern gem ribbons, falling rocks, a crystal field, gale gusts, gate chicanes), and every hazard is telegraphed. Pickups: gems, fuel cells, shield bubble, gem magnet, slow-time and occasional hull repairs. Grazing builds a multiplier chain, and the results screen lists three run goals. The world is 100 px tall and drawn 1:1 with a smooth vertical camera, so larger terminals show more of the cave. The cave and every hazard are pure functions of the seed (`--seed` fixes Run too), and the autopilot in `examples/hollowrun/bot.goose` validates fairness. The Daily ghost is stored as its input stream in `goose-scores/game-hollowrun-mode1/ghost`. `examples/hollowrun/replay.txt` is a flight by the autopilot (rebuild it with `goose run --offline tests/hollowrun_autoplay.goose -- examples/hollowrun/replay.txt`); headless replays never touch the stored ghost.
 
 ### Cinderwake
 

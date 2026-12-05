@@ -10,7 +10,7 @@ import std;
 fn main() {
     var masks: u32[>..] = [];
     var game = hollowrun::create(42, 1);
-    hollowrun::autoplay(game, 2400, masks);
+    hollowrun::autoplay(game, 1500, masks);
     var text: u8[>..] = [];
     text.append(hollowrun::FIXTURE_HEADER);
     hollowrun::encode(masks, text);

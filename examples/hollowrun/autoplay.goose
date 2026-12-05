@@ -11,7 +11,7 @@ import std;
 // every tick. After `limit` flying ticks the pilot lets go, so the run always ends in a crash.
 // `termcade::replay` plays the encoded masks back, which builds and checks the replay fixture.
 
-const FIXTURE_HEADER = "# Flight played by examples/hollowrun/autoplay.goose: launch, fly, then glide into the rock.\n";
+const FIXTURE_HEADER = "# Flight played by examples/hollowrun/autoplay.goose: launch, fly, then let go and scrape out.\n";
 
 fn feed(game: Game&, previous: u32&, mask: u32, masks: u32[>..]&) {
     let input = termcade::tick_input(mask, previous, termcade::Input { .. });

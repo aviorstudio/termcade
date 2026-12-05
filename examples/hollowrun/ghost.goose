@@ -5,12 +5,13 @@ import termcade;
 import os;
 import std;
 
-// The best run is kept as its per-tick button masks in the replay token format, in a `ghost`
-// file next to the game's score records (`goose-scores/game-hollowrun/ghost`; the score
-// store ignores names that are not numbers). Line one is the seed, line two the score.
+// The best Daily run is kept as its per-tick hop and dash masks in the replay token format, in a
+// `ghost` file next to the Daily score records (`goose-scores/game-hollowrun-mode1/ghost`; the
+// score store ignores names that are not numbers). Line one is the seed, line two the score. A
+// ghost only races the run with the same seed, so yesterday's Daily ghost retires by itself.
 
 fn ghost_path() -> u8[>..] {
-    let directory = termcade::score_directory("hollowrun");
+    let directory = termcade::score_directory("hollowrun", 1);
     if directory.len == 0 { return []; }
     return str(directory, "/ghost");
 }
@@ -94,6 +95,6 @@ fn save_ghost(seed: u64, masks: const u8[:], count: i64, score: i64) -> bool {
     text.append(str("seed ", seed, "\nscore ", score, "\n"));
     encode_masks(masks, count, text);
     text.push('\n');
-    let directory = termcade::score_directory("hollowrun");
+    let directory = termcade::score_directory("hollowrun", 1);
     return termcade::ensure_directory(directory) && write_file_atomic(path, text);
 }

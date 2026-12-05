@@ -39,7 +39,7 @@ fn catalog() -> Entry[COUNT] {
         Entry { glyphstorm::info(), "Typing defense",
             "Type the words falling on your base before they land. Streaks, shields, bosses.", ["Score", ""], 0x7ce8ff },
         Entry { hollowrun::info(), "Cave flyer",
-            "Thrust through winding caves, graze the rock for multipliers and race your ghost.", ["Score", ""], 0x6dffb0 },
+            "Hop through endless caves on a three-hit hull, grab power-ups, graze the rock for multipliers and race the Daily ghost.", ["Score", "Daily"], 0x6dffb0 },
         Entry { cinderwake::info(), "Swarm survival",
             "Kite a swarm, evolve your weapons and bring down the Hollow Crown in ten minutes.", ["Survive", ""], 0xff5c7a },
     ];

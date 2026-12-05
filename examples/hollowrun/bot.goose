@@ -5,97 +5,109 @@ import .sim;
 import termcade;
 import std;
 
-// An autopilot that plans by rolling copies of the real rules forward. It powers the
-// replay fixture and the attract screen behind the title.
+// An autopilot that plans by rolling copies of the real rules forward over a menu of hop
+// schedules. It powers the replay fixture, the generator fairness checks and the attract
+// screens. It never hops on two ticks in a row, so a held-button replay reproduces it.
 
-const HORIZON: i64 = 60;
-const REPLAN:  i64 = 3;
+const HORIZON:  i64 = 80;
+const REPLAN:   i64 = 6;
+const PATTERNS: i64 = 136;
 
-struct Pilot { mask: u32 = 0, wait: i64 = 0 }
+struct Pilot { kind: i64 = -1, t: i64 = 0, dash: bool = false, last_flap: bool = false }
 
-fn pattern_thrust(kind: i64, t: i64) -> bool {
-    return match kind {
-        0 => false,
-        1 => true,
-        2 => t % 6 < 1,
-        3 => t % 6 < 2,
-        4 => t % 6 < 3,
-        5 => t % 6 < 4,
-        6 => t % 6 < 5,
-        7 => t % 10 < 3,
-        8 => t % 10 < 7,
-        9 => t < 4,
-        10 => t < 8,
-        11 => t < 14,
-        12 => t < 22,
-        13 => t >= 5,
-        14 => t >= 10,
-        15 => t >= 16,
-        _ => t >= 24,
-    };
+let periods: i64[3] = [0, 30, 44];
+
+// A hop schedule is a first hop delay of 0 to 44 ticks and a period (0 hops only once, 30 is a
+// steady hover). The last kind never hops. With a delay for every tick, the rest of a plan is
+// still on the menu when the pilot plans again a few ticks later, so it can stick to it.
+fn pattern_flap(kind: i64, t: i64) -> bool {
+    if kind >= PATTERNS - 1 { return false; }
+    let d = kind / 3;
+    let p = periods[kind % 3];
+    return if p == 0 { t == d } else { t >= d && (t - d) % p == 0 };
 }
 
-const PATTERNS: i64 = 17;
-
-// The next uncollected fuel cell or gem within reach ahead, or a missing item.
-fn next_item(core: const Core&, kind: i64) -> Item {
-    let blk = block_of(core.x);
-    for bb in blk..blk + 3 {
-        for k in 6 {
-            let item = item_at(core.seed, bb, k);
-            if item.present && item.kind == kind && item.x > core.x && !was_taken(core, item.id) { return item; }
-        }
+// The pickup worth steering for within reach ahead, or a missing item.
+fn wanted(core: const Core&) -> Item {
+    var best = Item { .. };
+    var best_x = FAR;
+    for i in ITEMS {
+        let item = core.items[i];
+        if !item.present || was_taken(core, item.id) || item.x <= core.x || item.x - core.x > 70 * U { continue; }
+        // Gems pressed against the rock are not worth a scrape.
+        let cv = cave_at(core.seed, item.x);
+        if abs(item.y - cv.mid) > 8 * U { continue; }
+        let useful = item.kind == GEM || item.kind == SHIELD || item.kind == MAGNET || item.kind == SLOW
+            || (item.kind == CELL && core.fuel < FUEL_MAX * 7 / 10) || (item.kind == REPAIR && core.hull < HULL_MAX);
+        if useful && item.x < best_x { best = item; best_x = item.x; }
     }
-    return Item { .. };
+    return best;
 }
 
-fn rollout(core: const Core&, kind: i64, dash: bool) -> i64 {
+fn rollout(core: const Core&, kind: i64, dash: bool, prior_flap: bool, goal: const Item&) -> i64 {
     var trial = core;
     let a = termcade::bit(termcade::Button.A);
     let b = termcade::bit(termcade::Button.B);
     let start_bonus = trial.bonus;
-    var low = FAR;
-    let cell = next_item(core, CELL);
-    let gem = next_item(core, GEM);
+    var scrapes: i64 = 0;
+    var squeeze: i64 = 0;
+    var last = prior_flap;
     for t in HORIZON {
-        var mask: u32 = if pattern_thrust(kind, if t < REPLAN { 0 } else { t - REPLAN + 1 }) { a } else { 0 };
-        if t < REPLAN && pattern_thrust(kind, 0) { mask = a; }
+        let flap = pattern_flap(kind, t) && !last;
+        last = flap;
+        var mask: u32 = if flap { a } else { 0 };
         if dash && t == 0 { mask |= b; }
+        let hull = trial.hull;
         core_step(trial, mask);
-        if !trial.alive { return t * 50 - 100000; }
-        let clear, _ = terrain_clear(trial.seed, trial.x, trial.y);
-        low = min(low, clear);
-    }
-    let cv = cave_at(trial.seed, trial.x);
-    var centre = abs(trial.y - (cv.ceil + cv.floor) / 2);
-    if cell.present && cell.x - core.x < 130 * U && core.fuel < FUEL_MAX * 7 / 10 { centre = abs(trial.y - cell.y) * 3; }
-    else if gem.present && gem.x - core.x < 60 * U { centre = abs(trial.y - gem.y); }
-    return HORIZON * 50 + (trial.bonus - start_bonus) * 8 + trial.cells * 4000 - centre / 8 - abs(trial.vy) / 6 - (if low < 1500 { 1500 - low } else { 0 }) / 2
-        + trial.fuel / 40 - (if dash { 600 } else { 0 });
-}
-
-// Choose the held mask for the next few ticks.
-fn plan(core: const Core&) -> u32 {
-    let a = termcade::bit(termcade::Button.A);
-    let b = termcade::bit(termcade::Button.B);
-    var best = -1000000000;
-    var mask: u32 = 0;
-    for kind in PATTERNS {
-        let v = rollout(core, kind, false);
-        if v > best { best = v; mask = if pattern_thrust(kind, 0) { a } else { 0 }; }
-        if core.dash_cd == 0 {
-            let w = rollout(core, kind, true);
-            if w > best { best = w; mask = (if pattern_thrust(kind, 0) { a } else { 0 }) | b; }
+        if trial.hull < hull || !trial.alive { return t * 40 - 50000 * (hull - trial.hull) - (if trial.alive { 0 } else { 100000 }); }
+        if trial.events.side != 0 { scrapes++; }
+        if t % 2 == 1 {
+            let lo, hi = terrain_limits(trial.seed, trial.x);
+            let room = min(trial.y - lo, hi - trial.y);
+            if room < U { return t * 40 - 40000; }
+            squeeze += max(0, 8 * U - room);
         }
     }
-    return mask;
+    let cv = cave_at(trial.seed, trial.x);
+    var aim = abs(trial.y - cv.mid);
+    if goal.present { aim = abs(trial.y - goal.y) * 3 / 2; }
+    return HORIZON * 50 + (trial.bonus - start_bonus) * 8 - scrapes * 400 - squeeze / 10 - aim / 8 - abs(trial.vy) / 8 + trial.hull * 3000
+        + (if trial.shield { 800 } else { 0 }) - (if dash { 900 } else { 0 });
 }
 
-// One pilot decision per tick: replans every few ticks and drops the dash press after a tick.
+// Choose the hop schedule (and whether to dash) for the next few ticks.
+fn plan(core: const Core&, prior_flap: bool, dash: bool&) -> i64 {
+    let goal = wanted(core);
+    var best = -1000000000;
+    var kind: i64 = 0;
+    dash = false;
+    for k in PATTERNS {
+        let v = rollout(core, k, false, prior_flap, goal);
+        if v > best { best = v; kind = k; }
+    }
+    if core.dash_cd == 0 && best < HORIZON * 50 - 20000 {
+        for k in PATTERNS {
+            let v = rollout(core, k, true, prior_flap, goal);
+            if v > best { best = v; kind = k; dash = true; }
+        }
+    }
+    return kind;
+}
+
+// One pilot decision per tick: replans every few ticks and presses dash for a single tick.
 fn pilot(p: Pilot&, core: const Core&) -> u32 {
+    let a = termcade::bit(termcade::Button.A);
     let b = termcade::bit(termcade::Button.B);
-    if p.wait > 0 { p.wait--; return p.mask & ~b; }
-    p.mask = plan(core);
-    p.wait = REPLAN - 1;
-    return p.mask;
+    if p.kind < 0 || p.t >= REPLAN {
+        var dash = false;
+        p.kind = plan(core, p.last_flap, dash);
+        p.dash = dash;
+        p.t = 0;
+    }
+    let flap = pattern_flap(p.kind, p.t) && !p.last_flap;
+    var mask: u32 = if flap { a } else { 0 };
+    if p.dash && p.t == 0 { mask |= b; }
+    p.last_flap = flap;
+    p.t++;
+    return mask;
 }

@@ -243,7 +243,7 @@ class Journeys(unittest.TestCase):
             arcade.contains('Hollowrun  Score 0')
             arcade.contains('CAVE FLYER')
             arcade.send(b' ')
-            arcade.contains('DISTANCE M')
+            arcade.contains('HULL')
             arcade.contains('FUEL')
             arcade.send(b'\x1b')
             arcade.contains('Paused')
