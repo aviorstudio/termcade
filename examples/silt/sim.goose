@@ -369,11 +369,12 @@ fn step_acid(s: Sim&, x: i32, y: i32, c: u32, stamp: u32) {
 
 fn step_plant(s: Sim&, x: i32, y: i32, c: u32) {
     touch(s, x, y);
-    if !chance(s, scaled(s, 7)) { return; }
+    if !chance(s, scaled(s, 12)) { return; }
     let k = below_n(s, 4);
     let nx = x + (if k == 0 { -1 } else if k == 1 { 1 } else { 0 });
     let ny = y + (if k == 2 { -1 } else if k == 3 { 1 } else { 0 });
-    if mat_at(s, nx, ny) == WATER {
+    // Plants drink from still, deep water, not from the skin of a stream.
+    if mat_at(s, nx, ny) == WATER && mat_at(s, nx, ny - 1) != AIR {
         let tint = ((roll(s) >> 8) & 255) as i32;
         put(s, nx, ny, cell(PLANT, 0, tint));
     }

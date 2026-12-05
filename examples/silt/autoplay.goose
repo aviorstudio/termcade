@@ -88,7 +88,7 @@ fn solution(ops: Op[>..]&, i: i32) {
     } else if i == 8 {
         use_mat(ops, STONE);
         size(ops, 2);
-        slide(ops, 62, 26, 86, 32, 90);
+        slide(ops, 62, 25, 84, 31, 80);
         use_mat(ops, SEED);
         size(ops, 2);
         drop_at(ops, 88, 24, 20);
