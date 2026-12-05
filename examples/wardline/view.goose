@@ -28,9 +28,9 @@ fn sx(l: Layout, u: i32) -> f64 { return u * l.t / 256.0; }
 
 fn tile_color(r: const Run&, x: i32, y: i32) -> u32 {
     let terrain = r.terrain[idx(x, y)];
-    if terrain == ROCK { return 0x2b3150; }
+    if terrain == ROCK { return 0x353d6a; }
     if terrain == ZONE { return if x == 0 { 0x123a4a } else { 0x4a3a12 }; }
-    return if (x + y) % 2 == 0 { 0x10162c } else { 0x121933 };
+    return if (x + y) % 2 == 0 { 0x182044 } else { 0x1c2650 };
 }
 
 fn draw_floor(g: const Game&, c: termcade::Canvas&, l: Layout) {
@@ -380,7 +380,7 @@ fn draw_panel(g: const Game&, c: termcade::Canvas&, l: Layout) {
     let can_call = r.countdown > 0;
     termcade::fill_rect(c, l.px + 1, ROW_CALL * 2, l.pw - 2, 2, pix(if can_call { 0x1d3a2a } else { 0x161b38 }));
     let call: u8[>..] = if r.wave >= FINAL_WAVE { str("Final wave") }
-        else if can_call { str("[N] CALL WAVE +", r.countdown / 30, "g") } else { str("Wave in progress") };
+        else if can_call { str("[N] CALL +", r.countdown / 30, "g") } else { str("Wave in progress") };
     at_row(c, l, ROW_CALL, call, style(if can_call { 0x8cffb0 } else { 0x6a7298 }, can_call));
     // The build menu: 0 inspects, 1 to 6 pick a tower.
     for i: i32 in TOWER_KINDS + 1 {
@@ -419,7 +419,7 @@ fn draw_panel(g: const Game&, c: termcade::Canvas&, l: Layout) {
         at_row(c, l, ROW_INFO + 1, TOWER_ROLES[kind], style(0x8a93b8));
         if kind != WALL { at_row(c, l, ROW_INFO + 2, stat_line(kind, 1), style(0xdde3f5)); }
         if kind == MORTAR { at_row(c, l, ROW_INFO + 3, "Ground only", style(0x6a7298)); }
-        if kind == WALL { at_row(c, l, ROW_INFO + 2, "Enemies walk around", style(0x6a7298)); }
+        if kind == WALL { at_row(c, l, ROW_INFO + 2, "Enemies detour", style(0x6a7298)); }
     } else {
         at_row(c, l, ROW_INFO, "Pick a tower 1-6", style(0x8a93b8));
         at_row(c, l, ROW_INFO + 1, "or click a tile", style(0x6a7298));
