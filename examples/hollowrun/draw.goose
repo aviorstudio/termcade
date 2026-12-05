@@ -85,31 +85,31 @@ fn hud(c: termcade::Canvas&, game: const Game&) {
     termcade::fill_rect(c, 0, 0, w, 7, termcade::rgb(0x070a14));
     termcade::fill_rect(c, 0, 7, w, 1, termcade::rgb(0x1d2748));
     let dim: u32 = 0x8a93c8;
-    termcade::label(c, 2, 0, "DISTANCE", label_style(dim));
-    digits(c, 2, 2, str(meters(core), "M"), 0xf4f6ff);
-    termcade::label(c, 22, 0, "SCORE", label_style(dim));
-    digits(c, 22, 2, str(game.shown), 0xffd166);
-    termcade::label(c, 45, 0, "GEMS", label_style(dim));
-    digits(c, 45, 2, str(core.gems), 0xffe9a0);
+    termcade::label(c, 2, 0, "DISTANCE M", label_style(dim));
+    digits(c, 2, 2, str(meters(core)), 0xf4f6ff);
+    termcade::label(c, 24, 0, "SCORE", label_style(dim));
+    digits(c, 24, 2, str(game.shown), 0xffd166);
+    termcade::label(c, 49, 0, "GEMS", label_style(dim));
+    digits(c, 49, 2, str(core.gems), 0xffe9a0);
     let mult = mult_of(core);
-    termcade::label(c, 55, 0, "GRAZE", label_style(dim));
+    termcade::label(c, 58, 0, "GRAZE", label_style(dim));
     let lit_mult: u32 = if termcade::tween_active(game.flash_mult) { 0xffffff } else if mult > 1 { 0x7ff5e0 } else { 0x5a6490 };
-    digits(c, 55, 2, str("x", mult), lit_mult);
+    digits(c, 58, 2, str("x", mult), lit_mult);
     if core.chain > 0 {
-        termcade::fill_rect(c, 55, 6, 9, 1, termcade::rgb(0x1d2748));
-        termcade::fill_rect(c, 55, 6, (core.chain_timer * 9 / CHAIN_TICKS) as i32 + 1, 1, termcade::rgb(0x7ff5e0));
+        termcade::fill_rect(c, 58, 6, 7, 1, termcade::rgb(0x1d2748));
+        termcade::fill_rect(c, 58, 6, (core.chain_timer * 7 / CHAIN_TICKS) as i32 + 1, 1, termcade::rgb(0x7ff5e0));
     }
     // Fuel and dash.
     let low = core.fuel < FUEL_MAX / 5;
     let flash = low && (game.low_fuel / 8) % 2 == 0;
-    termcade::label(c, 66, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
-    termcade::fill_rect(c, 66, 2, 12, 2, termcade::rgb(0x1d2748));
-    let fill = (core.fuel * 12 / FUEL_MAX) as i32;
-    termcade::fill_rect(c, 66, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
+    termcade::label(c, 67, 0, "FUEL", label_style(if flash { 0xff6f91 } else { dim }));
+    termcade::fill_rect(c, 67, 2, 11, 2, termcade::rgb(0x1d2748));
+    let fill = (core.fuel * 11 / FUEL_MAX) as i32;
+    termcade::fill_rect(c, 67, 2, fill, 2, termcade::rgb(if low { 0xff6f91 } else if core.fuel < FUEL_MAX / 2 { 0xffd166 } else { 0x4ee1a0 }));
     let ready = core.dash_cd == 0;
-    termcade::label(c, 66, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
-    termcade::fill_rect(c, 66, 6, 12, 1, termcade::rgb(0x1d2748));
-    termcade::fill_rect(c, 66, 6, if ready { 12 } else { ((DASH_COOLDOWN - core.dash_cd) * 12 / DASH_COOLDOWN) as i32 },
+    termcade::label(c, 67, 4, "DASH", label_style(if ready { 0x7ff5e0 } else { dim }));
+    termcade::fill_rect(c, 67, 6, 11, 1, termcade::rgb(0x1d2748));
+    termcade::fill_rect(c, 67, 6, if ready { 11 } else { ((DASH_COOLDOWN - core.dash_cd) * 11 / DASH_COOLDOWN) as i32 },
         1, termcade::rgb(if ready { 0x7ff5e0 } else { 0x3a6a80 }));
 }
 

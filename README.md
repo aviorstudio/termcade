@@ -64,9 +64,12 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 | Game | Goal |
 | --- | --- |
 | [Downstack](examples/downstack) | Falling-block puzzle with hold, ghost, lock delay, held-key auto-shift, combos and two modes. |
+| [Hollowrun](examples/hollowrun) | Cave flyer: thrust through procedurally generated biomes, graze walls for multipliers, dash through hazards and race your best-run ghost. |
 | [Starter](examples/starter) | The `dev new` scaffold: collect orbs with held keys. |
 
 Downstack controls are Left and Right to move (hold to auto-shift; terminals without key releases shift once per key repeat), Down to soft drop, Space to hard drop, Up to rotate clockwise, Z or X to rotate back, and C or Enter to hold. Marathon ranks by points and Sprint by completion time; only a cleared Sprint is recorded. Marathon levels up every 10 lines and plays until the stack tops out. Sprint is 40 lines against the clock. Replays retired with the old format, and `examples/downstack/replay.txt` is a Sprint played by `examples/downstack/autoplay.goose` (rebuild it with `goose run --offline tests/downstack_autoplay.goose -- examples/downstack/replay.txt`).
+
+Hollowrun controls are Space, Z or Up (hold) to thrust against gravity, X to dash (a short phase through mines, jaws and gates with a cooldown), Enter or Space to launch from the title and to retry from the results, and Esc to pause. The cave is a pure function of the seed (`--seed`, default 42): its width narrows with distance and the biome changes every 300 m (glow caverns, rust mines with drifting mines, crystal veins with snapping jaws, gale tunnels with wind, magma depths with narrow gates). Grazing a wall or hazard builds a chain that raises the score multiplier; gems add multiplied score and fuel cells keep the engine running. Score is distance plus bonuses, and the best run is stored as its input stream in `goose-scores/game-hollowrun/ghost` next to the score records and replays as a translucent ghost ship on the same course. On terminals that never report key releases, thrust is held while key repeats keep arriving and is carried over the delay before the first repeat. `examples/hollowrun/replay.txt` is a flight by the rollout autopilot in `examples/hollowrun/autoplay.goose` (rebuild it with `goose run --offline tests/hollowrun_autoplay.goose -- examples/hollowrun/replay.txt`); headless replays never touch the stored ghost.
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
 
@@ -79,4 +82,4 @@ mise run build
 mise run test
 ```
 
-The tests cover input, timing, effects, Downstack rules, the scaffold and example replays, and real terminal behavior on Linux and macOS. `mise run fmt` formats the Goose sources.
+The tests cover input, timing, effects, Downstack and Hollowrun rules, the scaffold and example replays, and real terminal behavior on Linux and macOS. `mise run fmt` formats the Goose sources.

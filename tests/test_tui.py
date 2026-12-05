@@ -178,6 +178,25 @@ class Journeys(unittest.TestCase):
             arcade.send(b'\x03')
             arcade.restored()
 
+    def test_hollowrun_from_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-cave-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('Library')
+            arcade.send(b'\x1b[B')
+            arcade.contains('› Hollowrun')
+            arcade.contains('Cave flyer')
+            arcade.send(b'\r')
+            arcade.contains('Hollowrun  Score 0')
+            arcade.contains('CAVE FLYER')
+            arcade.send(b' ')
+            arcade.contains('DISTANCE M')
+            arcade.contains('FUEL')
+            arcade.send(b'\x1b')
+            arcade.contains('Paused')
+            arcade.send(b'\x1b')
+            arcade.contains('› Hollowrun')
+            arcade.send(b'\x03')
+            arcade.restored()
+
     def test_library_preserves_queued_keys(self):
         with tempfile.TemporaryDirectory(prefix='termcade-input-') as data, Arcade(data_dir=data) as arcade:
             arcade.contains('Library')

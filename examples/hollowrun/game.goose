@@ -148,7 +148,7 @@ fn world_to_screen(game: const Game&, core: const Core&, x: i64) -> f64 { return
 fn cam_x(game: const Game&, core: const Core&) -> i64 { return core.x - SHIP_SX * U - game.lead; }
 
 fn popup(game: Game&, kind: i64, value: i64, x: i64, y: i64) {
-    game.popups[game.popup_at] = Popup { 46, x, y, kind, value };
+    game.popups[game.popup_at] = Popup { 46, x, y - (game.popup_at % 3) * 6, kind, value };
     game.popup_at = (game.popup_at + 1) % POPUPS;
 }
 
