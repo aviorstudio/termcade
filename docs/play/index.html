@@ -20,7 +20,7 @@
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/" aria-current="page">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/" aria-current="page">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../publish/">Publish a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
@@ -38,6 +38,12 @@
 <a href="#wardline">Wardline</a>
 <a href="#gravwell">Gravwell</a>
 <a href="#silt">Silt</a></div></details>
+      <details open><summary>Install games</summary><div class="on-page-subsections" role="group" aria-label="Install games topics"><a href="#install-games">Install a game from GitHub</a>
+<a href="#install-how">What install does</a>
+<a href="#install-library">In the Library</a>
+<a href="#install-manage">List, update and remove</a>
+<a href="#install-limits">Limits</a>
+<a href="#install-trouble">Troubleshooting</a></div></details>
       <details open><summary>Scores and saves</summary><div class="on-page-subsections" role="group" aria-label="Scores and saves topics"><a href="#saves-section">Best scores</a>
 <a href="#save-files">Where files live</a></div></details>
     </nav>
@@ -105,6 +111,63 @@
   <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move the brush.</td></tr><tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>Hold to pour the chosen material.</td></tr><tr><td><kbd>1</kbd> <kbd>…</kbd> <kbd>9</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>Pick a material.</td></tr><tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Resize the brush.</td></tr><tr><td><kbd>R</kbd></td><td>Retry the level.</td></tr><tr><td><kbd>M</kbd></td><td>Back to the menus.</td></tr><tr><td><kbd>E</kbd> <kbd>C</kbd> <kbd>P</kbd></td><td>Sandbox: choose what a spout emits, clear, pause the world.</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause.</td></tr></tbody></table></div>
   <p><strong>Modes and saves.</strong> Twelve hand-built challenges each give a budget per material and one to three stars (cleared, material used under par, time under par); each opens once the previous is cleared. The sandbox is free play. Progress is saved in <code>termcade/silt-progress</code> in the <a href='../settings/#data'>data directory</a>; the score is your total stars and the Library shows Best Stars. The grid uses the playfield's own pixels (Octant by default, stepping down with the Pixel detail setting), so a bigger terminal shows the same puzzle with more pixels, and resizing restarts the level.</p>
 
+</section>
+<section>
+  <h2 id="install-games">Install games</h2>
+  <div class="note"><strong>After v0.4.0</strong><p>Installing games is on <code>main</code> and ships with the next Termcade release; the current release, v0.4.0, does not have it. Until then, build Termcade from source (see <a href="../start/#build">Build from source</a>).</p></div>
+  <h3 id="install-command">Install a game from GitHub</h3>
+  <p>Anyone can publish a Termcade game by pushing a tag to a GitHub repository (see <a href="../publish/">Build and publish a game</a>). To play one, give Termcade the repository:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade install owner/repo
+termcade install owner/repo@v1.2.0
+termcade install owner/repo --yes</code></pre></div>
+  <p>Without a tag Termcade installs the repository's latest release; <code>@TAG</code> names a release. <code>--yes</code> (or <code>-y</code>) skips the question, for scripts. Termcade first looks the release up, then shows what it found and asks:</p>
+  <figure class="output"><figcaption>termcade install acme/catcher</figcaption><pre><code>Install acme/catcher@v1.2.0
+  repository  github.com/acme/catcher
+  tag         v1.2.0
+  file        catcher_Linux_x86_64.tar.gz
+  game id     catcher
+  into        /home/you/.local/share/termcade/games/catcher
+
+This downloads a program from that repository and runs it on this computer with your permissions.
+Termcade checks the download against the release&#x27;s checksums.txt but cannot tell whether the program is safe.
+Install only games from people you trust.
+
+Install this game? [y/N] y
+Downloading catcher_Linux_x86_64.tar.gz
+Checksum verified.
+Installed Starter (catcher) from acme/catcher@v1.2.0.
+Play it from the Termcade Library or run /home/you/.local/share/termcade/games/catcher/catcher. Remove it with: termcade uninstall catcher</code></pre></figure>
+  <p><strong>An installed game is a program from that repository.</strong> It runs with everything your account can do, the same as any program you download. Termcade verifies that the archive is the one the release published, but it cannot inspect the game. Read the repository or know its author before you answer <em>y</em>. Anything except <code>y</code> or <code>yes</code> cancels and installs nothing, including a closed or empty standard input.</p>
+  <h3 id="install-how">What install does</h3>
+  <ol>
+    <li>Finds the release. For <code>owner/repo</code> it requests <code>https://github.com/owner/repo/releases/latest/download/checksums.txt</code> and reads the tag from the redirect GitHub answers with; no GitHub API, JSON or account is involved, so there is no rate limit to hit. For <code>owner/repo@tag</code> it uses that tag directly.</li>
+    <li>Downloads <code>releases/download/TAG/checksums.txt</code> and picks the one archive built for your system and CPU: <code>&lt;id&gt;_&lt;System&gt;_&lt;arch&gt;.tar.gz</code> (<code>.zip</code> on Windows). The id comes from that name.</li>
+    <li>Refuses an id that a bundled game or a game from another repository already uses, before asking you anything.</li>
+    <li>After you confirm, downloads the archive, checks its SHA-256 against <code>checksums.txt</code> and unpacks it with <code>tar</code> into a temporary folder. Nothing is installed if any step fails.</li>
+    <li>Runs the unpacked game once with <code>--info</code>, which only writes the game's name and facts to a file, and checks that it reports the same id as the archive's name.</li>
+    <li>Moves the folder into place and writes <code>install.txt</code> there, recording the repository, tag, archive and checksum.</li>
+  </ol>
+  <p>Downloads use the system <code>curl</code> over HTTPS (certificates verified, redirects limited to HTTPS, a few retries, a 5 minute limit), and unpacking uses the system <code>tar</code>. Both ship with Windows 10 and later and with macOS, and the same code runs on every system. Termcade does the checksum itself.</p>
+  <h3 id="install-library">In the Library</h3>
+  <p>Installed games appear in the Library after the bundled ones, under an <em>Installed (N)</em> heading, with their name, <code>repo@tag</code> and your best scores. They still fit 80 by 24: the heading line says how many installed games there are below, and the list scrolls (▲ ▼) when it is longer than the screen. Enter hands the terminal to the game, which runs as its own program; when it ends the Library returns where it was. If a game exits with an error, the Library shows <em>NAME exited with status N</em> until you press a key.</p>
+  <p>Scores are saved under the game's id, the same as for bundled games, so installed games show their best score in the Library when they save one. Scores of categories 1 to 3 show as <em>Best mode N</em> once they exist, and categories the game ranks by time show as <code>m:ss.cc</code>. The Library cannot preview an installed game, so its card shows the game's name.</p>
+  <h3 id="install-manage">List, update and remove</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade games
+termcade install owner/repo
+termcade uninstall catcher</code></pre></div>
+  <figure class="output"><figcaption>termcade games</figcaption><pre><code>ID       NAME     SOURCE
+catcher  Starter  acme/catcher@v1.2.0</code></pre></figure>
+  <p><code id="install-updates">termcade install owner/repo</code> again from the same repository replaces the installed game with the latest release (the prompt says what it replaces), and <code>@TAG</code> installs a specific version, older ones included. <code>termcade uninstall ID</code> removes the game's folder; its high scores stay, so installing it again brings them back. <code>termcade games</code> prints <em>No games installed</em> when there are none.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Where</th><th>What</th></tr></thead><tbody><tr><td><code>&lt;data&gt;/termcade/games/ID/ID</code> (<code>ID.exe</code> on Windows)</td><td>The game's executable.</td></tr><tr><td><code>&lt;data&gt;/termcade/games/ID/install.txt</code></td><td>The install record: the game's facts (<code>id</code>, <code>name</code>, <code>controls</code>, <code>width</code>, <code>height</code>, <code>timing</code>, <code>timed</code>, <code>toolkit</code>) and where it came from (<code>repo</code>, <code>tag</code>, <code>asset</code>, <code>exe</code>, <code>sha256</code>).</td></tr><tr><td><code>&lt;data&gt;/termcade/goose-scores/game-ID/</code></td><td>The game's best scores, as for bundled games.</td></tr></tbody></table></div>
+  <h3 id="install-limits">Limits</h3>
+  <ul>
+    <li><strong>Installed games are silent.</strong> Sound cues are played by the arcade's per-game sound host, which a standalone program does not have. Bundled games have sound; a game from <code>termcade install</code> does not yet.</li>
+    <li>The id of a game cannot be a bundled game's id or another installed game's. Install from the same repository to update; remove the other game first to reuse its id.</li>
+    <li>A release must have exactly one game for your system and CPU; a repository that releases several games is refused.</li>
+    <li>Only public repositories can be installed, and only over GitHub. There is no registry, search or ratings.</li>
+  </ul>
+  <h3 id="install-trouble">Troubleshooting</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Message</th><th>What to do</th></tr></thead><tbody><tr><td><code>curl was not found</code></td><td>Install curl and open a new terminal. It ships with Windows 10 and later and with macOS; on Linux use your package manager (<code>apt install curl</code>, <code>dnf install curl</code>).</td></tr><tr><td><code>tar was not found</code></td><td>Install tar the same way. On Windows the system <code>tar</code> in <code>System32</code> is the one that reads the <code>.zip</code> archives, so a missing or older Windows needs updating.</td></tr><tr><td><code>checksum mismatch for ASSET</code></td><td>The archive differs from the one the release lists. Nothing was installed. Retry once, since a damaged download is the usual cause; if it repeats, the release's files do not match its <code>checksums.txt</code> and you should tell the author, not install it.</td></tr><tr><td><code>has no game archive for SYSTEM ARCH</code></td><td>The release has no build for your system or CPU. Ask the author to release for it, or try another tag.</td></tr><tr><td><code>has no published release with a checksums.txt file</code></td><td>The repository has no release, is private, or the name is wrong.</td></tr><tr><td><code>not found: URL</code></td><td>That tag or file does not exist. Check the tag on the repository's Releases page.</td></tr><tr><td><code>the network request failed</code></td><td>Check your connection, proxy and firewall; <code>curl</code> honors the usual proxy variables. Termcade retries a few times before giving up.</td></tr><tr><td><code>belongs to a bundled game</code> or <code>already installed from OWNER/REPO@TAG</code></td><td>The id is taken. Run <code>termcade uninstall ID</code> for the installed one, or ask the author for another id.</td></tr><tr><td><code>did not report its info</code></td><td>The archive's program is not a game built with <code>termcade dev build</code>.</td></tr><tr><td><code>NAME exited with status N</code> in the Library</td><td>The game stopped with an error. Run its executable from a terminal to see why.</td></tr></tbody></table></div>
 </section>
 <section>
   <h2 id="saves-section">Scores and saves</h2>

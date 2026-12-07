@@ -20,7 +20,7 @@
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/" aria-current="page">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/" aria-current="page">Make a game</a><a href="../publish/">Publish a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
@@ -56,6 +56,7 @@
 <a href="#dev-check">dev check</a>
 <a href="#replay-tests">Replay tests</a></div></details>
       <details open><summary>Building and sharing</summary><div class="on-page-subsections" role="group" aria-label="Building and sharing topics"><a href="#share">Share your game</a>
+<a href="#publish-game">Publish it for others to install</a>
 <a href="#bundled">Adding a game to the Library</a></div></details>
     </nav>
   </aside>
@@ -71,7 +72,7 @@ goose fetch my-game/main.goose
 termcade dev play my-game
 termcade dev check my-game</code></pre></div>
   <p><code>dev new</code> creates a folder with a playable starter, <code>goose fetch</code> downloads the pinned Loon and Emden packages once (the other commands run offline), <code>dev play</code> opens the game in the arcade and <code>dev check</code> replays it headlessly.</p>
-  <figure class="output"><figcaption>termcade dev new my-game</figcaption><pre><code>Created my-game/game.goose, main.goose, and replay.txt</code></pre></figure>
+  <figure class="output"><figcaption>termcade dev new my-game</figcaption><pre><code>Created my-game/game.goose, main.goose, replay.txt and .github/workflows/release.yml</code></pre></figure>
   <figure class="output"><figcaption>termcade dev check my-game</figcaption><pre><code>Score 6
 Complete yes</code></pre></figure>
   <h3 id="layout">What was created</h3>
@@ -79,7 +80,9 @@ Complete yes</code></pre></figure>
   game.goose        the game: rules, drawing, result (under 120 lines)
   main.goose        wires the game to the arcade and pins the packages
   replay.txt        an input script that finishes the starter
-  .termcade-sdk/    a copy of the Termcade toolkit (termcade.goose and src/)</code></pre></figure>
+  .termcade-sdk/    a copy of the Termcade toolkit (termcade.goose and src/)
+  .github/workflows/release.yml   builds and publishes the game when you push a v* tag
+  .gitignore        ignores dist/, where dev build writes archives</code></pre></figure>
   <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and pins Loon and Emden by release tag:</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
 import loon from &quot;nicodes/loon@v0.1.0&quot;;
@@ -420,7 +423,9 @@ cues 6 first id 1 at step 99</code></pre></figure>
 <section>
   <h2 id="share">Building and sharing</h2>
   <h3 id="share-project">Share your game</h3>
-  <p>A project is a plain folder: your sources, the replay and a copy of the toolkit in <code>.termcade-sdk</code>. Commit it to Git and share the repository. Anyone with Goose 2026.4 can run it (<code>goose fetch main.goose</code>, then <code>termcade dev play .</code> or <code>goose run main.goose</code>) and verify it with <code>dev check</code>. Because the toolkit is copied, updating Termcade does not change an existing game; copy a newer toolkit by creating a fresh project and moving your files over. Local play runs the project's Goose code with the player's permissions, so only run games you trust. There is no packaged-game format or marketplace for the Goose arcade yet.</p>
+  <p>A project is a plain folder: your sources, the replay, a copy of the toolkit in <code>.termcade-sdk</code> and a release workflow. Commit it to Git and share the repository. Anyone with Goose 2026.4 can run it (<code>goose fetch main.goose</code>, then <code>termcade dev play .</code> or <code>goose run main.goose</code>) and verify it with <code>dev check</code>. Because the toolkit is copied, updating Termcade does not change an existing game; copy a newer toolkit by creating a fresh project and moving your files over. Local play runs the project's Goose code with the player's permissions, so only run games you trust.</p>
+  <h3 id="publish-game">Publish it for others to install</h3>
+  <p><code>termcade dev build</code> compiles the game and packages it as <code>dist/ID_SYSTEM_ARCH.tar.gz</code> (a <code>.zip</code> on Windows) with a <code>checksums.txt</code>, and the project's <code>.github/workflows/release.yml</code> does that on the five native platforms Termcade ships whenever you push a tag such as <code>v1.0.0</code>, then publishes a GitHub release. Players install the result with <code>termcade install your-name/your-repo</code> and see it in the Library. The full walkthrough, the archive and <code>--info</code> formats and troubleshooting are in <a href="../publish/">Build and publish a game</a>; the player's side is <a href="../play/#install-games">Install games</a>. Installed games are silent for now, because sound cues are played only by the arcade's per-game sound host.</p>
   <h3 id="bundled">Adding a game to the Library</h3>
   <p>Games that ship in the Library live in the Termcade repository under <code>examples/GAME</code>. Goose has no trait objects, so a bundled game is registered in <code>app/games.goose</code> only, in three adjacent places: a row in <code>catalog</code> (name, summary, description, best-score labels, accent), a field and constructor in the <code>Shelf</code>, and one line each in <code>drive</code>, <code>paint</code> and <code>preview</code>. Sound lives in <code>sound/GAME.goose</code>, which maps each cue to a synthesized patch. The Library works from the catalog, so nothing else changes. Run <code>mise run build</code> and <code>mise run test</code> to verify.</p>
 </section>

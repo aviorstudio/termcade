@@ -20,7 +20,7 @@
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../publish/">Publish a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
@@ -38,9 +38,10 @@
   <h3 id="all-guides">Every page</h3>
   <dl class="api-map">
     <div><dt><a href="../start/">Install</a></dt><dd>The shell installer, the Windows ZIP, building from source, updating and troubleshooting.</dd></div>
-    <div><dt><a href="../play/">Play</a></dt><dd>The Library, shared controls and each of the seven games: rules, keys, mouse, two players, modes, scoring and saves.</dd></div>
-    <div><dt><a href="../settings/">Settings and command line</a></dt><dd>Every command and flag, environment variables, Pixel detail, Sound and mute, data paths, terminals and contributor tasks.</dd></div>
+    <div><dt><a href="../play/">Play</a></dt><dd>The Library, shared controls, each of the seven games (rules, keys, mouse, two players, modes, scoring and saves) and how to install games from GitHub.</dd></div>
+    <div><dt><a href="../settings/">Settings and command line</a></dt><dd>Every command and flag, environment variables, Pixel detail, Sound and mute, data paths, terminals, troubleshooting and contributor tasks.</dd></div>
     <div><dt><a href="../make/">Make a game</a></dt><dd>The <code>dev new</code> walkthrough, game structure, layers and surface modes, input, effects, the pixel font, sound cues, scores, replays and sharing.</dd></div>
+    <div><dt><a href="../publish/">Build and publish a game</a></dt><dd>Package a game with <code>dev build</code>, publish it by pushing a tag with the scaffolded GitHub workflow, the archive and <code>--info</code> formats, and troubleshooting.</dd></div>
     <div><dt><a href="../api/">Engine API reference</a></dt><dd>Every public declaration of the toolkit with its signature and a link to its source line.</dd></div>
   </dl>
 </section>
@@ -48,7 +49,7 @@
   <h2 id="project">Project</h2>
   <h3 id="links">Source and related projects</h3>
   <p>Termcade is open source at <a href="https://github.com/aviorstudio/termcade">aviorstudio/termcade</a>; releases and prebuilt archives are on <a href="https://github.com/aviorstudio/termcade/releases">GitHub Releases</a>. The arcade is built on three Goose packages: <a href="https://github.com/nicodes/loon">Loon</a> (terminal UI and pixel surfaces), <a href="https://github.com/nicodes/emden">Emden</a> (entity storage for particles and game worlds) and <a href="https://github.com/nicodes/riffle">Riffle</a> (the synthesizer behind the sounds), all written for <a href="https://github.com/aardappel/goose">Goose</a>.</p>
-  <p>These pages describe Termcade <a href="https://github.com/aviorstudio/termcade/releases/tag/v0.4.0"><code>v0.4.0</code></a>, built from <a href="https://github.com/aviorstudio/termcade/tree/f29e5fb76c8171cca1972c2cc0f902726f27f61b"><code>f29e5fb</code></a>, the release the installer delivers; see <a href="../start/#release-status">Release status</a>. It includes the <a href="../make/#draw-names"><code>termcade::</code> drawing names</a>, so games draw without <code>loon::</code>.</p>
+  <p>These pages describe Termcade <a href="https://github.com/aviorstudio/termcade/releases/tag/v0.4.0"><code>v0.4.0</code></a>, built from <a href="https://github.com/aviorstudio/termcade/tree/f29e5fb76c8171cca1972c2cc0f902726f27f61b"><code>f29e5fb</code></a>, the release the installer delivers; see <a href="../start/#release-status">Release status</a>. It includes the <a href="../make/#draw-names"><code>termcade::</code> drawing names</a>, so games draw without <code>loon::</code>. <a href="../publish/">Build and publish a game</a>, <a href="../play/#install-games">Install games</a> and the <code>dev build</code>, <code>install</code>, <code>games</code> and <code>uninstall</code> commands describe <code>main</code> after v0.4.0 and ship with the next release; the API reference describes the same source.</p>
 </section>
 
   </article>

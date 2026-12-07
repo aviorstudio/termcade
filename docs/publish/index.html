@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Publish a game · Termcade">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+
+  <title>Publish a game · Termcade</title>
+  <link rel="canonical" href="https://www.termca.de/publish/">
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../publish/" aria-current="page">Publish a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>From project to installable game</summary><div class="on-page-subsections" role="group" aria-label="From project to installable game topics"><a href="#overview">How publishing works</a>
+<a href="#requirements">What you need</a></div></details>
+      <details open><summary>Build locally</summary><div class="on-page-subsections" role="group" aria-label="Build locally topics"><a href="#build">termcade dev build</a>
+<a href="#naming">Archive names and platforms</a>
+<a href="#info">The game id and --info</a></div></details>
+      <details open><summary>Publish with GitHub Actions</summary><div class="on-page-subsections" role="group" aria-label="Publish with GitHub Actions topics"><a href="#publish">The release workflow</a>
+<a href="#release">Make a release</a>
+<a href="#one-game">One game per repository</a></div></details>
+      <details open><summary>What players see</summary><div class="on-page-subsections" role="group" aria-label="What players see topics"><a href="#install-path">Installing your game</a>
+<a href="#limits">Current limits</a>
+<a href="#publish-trouble">Troubleshooting</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Publish a game</h1>
+<section>
+  <h2 id="overview">From project to installable game</h2>
+  <div class="note"><strong>After v0.4.0</strong><p>Everything on this page is on <code>main</code> and ships with the next Termcade release; the current release, v0.4.0, does not have it. Until then, build Termcade from source (see <a href="../start/#build">Build from source</a>).</p></div>
+  <h3 id="how-it-works">How publishing works</h3>
+  <p>A Termcade game is a Goose program, so a finished game is one native executable per platform. <code>termcade dev build</code> compiles your project and packages that executable the way Termcade packages itself. A workflow that <code>dev new</code> puts in every project builds the five platforms Termcade ships on GitHub's own runners whenever you push a tag, and attaches the archives to a GitHub release. Players then run <code>termcade install your-name/your-repo</code>. There is no account, upload or review step: <strong>publishing a game is pushing a tag</strong>.</p>
+  <ol>
+    <li>Create a game with <code>termcade dev new</code> and commit it to a GitHub repository.</li>
+    <li>Give the game an <code>id</code> in <code>main.goose</code> (the scaffold already does).</li>
+    <li>Push a tag such as <code>v1.0.0</code>. The <code>Release</code> workflow builds, packages and publishes.</li>
+    <li>Tell players to run <code>termcade install your-name/your-repo</code>; see <a href="../play/#install-games">Install games</a>.</li>
+  </ol>
+  <h3 id="requirements">What you need</h3>
+  <ul>
+    <li>A Termcade release after v0.4.0 (or a build of <code>main</code>) and Goose 2026.4; see <a href="../make/#prerequisites">Make a game</a>.</li>
+    <li><code>tar</code> on the path, which ships with Windows 10 and later, macOS and every Linux distribution. <code>dev build</code> uses it to create the archive.</li>
+    <li>A GitHub repository. Players download from public releases without a token, so the repository must be public.</li>
+  </ul>
+</section>
+<section>
+  <h2 id="build">Build locally</h2>
+  <h3 id="dev-build">termcade dev build</h3>
+  <p><code>termcade dev build [PROJECT]</code> (default: the current folder) builds the project's <code>main.goose</code> with <code>goose build</code> and packages the result for the system it runs on. Prepare the packages once with <code>goose fetch</code>; the build itself runs offline, like <code>dev play</code>.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>goose fetch main.goose
+termcade dev build</code></pre></div>
+  <figure class="output"><figcaption>termcade dev build</figcaption><pre><code>built ./dist/.build/game
+Built ./dist/catcher
+Packed ./dist/catcher_Linux_x86_64.tar.gz
+sha256 36d6d17a1c8f338fe2acf7ffb39a7e84aa40939ca9d97adf640f9c8ee5a74f91
+Updated ./dist/checksums.txt</code></pre></figure>
+  <p>The first line is Goose's own. Everything goes into <code>dist/</code> inside the project (the scaffold's <code>.gitignore</code> lists it):</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>dist/ID</code> (<code>dist/ID.exe</code> on Windows)</td><td>The built game, named by its id.</td></tr><tr><td><code>dist/ID_SYSTEM_ARCH.tar.gz</code> (<code>.zip</code> on Windows)</td><td>An archive holding only that executable. This is the file players download.</td></tr><tr><td><code>dist/checksums.txt</code></td><td>One <code>sha256sum</code>-format line per archive: 64 hexadecimal digits, two spaces, the archive name. Building again replaces the line for the same archive and keeps the others.</td></tr></tbody></table></div>
+  <h3 id="naming">Archive names and platforms</h3>
+  <p>Archives are named like Termcade's own release assets: <code>&lt;id&gt;_&lt;System&gt;_&lt;arch&gt;.&lt;extension&gt;</code>. <code>System</code> is <code>Linux</code>, <code>Darwin</code> (macOS) or <code>Windows</code>, <code>arch</code> is <code>x86_64</code> or <code>arm64</code>, and the extension is <code>zip</code> on Windows and <code>tar.gz</code> elsewhere. A release has one archive per platform it supports:</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Platform</th><th>Archive for the game <code>catcher</code></th></tr></thead><tbody><tr><td>Linux x86-64</td><td><code>catcher_Linux_x86_64.tar.gz</code></td></tr><tr><td>Linux arm64</td><td><code>catcher_Linux_arm64.tar.gz</code></td></tr><tr><td>macOS arm64</td><td><code>catcher_Darwin_arm64.tar.gz</code></td></tr><tr><td>macOS x86-64</td><td><code>catcher_Darwin_x86_64.tar.gz</code></td></tr><tr><td>Windows x86-64</td><td><code>catcher_Windows_x86_64.zip</code></td></tr></tbody></table></div>
+  <p>Goose builds for the system it runs on, so each platform is built on that platform (the release workflow does this). Termcade works out which platform it is on from the header of its own executable, which names the operating system and CPU the binary was built for; it is the same code on every system. A Termcade started from source cannot do this and stops with an explanation.</p>
+  <h3 id="info">The game id and <code>--info</code></h3>
+  <p>The id comes from your game's <code>GameInfo</code>: <code>main.goose</code> sets <code>info.id</code>. It must be 1 to 48 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>, not starting or ending with a dash, and must not be a Windows device name. Scores are stored under the id, so keep it stable across releases, and pick one that no bundled game uses (<code>downstack</code>, <code>glyphstorm</code>, <code>hollowrun</code>, <code>cinderwake</code>, <code>wardline</code>, <code>gravwell</code>, <code>silt</code>); install refuses a taken id.</p>
+  <p>To learn the id, <code>dev build</code> runs the game it just built with <code>--info FILE</code>. Every game gets this option from <code>termcade::local</code>: it writes the game's facts to <code>FILE</code> (or to standard output for <code>-</code>) and exits without opening a terminal. The format is one <code>key: value</code> line per fact. Text is on a single line, with control characters replaced by spaces.</p>
+  <figure class="output"><figcaption>./dist/catcher --info -</figcaption><pre><code>termcade: 0.3.1
+id: catcher
+name: Starter
+controls: Arrows / WASD move · collect every orb
+width: 64
+height: 36
+timing: fixed
+timed: 0</code></pre></figure>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td><code>termcade</code></td><td>The toolkit version the game was built with.</td></tr><tr><td><code>id</code></td><td>The game id.</td></tr><tr><td><code>name</code></td><td>The display name (1 to 80 characters).</td></tr><tr><td><code>controls</code></td><td>The controls line.</td></tr><tr><td><code>width</code>, <code>height</code></td><td>The smallest playable size in pixels.</td></tr><tr><td><code>timing</code></td><td><code>fixed</code> or <code>turn</code>.</td></tr><tr><td><code>timed</code></td><td>The bit mask of score categories ranked by time (lower is better).</td></tr></tbody></table></div>
+  <p>A game with an invalid or empty id exits 1 and prints <code>Invalid game id, name, controls, or playfield size</code>. The version of a release is not in the game: it is the tag.</p>
+</section>
+<section>
+  <h2 id="publish">Publish with GitHub Actions</h2>
+  <h3 id="workflow">The release workflow</h3>
+  <p><code>termcade dev new</code> writes <code>.github/workflows/release.yml</code> into the project. It runs when a tag matching <code>v*</code> is pushed and has two jobs:</p>
+  <ol>
+    <li><strong>Build</strong> runs on native runners for Linux x86-64 (<code>ubuntu-22.04</code>), Linux arm64 (<code>ubuntu-24.04-arm</code>), macOS arm64 (<code>macos-15</code>), macOS x86-64 (<code>macos-15-intel</code>) and Windows x86-64 (<code>windows-2025</code>). It installs the pinned Goose and the same Termcade release that created the project through Mise, runs <code>goose fetch main.goose</code> and <code>termcade dev build</code>, and uploads that platform's archive and checksum line. Goose publishes no Linux arm64 build, so that job builds the same pinned Goose source Termcade's own CI uses.</li>
+    <li><strong>Release</strong> downloads the five archives, joins the checksum lines into one <code>checksums.txt</code>, verifies every archive against it and creates the GitHub release for the tag with the six files and generated notes.</li>
+  </ol>
+  <p>Every action is pinned by commit, the workflow's permissions start empty, and only the release job gets <code>contents: write</code>. The project's <code>.termcade-sdk</code> is the toolkit it was created with, and the workflow installs that same Termcade version, so a newer Termcade never changes how an existing game builds. Edit the pinned versions when you update the toolkit.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>.github/workflows/release.yml</strong><button type="button" class="copy" data-copy aria-label="Copy release.yml" title="Copy" hidden></button></div><pre tabindex="0"><code># Publishes your game. Push a tag such as v1.0.0 and this workflow builds the game natively on the five platforms
+# Termcade ships, then attaches the archives and checksums.txt to a GitHub release. Players install it with
+#   termcade install &lt;owner&gt;/&lt;repo&gt;
+# The Termcade and Goose versions below are the ones this project was created with.
+name: Release
+
+on:
+  push:
+    tags: [&quot;v*&quot;]
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: Linux-x86_64, tools: &quot;github:aardappel/goose@2026.4&quot; }
+          # Goose publishes no Linux arm64 build, so that job builds the same pinned source Termcade&#x27;s own CI uses.
+          - { runner: ubuntu-24.04-arm, target: Linux-arm64, tools: &quot;&quot; }
+          - { runner: macos-15, target: Darwin-arm64, tools: &quot;github:aardappel/goose@2026.4&quot; }
+          - { runner: macos-15-intel, target: Darwin-x86_64, tools: &quot;github:aardappel/goose@2026.4&quot; }
+          - { runner: windows-2025, target: Windows-x86_64, tools: &quot;github:aardappel/goose@2026.4&quot; }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOOLS: ${{ matrix.tools }} github:aviorstudio/termcade@0.4.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build Goose from source on Linux arm64
+        if: matrix.target == &#x27;Linux-arm64&#x27;
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aardappel/goose
+          ref: 6c1fbc788f6eb1f17db4cab998353d7540ed825d
+          path: goose-source
+          submodules: recursive
+          persist-credentials: false
+      - name: Install the Goose compiler built from source
+        if: matrix.target == &#x27;Linux-arm64&#x27;
+        run: |
+          cmake -S goose-source -B goose-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build goose-build --parallel 3
+          echo &quot;$GITHUB_WORKSPACE/goose-build&quot; &gt;&gt; &quot;$GITHUB_PATH&quot;
+          echo &quot;GOOSE_STDLIB=$GITHUB_WORKSPACE/goose-source/stdlib&quot; &gt;&gt; &quot;$GITHUB_ENV&quot;
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+        with:
+          version: &quot;2026.9.12&quot;
+          install: false
+          cache: false
+      - name: Build and package the game
+        run: |
+          mise exec $TOOLS -- goose fetch main.goose
+          mise exec $TOOLS -- termcade dev build
+          mv dist/checksums.txt &quot;dist/checksums-${{ matrix.target }}.txt&quot;
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: game-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums-*.txt
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: game-*
+          merge-multiple: true
+          path: dist
+      - name: Combine the checksums and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          cat checksums-*.txt | sort -k2 &gt; checksums.txt
+          rm checksums-*.txt
+          sha256sum --check checksums.txt
+          [[ &quot;$(ls | wc -l)&quot; == 6 ]]
+          gh release create &quot;$TAG&quot; --repo &quot;$REPOSITORY&quot; --verify-tag --title &quot;$TAG&quot; --generate-notes ./*
+</code></pre></div>
+  <h3 id="release">Make a release</h3>
+  <p>Push the project to GitHub, then tag and push:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>git init &amp;&amp; git add . &amp;&amp; git commit -m &quot;First release&quot;
+git remote add origin git@github.com:your-name/your-repo.git
+git push -u origin main
+git tag v1.0.0
+git push origin v1.0.0</code></pre></div>
+  <p>Watch the <em>Actions</em> tab. When the run is green, the repository's <em>Releases</em> page lists <code>v1.0.0</code> with <code>checksums.txt</code> and one archive for each of the five platforms. The repository is now installable:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade install your-name/your-repo</code></pre></div>
+  <p>A later tag is a later version: push <code>v1.1.0</code> and players get it by running <code>termcade install your-name/your-repo</code> again (see <a href="../play/#install-updates">Update</a>). A release can be edited or deleted on GitHub like any other; a deleted release makes <code>install</code> report that it was not found.</p>
+  <h3 id="one-game">One game per repository</h3>
+  <p>The installer picks the archive by platform from <code>checksums.txt</code> and expects exactly one game id in it. A repository that releases two games under different ids is refused with a list of the archives it found. Keep one game per repository.</p>
+</section>
+<section>
+  <h2 id="install-path">What players see</h2>
+  <h3 id="players">Installing your game</h3>
+  <p>Players run <code>termcade install your-name/your-repo[@tag]</code>. Termcade finds the release, shows the repository, the tag and the archive, explains that the game is a program from your repository running with the player's permissions, and asks for confirmation before downloading. It verifies the SHA-256 of the archive against <code>checksums.txt</code>, unpacks it into <code>&lt;data&gt;/termcade/games/ID/</code> and lists the game in the Library after the bundled games. Everything is described in <a href="../play/#install-games">Install games</a>.</p>
+  <h3 id="limits">Current limits</h3>
+  <ul>
+    <li><strong>Installed games are silent.</strong> Sound cues are played by the arcade's per-game sound host, which a standalone program does not have, so a game started from <code>termcade install</code> (or run directly, or with <code>dev play</code>) makes no sound. Call <code>termcade::cue</code> as usual; it will sound when the games gain a sound host.</li>
+    <li>The archive holds the executable only. Everything a game needs is compiled in; there is no file loading from the install folder.</li>
+    <li>Windows archives are built on Windows and Linux builds need glibc, the same as Termcade.</li>
+    <li>There is no signing or attestation of game releases yet. Players decide whom to trust, and the checksum only proves that the download matches the release.</li>
+  </ul>
+  <h3 id="publish-trouble">Troubleshooting</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Symptom</th><th>What to do</th></tr></thead><tbody><tr><td><code>Missing game entry point: DIR/main.goose</code></td><td>Run <code>dev build</code> in the project folder or pass it as <code>PROJECT</code>.</td></tr><tr><td><code>Could not start Goose</code> (exit 127)</td><td>Install Goose 2026.4, or set <code>TERMCADE_GOOSE</code> to its path, and run <code>goose fetch main.goose</code> once.</td></tr><tr><td><code>goose build failed with status N</code></td><td>The compiler printed the reason above it. Goose needs a native C compiler and CMake to build the packages Loon includes.</td></tr><tr><td><code>The built game did not report its info</code></td><td><code>main.goose</code> must call <code>termcade::local</code> with the game's <code>GameInfo</code>, which handles <code>--info</code>. The scaffold's <code>main.goose</code> does.</td></tr><tr><td><code>The game's GameInfo needs an id</code></td><td>Set <code>info.id</code> to a valid id (see above).</td></tr><tr><td><code>tar was not found</code></td><td>Install <code>tar</code>. It ships with Windows 10 and later and with macOS.</td></tr><tr><td>The workflow does not run</td><td>Only tags that match <code>v*</code> start it, and the workflow file must be on the commit the tag points to.</td></tr><tr><td><code>termcade install</code> says the id is taken</td><td>A bundled game or another installed game already uses it. Change <code>info.id</code> and release again.</td></tr></tbody></table></div>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>
