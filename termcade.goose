@@ -10,4 +10,5 @@ import .src.platform;
 import .src.project;
 import .src.replay;
 import .src.scores;
+import .src.sound;
 import .src.version;

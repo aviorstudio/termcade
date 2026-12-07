@@ -20,6 +20,24 @@ const RIGHT = 47;
 // Our own palette, one hue per piece (I J L O S T Z).
 let palette: u32[7] = [0xff6f91, 0xffb347, 0x4ee1a0, 0x7aa2ff, 0xc084fc, 0x3dd6e8, 0xf5e663];
 
+// Sound cues the game reports each step (see `termcade::cue`). `arg` is noted where used.
+const CUE_MOVE = 1;
+const CUE_ROTATE = 2;
+const CUE_HOLD = 3;
+const CUE_LOCK = 4;
+// arg: rows the piece fell.
+const CUE_DROP = 5;
+// arg: lines cleared, 1 to 3.
+const CUE_CLEAR = 6;
+const CUE_TETRIS = 7;
+// arg: the combo count, 1 and up.
+const CUE_COMBO = 8;
+const CUE_LEVEL = 9;
+const CUE_OVER = 10;
+const CUE_WIN = 11;
+const CUE_GO = 12;
+const CUE_PERFECT = 13;
+
 struct Game {
     core:       Core,
     fx:         termcade::Fx,
@@ -78,7 +96,16 @@ fn react(game: Game&) {
     let core = game.core;
     let fx = game.fx;
     if e.started { clear_effects(game); termcade::fx_flash(game.fx, 0x7ce8ff, 60, 14); }
-    if core.phase == Phase.Falling && core.ticks == 1 { game.kind = 5; termcade::tween_start(game.banner, 50); }
+    if core.phase == Phase.Falling && core.ticks == 1 { game.kind = 5; termcade::tween_start(game.banner, 50); termcade::cue(CUE_GO); }
+    if e.rotated { termcade::cue(CUE_ROTATE); } else if e.moved { termcade::cue(CUE_MOVE); }
+    if e.held { termcade::cue(CUE_HOLD); }
+    if e.hard_drop { termcade::cue(CUE_DROP, e.drop_distance); }
+    else if e.locked { termcade::cue(CUE_LOCK); }
+    if e.cleared == 4 { termcade::cue(CUE_TETRIS); } else if e.cleared > 0 { termcade::cue(CUE_CLEAR, e.cleared); }
+    if e.combo > 0 { termcade::cue(CUE_COMBO, e.combo); }
+    if e.perfect { termcade::cue(CUE_PERFECT); }
+    if e.level_up { termcade::cue(CUE_LEVEL); }
+    if e.ended { termcade::cue(if core.phase == Phase.Won { CUE_WIN } else { CUE_OVER }); }
     if e.locked {
         let color = color_of(e.piece);
         for i: i32 in 4 {

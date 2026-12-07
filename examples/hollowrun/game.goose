@@ -26,6 +26,25 @@ const SYNTH_EVERY: i64 = 2;
 const MODES:       i64 = 2;
 const DAILY_DAY:   i64 = 20700;
 
+// Sound cues the game reports each step (see `termcade::cue`). `arg` is noted where used.
+const CUE_HOP = 1;
+const CUE_DASH = 2;
+// arg: 1 scraped the rock, 2 hit a hazard.
+const CUE_HIT = 3;
+// The shield bubble absorbed a hit.
+const CUE_SHIELD = 4;
+// arg: the item kind (1 gem, 2 fuel cell, 3 shield, 4 magnet, 5 slow, 6 repair).
+const CUE_PICKUP = 5;
+// arg: 1 or 2 for a close pass, 2 a near miss that is worth more.
+const CUE_GRAZE = 6;
+// arg: the new multiplier.
+const CUE_MULT = 7;
+const CUE_CRASH = 8;
+// A whole zone flown without a hit.
+const CUE_CLEAN = 9;
+// Dashed through a hazard.
+const CUE_PHASE = 10;
+
 enum Phase { Title, Flying, Crashing, Results }
 
 // Popups live in world pixels; `kind` picks the text.
@@ -283,6 +302,15 @@ fn react(game: Game&) {
     let sx = px_f(core.x);
     let sy = px_f(core.y);
     let spd = px_f(core_speed(core));
+    if e.flap { termcade::cue(CUE_HOP); }
+    if e.dash { termcade::cue(CUE_DASH); }
+    if e.phased { termcade::cue(CUE_PHASE); }
+    if e.hit != 0 { termcade::cue(if e.shield { CUE_SHIELD } else { CUE_HIT }, e.hit as i32); }
+    if e.item != 0 { termcade::cue(CUE_PICKUP, e.item as i32); }
+    if e.graze != 0 { termcade::cue(CUE_GRAZE, e.graze as i32); }
+    if e.mult_up { termcade::cue(CUE_MULT, mult_of(core) as i32); }
+    if e.clean { termcade::cue(CUE_CLEAN); }
+    if e.crashed { termcade::cue(CUE_CRASH); }
     if core.alive {
         if e.flap {
             termcade::fx_emit(game.fx, sx - 3.0, sy + 1.0, termcade::Burst { count: 5, color: 0xffb347, color2: 0xff5a3c, speed: 0.55,

@@ -36,6 +36,7 @@ fn ::main() {
     hollowrun::check_bot_flights();
     hollowrun::check_viewport();
     hollowrun::check_fixture();
+    hollowrun::check_cues();
     write_stdout("Hollowrun checks passed\n");
 }
 
@@ -919,4 +920,39 @@ fn check_fixture() {
     encode(one, encoded);
     encoded.push('\n');
     assert(encoded == text);
+}
+
+// Sound cues are step output: the shipped replay raises the same cues at the same steps every run, the result is
+// the same as a plain replay, and nothing stays pending afterwards.
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/hollowrun/replay.txt", text));
+    var plain_game = create(42, 1);
+    var plain = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(plain_game, termcade::Timing.Fixed, text, plain, offset, step, result));
+    var game = create(42, 1);
+    var again = create(42, 1);
+    var cues:       termcade::Cue[>..] = [];
+    var cues_again: termcade::Cue[>..] = [];
+    var report = termcade::Result { .. };
+    assert(termcade::replay_cues(game, termcade::Timing.Fixed, text, cues, report, offset, step, result));
+    assert(termcade::replay_cues(again, termcade::Timing.Fixed, text, cues_again, report, offset, step, result));
+    assert(report.score == plain.score && report.complete == plain.complete);
+    assert(fingerprint(game.core) == fingerprint(plain_game.core));
+    assert(cues.len > 0 && cues.len == cues_again.len);
+    var counts: i32[16] = [0; 16];
+    var last:   i32     = -1;
+    for i in cues.len {
+        assert(cues[i].id == cues_again[i].id && cues[i].arg == cues_again[i].arg && cues[i].step == cues_again[i].step);
+        assert(cues[i].step >= last);
+        last = cues[i].step;
+        counts[cues[i].id]++;
+    }
+    assert(counts[CUE_CRASH] == 1);
+    // Pinned: the crash is the last thing raised and lands on a fixed simulated step.
+    assert(cues[0].id == CUE_HOP && cues[0].step == 32);
+    assert(cues[cues.len - 1].id == CUE_CRASH && cues[cues.len - 1].step == 1654);
+    assert(counts[CUE_HOP] == 47 && counts[CUE_HIT] == 3 && counts[CUE_PICKUP] == 13 && counts[CUE_GRAZE] == 2);
+    assert(termcade::cue_count() == 0);
 }

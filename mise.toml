@@ -66,10 +66,12 @@ run = [
   "goose check --offline tests/gravwell.goose",
   "goose check --offline examples/silt/main.goose",
   "goose check --offline tests/silt.goose",
+  "goose check --offline tests/sound.goose",
+  "goose check --offline tests/render_sounds.goose",
 ]
 
 [tasks."test:unit"]
-description = "Check input, timing, effects and every game's rules headlessly"
+description = "Check input, timing, effects, sound cues and every game's rules headlessly"
 run = [
   "goose run --offline --debug tests/core.goose",
   "goose run --offline --debug tests/glyphstorm.goose",
@@ -78,6 +80,7 @@ run = [
   "goose run --offline --debug tests/wardline.goose",
   "goose run --offline --debug tests/gravwell.goose",
   "goose run --offline --debug tests/silt.goose",
+  "goose run --offline --debug tests/sound.goose",
 ]
 
 [tasks."test:security"]

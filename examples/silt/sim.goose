@@ -58,10 +58,12 @@ struct Sim {
     rng:  u32 = 2463534242,
     // Resolution scale in sixteenths of a design unit per cell: 16 is one cell per unit. Speeds,
     // fall steps and reaction chances follow it so a finer grid plays like a coarser one.
-    k:     i32      = 16,
-    fall:  i32      = 1,
-    awake: i32      = 0,
-    stamp: u32      = 0,
+    k:     i32 = 16,
+    fall:  i32 = 1,
+    awake: i32 = 0,
+    stamp: u32 = 0,
+    // Reactions seen during the last step, for sound: steam, quench, dissolve, ignite. Output only.
+    react: i32[4]   = [0; 4],
     wake:  u8[1024] = [0; 1024],
     // The grid, row by row. Capacity is for the largest terminal the arcade draws.
     cells: u32[..],
@@ -253,6 +255,7 @@ fn rise(s: Sim&, x: i32, y: i32, stamp: u32, eager: i32) -> bool {
 inline fn flammable(m: i32) -> bool { return m == WOOD || m == PLANT || m == OIL || m == BUD || m == SEED; }
 
 fn set_fire(s: Sim&, x: i32, y: i32, life: i32) {
+    s.react[3]++;
     let tint = ((roll(s) >> 8) & 255) as i32;
     put(s, x, y, cell(FIRE, life, tint) | (s.stamp << 24));
 }
@@ -268,6 +271,7 @@ fn step_fire(s: Sim&, x: i32, y: i32, c: u32, stamp: u32) {
         let nm = mat_at(s, nx, ny);
         if nm == AIR { continue; }
         if nm == WATER {
+            s.react[0]++;
             put(s, x, y, cell(STEAM, 120 + below_n(s, 60), tint));
             if chance(s, 60) { spawn(s, nx, ny, STEAM); }
             return;
@@ -309,6 +313,7 @@ fn step_lava(s: Sim&, x: i32, y: i32, c: u32, stamp: u32) {
         let nm = mat_at(s, nx, ny);
         if nm == AIR || nm == LAVA { continue; }
         if nm == WATER {
+            s.react[1]++;
             put(s, x, y, cell(STONE, 0, tint_of(c)));
             put(s, nx, ny, cell(STEAM, 120 + below_n(s, 100), tint_of(c)));
             return;
@@ -356,6 +361,7 @@ fn step_acid(s: Sim&, x: i32, y: i32, c: u32, stamp: u32) {
         let p = dissolve_chance(nm);
         if p > 0 && chance(s, scaled(s, p)) {
             put(s, nx, ny, 0);
+            s.react[2]++;
             aux--;
             if aux <= 0 {
                 if chance(s, 100) { put(s, x, y, make(s, SMOKE)); } else { put(s, x, y, 0); }
@@ -482,6 +488,7 @@ fn step_cell(s: Sim&, x: i32, y: i32, c: u32, m: i32, stamp: u32) {
 // alternate the sweep direction each row and tick, and skip chunks that are asleep.
 fn sim_step(s: Sim&) {
     s.tick++;
+    s.react = [0; 4];
     let stamp = (s.tick & 255) as u32;
     s.stamp = stamp;
     var awake: i32 = 0;

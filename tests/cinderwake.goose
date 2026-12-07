@@ -497,6 +497,7 @@ fn check_balance() {
 fn check_win_and_loss() {
     // Killing the Crown wins, clears the field and scores a bonus.
     var g = quiet();
+    termcade::cues_clear();
     spawn_foe(g, CROWN, g.run.px + 30 * FP, g.run.py);
     for _ in 8 { spawn_foe(g, GNAT, g.run.px - 20 * FP, g.run.py); }
     step(g, termcade::Input { .. });
@@ -514,6 +515,15 @@ fn check_win_and_loss() {
     assert(g.run.boss_dead && g.run.phase == Phase.Won && foe_count(g) == 0);
     let won = result(g);
     assert(won.complete && won.score >= 30000);
+    // The Crown's fall raises its own cue and the win, in that order, on the step it happened.
+    var boss_down: i32 = -1;
+    var win:       i32 = -1;
+    for i in termcade::cue_count() {
+        if termcade::cue_at(i).id == CUE_BOSS_DOWN { boss_down = i; }
+        if termcade::cue_at(i).id == CUE_WIN { win = i; }
+    }
+    assert(boss_down >= 0 && win == boss_down + 1 && termcade::cue_at(win).step == termcade::cue_at(boss_down).step);
+    termcade::cues_clear();
     // Dying ends the run; Enter then starts a fresh one once the screen has shown.
     var d = quiet();
     d.run.god = false;
@@ -522,6 +532,14 @@ fn check_win_and_loss() {
     spawn_foe(d, GNAT, d.run.px, d.run.py);
     step(d, termcade::Input { .. });
     assert(d.run.phase == Phase.Dead && d.run.hp == 0 && result(d).complete);
+    var hurt_cue = false;
+    var over_cue = false;
+    for i in termcade::cue_count() {
+        if termcade::cue_at(i).id == CUE_HURT { hurt_cue = true; }
+        if termcade::cue_at(i).id == CUE_OVER { over_cue = true; }
+    }
+    assert(hurt_cue && over_cue);
+    termcade::cues_clear();
     step(d, input_of(termcade::bit(termcade::Button.Start), 0));
     assert(d.run.phase == Phase.Dead);
     for _ in 70 { step(d, termcade::Input { .. }); }
@@ -591,6 +609,51 @@ fn check_fixture(record: const u8[:]) {
     assert(report.complete && report.score == result(game).score && digest(played) == digest(game));
     assert(encoded == text);
     if record.len > 0 { print("Score ", report.score, " Complete ", report.complete, " ticks ", played.run.ticks); }
+}
+
+// Sound cues are output only: the replay's result is unchanged, they repeat exactly, a swarm's hits and kills are
+// summed into at most one cue per step, and nothing is left pending.
+fn check_cues() {
+    var text: u8[>..] = [];
+    assert(read_file("examples/cinderwake/replay.txt", text));
+    var plain_game = create(42, 1);
+    var plain = termcade::Result { .. };
+    var offset = 0;
+    assert(termcade::replay(plain_game, termcade::Timing.Fixed, text, plain, offset, step, result));
+    var first_game = create(42, 1);
+    var cues: termcade::Cue[>..] = [];
+    var report = termcade::Result { .. };
+    assert(termcade::replay_cues(first_game, termcade::Timing.Fixed, text, cues, report, offset, step, result));
+    assert(report.score == plain.score && report.complete == plain.complete && digest(first_game) == digest(plain_game));
+    var second_game = create(42, 1);
+    var again: termcade::Cue[>..] = [];
+    assert(termcade::replay_cues(second_game, termcade::Timing.Fixed, text, again, report, offset, step, result));
+    assert(cues.len > 0 && cues.len == again.len);
+    var counts:   i32[16] = [0; 16];
+    var per_step: i32[2]  = [0, -1];
+    var most:     i32     = 0;
+    for i in cues.len {
+        assert(cues[i].id == again[i].id && cues[i].arg == again[i].arg && cues[i].step == again[i].step);
+        counts[cues[i].id]++;
+        most = max(most, cues[i].arg);
+    }
+    // One kill cue per step at most, and far fewer cues than the enemies killed.
+    for i in 1..cues.len {
+        assert(cues[i].id != CUE_KILL || cues[i - 1].id != CUE_KILL || cues[i].step != cues[i - 1].step);
+    }
+    assert(counts[CUE_KILL] <= first_game.run.ticks && counts[CUE_KILL] < first_game.run.kills);
+    assert(counts[CUE_HIT] <= first_game.run.ticks);
+    assert(counts[CUE_LEVEL] == first_game.run.level - 1 && counts[CUE_CHOOSE] + counts[CUE_EVOLVE] >= counts[CUE_LEVEL] - 1);
+    assert(counts[CUE_WARDEN] == first_game.run.elites && counts[CUE_BOSS] == first_game.run.boss);
+    assert(counts[CUE_BOSS_DOWN] + counts[CUE_OVER] == 1);
+    assert(counts[CUE_BOSS_DOWN] == counts[CUE_WIN] && counts[CUE_XP] > 0 && counts[CUE_DASH] > 0);
+    assert(most <= 30);
+    // The final cue is the run's end.
+    assert(cues[cues.len - 1].id == CUE_OVER || cues[cues.len - 1].id == CUE_WIN);
+    // Pinned for the shipped replay: 756 kills and 8,736 ticks make 350 kill cues and 355 hit cues.
+    assert(first_game.run.kills == 756 && counts[CUE_KILL] == 350 && counts[CUE_HIT] == 355 && counts[CUE_OVER] == 1);
+    assert(cues[cues.len - 1].step == 9109 || cues[cues.len - 1].step > 8736);
+    assert(termcade::cue_count() == 0);
 }
 
 fn check_rendering() {
@@ -681,6 +744,7 @@ fn checks() {
     check_rendering();
     check_determinism();
     check_fixture("");
+    check_cues();
     print("Cinderwake checks passed");
 }
 

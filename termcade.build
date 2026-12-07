@@ -1,2 +1,2 @@
 cmake_target = "termcade_platform";
-exclude = ["app", "docs", "tests", "tools", ".artifacts"];
+exclude = ["app", "sound", "docs", "tests", "tools", ".artifacts"];

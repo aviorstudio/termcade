@@ -6,6 +6,7 @@ import math;
 import std;
 import .games;
 import .splash;
+import termcade.sound.session;
 import termcade.examples.downstack.game;
 
 const LIBRARY_TIMER = 2;
@@ -23,9 +24,10 @@ struct Library {
     surface:  loon::Surface&,
     scratch:  termcade::Scratch&,
     keys:     loon_terminal::KeyTracker&,
+    sound:    termcade_sound::Session&,
     selected: i32  = 0,
     playing:  bool = false,
-    // 0 is the game list, 1 the Pixel detail screen.
+    // 0 is the game list, 1 the Pixel detail screen, 2 the Sound screen.
     screen:     i32    = 0,
     started_ns: i64    = 0,
     bests:      i64[4] = [0; 4],
@@ -35,14 +37,43 @@ struct Library {
     splash:          bool = false,
     splash_skip_ms:  i64  = 0,
     splash_leave_ns: i64  = 0,
+    // The start-up sting plays once, when the logo locks.
+    sting_played: bool = false,
 }
 
 fn new_library(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&,
-    game_surface: loon::Surface&, scratch: termcade::Scratch&) -> Library {
+    game_surface: loon::Surface&, scratch: termcade::Scratch&, sound: termcade_sound::Session&) -> Library {
     var model = Library { entries: catalog(), size: size, shelf: shelf(size, keys, game_surface, scratch),
-        surface: surface, scratch: scratch, keys: keys, started_ns: clock_ns(), .. };
+        surface: surface, scratch: scratch, keys: keys, sound: sound, started_ns: clock_ns(), .. };
     load_bests(model);
     return model;
+}
+
+fn now_ms() -> i64 { return clock_ns() / 1000000; }
+
+fn ui_sound(model: Library&, cue: i32) { termcade_sound::ui(model.sound, cue, now_ms()); }
+
+// What the footer and in-game status row say about sound.
+fn sound_summary(model: Library&) -> u8[>..] {
+    if model.sound.muted { return str("Muted"); }
+    if !model.sound.open { return str(termcade::level_name(model.sound.level), " (no device)"); }
+    return str(termcade::level_name(model.sound.level));
+}
+
+fn refresh_sound_note(model: Library&) {
+    model.scratch.sound_note = if model.sound.muted { str("Muted · F2") } else { [] };
+}
+
+// F2 mutes and unmutes everything at once, in the Library and in every game, without changing the saved level.
+fn toggle_mute(model: Library&) {
+    model.sound.muted = !model.sound.muted;
+    refresh_sound_note(model);
+    if !model.sound.muted { ui_sound(model, termcade_sound::UI_UNMUTE); }
+}
+
+fn mute_key(key: loon_terminal::Key) -> bool {
+    return key.action == loon_terminal::KeyAction.Press && key.code == loon_terminal::KeyCode.Function && key.number == 2
+        && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.super_key;
 }
 
 fn load_bests(model: Library&) {
@@ -61,12 +92,19 @@ fn update_menu(model: Library&, context: loon_terminal::EventLoop&, event: loon_
             if termcade::quit_key(key) || key.code == loon_terminal::KeyCode.Escape { return loon_terminal::LoopAction.Quit; }
             if key.code == loon_terminal::KeyCode.Character && (key.scalar == 'p' || key.scalar == 'P') {
                 model.screen = 1;
+                ui_sound(model, termcade_sound::UI_OPEN);
+                return loon_terminal::LoopAction.Draw;
+            }
+            if key.code == loon_terminal::KeyCode.Character && (key.scalar == 's' || key.scalar == 'S') {
+                model.screen = 2;
+                ui_sound(model, termcade_sound::UI_OPEN);
                 return loon_terminal::LoopAction.Draw;
             }
             let mask = termcade::key_mask(key);
-            if (mask & termcade::bit(termcade::Button.Up)) != 0 { model.selected = (model.selected + COUNT - 1) % COUNT; load_bests(model); }
-            else if (mask & termcade::bit(termcade::Button.Down)) != 0 { model.selected = (model.selected + 1) % COUNT; load_bests(model); }
+            if (mask & termcade::bit(termcade::Button.Up)) != 0 { model.selected = (model.selected + COUNT - 1) % COUNT; load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
+            else if (mask & termcade::bit(termcade::Button.Down)) != 0 { model.selected = (model.selected + 1) % COUNT; load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
             else if key.code == loon_terminal::KeyCode.Enter && key.action == loon_terminal::KeyAction.Press {
+                ui_sound(model, termcade_sound::UI_START);
                 var back = false;
                 drive(model.shelf, model.selected, true, model.size, context, loon_terminal::Event.Idle, back);
                 model.playing = true;
@@ -94,6 +132,7 @@ fn update_detail(model: Library&, event: loon_terminal::Event) -> loon_terminal:
             if key.code == loon_terminal::KeyCode.Escape || key.code == loon_terminal::KeyCode.Enter
                 || (key.code == loon_terminal::KeyCode.Character && (key.scalar == 'p' || key.scalar == 'P')) {
                 model.screen = 0;
+                ui_sound(model, termcade_sound::UI_BACK);
                 return loon_terminal::LoopAction.Draw;
             }
             let mask = termcade::key_mask(key);
@@ -102,6 +141,39 @@ fn update_detail(model: Library&, event: loon_terminal::Event) -> loon_terminal:
             if !back && !forward { return loon_terminal::LoopAction.Wait; }
             model.scratch.detail = termcade::detail_step(model.scratch.detail, if forward { 1 } else { -1 });
             termcade::save_detail(model.scratch.detail);
+            ui_sound(model, termcade_sound::UI_ADJUST);
+            return loon_terminal::LoopAction.Draw;
+        },
+        Resize resize => { return loon_terminal::LoopAction.Draw; },
+        _ => {},
+    }
+    return loon_terminal::LoopAction.Wait;
+}
+
+// The Sound screen: Left and Right (or Up and Down) change the level, saved at once and heard at once. Esc,
+// Enter or S go back to the list.
+fn update_sound(model: Library&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
+    match event {
+        Tick timer => { return if timer.id == LIBRARY_TIMER { loon_terminal::LoopAction.Draw } else { loon_terminal::LoopAction.Wait }; },
+        Key input => {
+            let key = input.key;
+            if key.action == loon_terminal::KeyAction.Release || !termcade::plain(key) && !termcade::quit_key(key) {
+                return loon_terminal::LoopAction.Wait;
+            }
+            if termcade::quit_key(key) { return loon_terminal::LoopAction.Quit; }
+            if key.code == loon_terminal::KeyCode.Escape || key.code == loon_terminal::KeyCode.Enter
+                || (key.code == loon_terminal::KeyCode.Character && (key.scalar == 's' || key.scalar == 'S')) {
+                model.screen = 0;
+                ui_sound(model, termcade_sound::UI_BACK);
+                return loon_terminal::LoopAction.Draw;
+            }
+            let mask = termcade::key_mask(key);
+            let back = (mask & (termcade::bit(termcade::Button.Left) | termcade::bit(termcade::Button.Up))) != 0;
+            let forward = (mask & (termcade::bit(termcade::Button.Right) | termcade::bit(termcade::Button.Down))) != 0;
+            if !back && !forward { return loon_terminal::LoopAction.Wait; }
+            model.sound.level = termcade::level_step(model.sound.level, if forward { 1 } else { -1 });
+            termcade::save_sound_level(model.sound.level);
+            ui_sound(model, termcade_sound::UI_ADJUST);
             return loon_terminal::LoopAction.Draw;
         },
         Resize resize => { return loon_terminal::LoopAction.Draw; },
@@ -130,11 +202,15 @@ fn update_splash(model: Library&, context: loon_terminal::EventLoop&, event: loo
             if model.splash_leave_ns != 0 { return loon_terminal::LoopAction.Wait; }
             let shown = splash_ms(model);
             if shown < termcade_splash::HOLD_MS { model.splash_skip_ms += termcade_splash::HOLD_MS - shown; }
-            else { model.splash_leave_ns = clock_ns(); }
+            else { model.splash_leave_ns = clock_ns(); ui_sound(model, termcade_sound::UI_CONFIRM); }
             return loon_terminal::LoopAction.Draw;
         },
         Tick timer => {
             if timer.id != LIBRARY_TIMER { return loon_terminal::LoopAction.Wait; }
+            if !model.sting_played && splash_ms(model) >= termcade_splash::LOCK {
+                model.sting_played = true;
+                ui_sound(model, termcade_sound::UI_STING);
+            }
             if model.splash_leave_ns != 0 && (clock_ns() - model.splash_leave_ns) / 1000000 >= termcade_splash::GLIDE_MS { end_splash(model, context); }
             return loon_terminal::LoopAction.Draw;
         },
@@ -156,15 +232,22 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_termi
     }
     match terminal {
         Resize resize => { model.size = resize.size; },
+        Key input => {
+            if mute_key(input.key) { toggle_mute(model); return loon_terminal::LoopAction.Draw; }
+        },
         _ => {},
     }
     if model.splash && !model.playing { return update_splash(model, context, terminal); }
     if !model.playing && model.screen == 1 { return update_detail(model, terminal); }
+    if !model.playing && model.screen == 2 { return update_sound(model, terminal); }
     if !model.playing { return update_menu(model, context, terminal); }
     var back = false;
     let action = drive(model.shelf, model.selected, false, model.size, context, terminal, back);
+    // Sounds the game reported during this wake, in step order, before the next paint.
+    termcade_sound::flush(model.sound, model.entries[model.selected].game.id, now_ms());
     if back {
         model.playing = false;
+        ui_sound(model, termcade_sound::UI_BACK);
         load_bests(model);
         loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
         return loon_terminal::LoopAction.Draw;
@@ -190,7 +273,7 @@ fn compact(model: Library&, frame: loon::Frame&) {
                 if selected { accent } else { loon::Style { .. } });
         }
     }
-    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   P Pixels   Esc Quit", loon::Style { dim: true, .. });
+    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
 }
 
 // Title letters sweep through the palette while a highlight scans across.
@@ -321,7 +404,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         row = wrapped(frame, left, row + 1, column, info.controls, row_style(MUTED), height - 4);
     }
     loon::text(frame, frame.area, 0, height - 1,
-        str("  ↑ ↓ Select   Enter Play   P Pixel detail: ", detail_summary(model), "   Esc Quit"), row_style(MUTED));
+        str("  ↑ ↓ Select   Enter Play   P Pixel detail: ", detail_summary(model), "   S Sound: ", sound_summary(model), "   Esc Quit"), row_style(MUTED));
 }
 
 // "Auto (Sextant)" or the chosen name, for the footer.
@@ -439,6 +522,29 @@ fn paint_detail(model: Library&, frame: loon::Frame&) {
     loon::text(frame, frame.area, 0, height - 1, "  ← → Change setting   Esc Back", row_style(MUTED));
 }
 
+// Sound level names as a row, the current one highlighted, then a note about the mute key.
+fn paint_sound(model: Library&, frame: loon::Frame&) {
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, style(BRIGHT));
+    let left: i32 = 2;
+    loon::text(frame, frame.area, left, 1, "Sound", row_style(0x7ce8ff, true));
+    loon::text(frame, frame.area, left, 2, "Short synthesized cues for the Library and every game. No audio files are involved.", row_style(MUTED));
+    var x = left;
+    for candidate in [termcade::SoundLevel.Off, termcade::SoundLevel.Low, termcade::SoundLevel.Medium, termcade::SoundLevel.High] {
+        let name = termcade::level_name(candidate);
+        let chosen = candidate == model.sound.level;
+        loon::fill(frame, loon::Rect { x, 4, name.len as i32 + 2, 1 }, row_style(BRIGHT, false, if chosen { SELECT_BG } else { INK }));
+        loon::text(frame, frame.area, x + 1, 4, name, row_style(if chosen { 0xffd166 } else { MUTED }, chosen, if chosen { SELECT_BG } else { INK }));
+        x += name.len as i32 + 3;
+    }
+    let status: u8[>..] = if !model.sound.open { str("No audio output is available, so Termcade stays silent.") }
+        else if model.sound.muted { str("Muted for this run (--mute, TERMCADE_MUTE or F2). F2 turns sound back on.") }
+        else if model.sound.level == termcade::SoundLevel.Off { str("Sound is off.") }
+        else { str("Press F2 at any time, in the Library or a game, to mute or unmute without changing this setting.") };
+    loon::text(frame, frame.area, left, 6, status, row_style(MUTED));
+    loon::text(frame, frame.area, 0, frame.area.height - 1, "  ← → Change level   Esc Back", row_style(MUTED));
+}
+
 fn paint_screen(model: Library&, frame: loon::Frame&) {
     if model.splash && !model.playing {
         let leave = if model.splash_leave_ns == 0 { -1 } else { (clock_ns() - model.splash_leave_ns) / 1000000 };
@@ -446,12 +552,16 @@ fn paint_screen(model: Library&, frame: loon::Frame&) {
         return;
     }
     if !model.playing && model.screen == 1 { paint_detail(model, frame); return; }
+    if !model.playing && model.screen == 2 { paint_sound(model, frame); return; }
     if !model.playing { paint_library(model, frame); return; }
     paint(model.shelf, model.selected, frame);
 }
 
-fn open(splash: bool) -> bool {
+fn open(splash: bool, mute: bool) -> bool {
     termcade_platform::start_signals();
+    // The mixer opens after Termcade's signal handling (so SDL's audio threads inherit its mask) and before the
+    // terminal session. If there is no device the arcade simply stays silent.
+    var sound = termcade_sound::open_session(termcade::load_sound_level(), mute || termcade::mute_from_environment());
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
     var game_surface = loon::Surface { .. };
@@ -459,12 +569,14 @@ fn open(splash: bool) -> bool {
     scratch.auto_detail = termcade::detect_auto_detail();
     scratch.detail = termcade::load_detail();
     let ok = loon_terminal::run(termcade::terminal_options()) { session =>
-        var model = new_library(session.options.size, keys, surface, game_surface, scratch);
+        var model = new_library(session.options.size, keys, surface, game_surface, scratch, sound);
+        refresh_sound_note(model);
         var context = loon_terminal::EventLoop { .. };
         model.splash = splash && termcade_splash::fits(model.size.width, model.size.height);
         loon_terminal::set_timer(context, LIBRARY_TIMER, if model.splash { SPLASH_TIMER_MS } else { 50 }, true);
         loon_terminal::run_effects<bool>(session, model, context, termcade::poll_shutdown, update, paint_screen)
     };
+    termcade_sound::close_session(sound);
     let stopped = termcade_platform::interrupted();
     termcade_platform::stop_signals();
     if !ok && !stopped { write_stderr("Termcade could not open or use this terminal\n"); }
