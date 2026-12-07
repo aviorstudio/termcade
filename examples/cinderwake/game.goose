@@ -6,7 +6,6 @@ import .spawn;
 import .combat;
 import .player;
 import termcade;
-import loon;
 import emden;
 import std;
 import math;
@@ -37,9 +36,9 @@ fn info() -> termcade::GameInfo {
         width: VIEW_W, height: VIEW_H, id: "cinderwake", layer_count: 3,
         // The arena prefers Sextant (crisper, smaller sprites), sparks are Braille dots, and the HUD
         // stays exact HalfBlock on top. Under Exact all three share one surface, as before.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 2, .. }, termcade::LayerSpec { .. }] };
+        layers: [termcade::LayerSpec { mode: termcade::SEXTANT, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. },
+            termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 2, .. }, termcade::LayerSpec { .. }] };
 }
 
 fn age_effects(g: Game&) {

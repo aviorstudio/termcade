@@ -1,7 +1,6 @@
 namespace starter;
 
 import termcade;
-import loon;
 import std;
 
 const WIDTH = 64;
@@ -22,8 +21,8 @@ fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Starter", controls: "Arrows / WASD move · collect every orb",
         width: WIDTH, height: HEIGHT, id: "starter", fit: termcade::Fit.Board, max_zoom: 2,
         // Layer 0 is the exact scene; layer 1 draws finer Braille sparks over it.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
+        layers: [termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
         layer_count: 2, pause_key: true };
 }
 

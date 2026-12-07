@@ -545,7 +545,7 @@ fn check_presentation_events() {
     // Banners appear for waves and the info is valid for the arcade.
     assert(termcade::valid(glyphstorm::info()));
     assert(glyphstorm::info().id == "glyphstorm");
-    assert(termcade::fits(glyphstorm::info(), loon::TerminalSize { 80, 24 }));
+    assert(termcade::fits(glyphstorm::info(), termcade::TerminalSize { 80, 24 }));
     // Tab and Backspace reach the game as typed 9 and 8, ordinary keys as themselves.
     assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Tab, .. }) == 9);
     assert(termcade::typed_scalar(loon_terminal::Key { code: loon_terminal::KeyCode.Backspace, .. }) == 8);

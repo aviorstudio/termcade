@@ -5,7 +5,6 @@ import .levels;
 import .game;
 import .view;
 import termcade;
-import loon;
 import std;
 
 // The Library card: a small live world. It keeps its own grid (rebuilt when the card's resolution
@@ -35,10 +34,10 @@ fn preview(c: termcade::Canvas&, ms: i64) {
     shade_world(attract, c.surface, (ms / 16) as i32);
     let logo = "SILT";
     let top = c.height / 2 - 8;
-    termcade::text_px_shadow(c, 3, 3, logo, loon::pixel(0xe0c068), loon::pixel(0x05060c), 2);
+    termcade::text_px_shadow(c, 3, 3, logo, termcade::pixel(0xe0c068), termcade::pixel(0x05060c), 2);
     if hud.index != c.index {
         let y = hud.height - HUD_ROWS * 2;
-        termcade::fill_rect(hud, 0, y, hud.width, HUD_ROWS * 2, loon::pixel(0x0b0e1c));
+        termcade::fill_rect(hud, 0, y, hud.width, HUD_ROWS * 2, termcade::pixel(0x0b0e1c));
         termcade::label_centered(hud, hud.width / 2, y + 2, "12 puzzles  ·  sandbox", lc(0xdde3f5, true));
         termcade::label_centered(hud, hud.width / 2, y + 4, "sand water oil fire acid lava ice", lc(0x8a93b8));
     }

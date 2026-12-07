@@ -15,14 +15,14 @@ import std;
 
 fn bench_size(cols: i32, rows: i32, ticks: i32) {
     var keys = loon_terminal::KeyTracker { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     scratch.detail = termcade::Detail.Octant;
-    let size = loon::TerminalSize { cols, rows };
+    let size = termcade::TerminalSize { cols, rows };
     var app = termcade::new_arcade<Game>(info(), 42, true, size, keys, surface, scratch, create);
     app.game.persist = false;
-    var frame = loon::Frame { .. };
-    assert(loon::begin(frame, cols, rows));
+    var frame = termcade::Frame { .. };
+    assert(termcade::frame_begin(frame, cols, rows));
     termcade::paint_arcade(app, frame, draw, result);
     let g .= app.game;
     start_sandbox(g);

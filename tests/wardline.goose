@@ -209,7 +209,7 @@ fn check_rendering() {
         let heights: i32[3] = [44, 68, 108];
         let cols = widths[size];
         let rows = heights[size];
-        var surface = loon::Surface { .. };
+        var surface = termcade::Surface { .. };
         var scratch = termcade::Scratch { .. };
         var c = termcade::begin_canvas(info(), scratch, surface, 1, cols, rows, 3000, termcade::rgb(0x090b14));
         draw(g, c);
@@ -219,11 +219,11 @@ fn check_rendering() {
     g.run.phase = Phase.Won;
     termcade::tween_start(g.run.ended, 120);
     idle(g, 80);
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     var c = termcade::begin_canvas(info(), scratch, surface, 1, 80, 44, 3000, termcade::rgb(0x090b14));
     draw(g, c);
-    assert(termcade::valid(info()) && termcade::fits(info(), loon::TerminalSize { 80, 24 }));
+    assert(termcade::valid(info()) && termcade::fits(info(), termcade::TerminalSize { 80, 24 }));
 }
 
 const FIXTURE_TICKS: i32 = 7200;

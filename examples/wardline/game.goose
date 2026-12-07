@@ -7,7 +7,6 @@ import .sim;
 import .commands;
 import .ui;
 import termcade;
-import loon;
 import emden;
 import std;
 
@@ -42,9 +41,9 @@ fn info() -> termcade::GameInfo {
         width: 80, height: 44, id: "wardline", layer_count: 3, pause_key: true,
         // The field prefers Sextant for finer shapes, projectiles and sparks are Braille dots, and the
         // panel stays exact HalfBlock on top. Under Exact all three share one surface.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 2, .. }, termcade::LayerSpec { .. }] };
+        layers: [termcade::LayerSpec { mode: termcade::SEXTANT, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. },
+            termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 2, .. }, termcade::LayerSpec { .. }] };
 }
 
 fn new_run(seed: u64, owner: u64) -> Run {

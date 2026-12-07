@@ -66,6 +66,7 @@ run = [
   "goose check --offline tests/gravwell.goose",
   "goose check --offline examples/silt/main.goose",
   "goose check --offline tests/silt.goose",
+  "goose check --offline tests/draw.goose",
   "goose check --offline tests/sound.goose",
   "goose check --offline tests/render_sounds.goose",
 ]
@@ -80,6 +81,7 @@ run = [
   "goose run --offline --debug tests/wardline.goose",
   "goose run --offline --debug tests/gravwell.goose",
   "goose run --offline --debug tests/silt.goose",
+  "goose run --offline --debug tests/draw.goose",
   "goose run --offline --debug tests/sound.goose",
 ]
 

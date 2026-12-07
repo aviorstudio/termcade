@@ -5,7 +5,6 @@ import .sim;
 import .bot;
 import .ghost;
 import termcade;
-import loon;
 import math;
 import os;
 import std;
@@ -106,8 +105,8 @@ fn info() -> termcade::GameInfo {
         width:    WIDTH, height: HEIGHT, id: "hollowrun", layer_count: 2,
         // The cave, ship and HUD stay exact HalfBlock (soft gradients and anti-aliased edges). Sparks
         // and debris are single Braille dots on top.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
+        layers: [termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 // Demo flights start at a zone's calm stretch so each loop shows a different set piece.

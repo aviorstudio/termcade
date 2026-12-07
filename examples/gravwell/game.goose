@@ -4,7 +4,6 @@ import .model;
 import .sim;
 import .ai;
 import termcade;
-import loon;
 import std;
 import math;
 
@@ -14,9 +13,9 @@ fn info() -> termcade::GameInfo {
         width:    78, height: 44, id: "gravwell", layer_count: 3,
         // Space (orbits, trails, the swirl, stars) is Braille; ships and blasts are Sextant; the HUD
         // is exact HalfBlock on top. Under Exact all three share one surface.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 1, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 2, .. }, termcade::LayerSpec { .. }] };
+        layers: [termcade::LayerSpec { mode: termcade::BRAILLE, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::SEXTANT, z: 1, .. },
+            termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 2, .. }, termcade::LayerSpec { .. }] };
 }
 
 fn new_run(seed: u64) -> Run {

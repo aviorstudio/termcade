@@ -3,7 +3,6 @@ namespace silt;
 import .sim;
 import .levels;
 import termcade;
-import loon;
 import emden;
 import os;
 import std;
@@ -113,8 +112,8 @@ fn info() -> termcade::GameInfo {
         width: 80, height: 44, id: "silt",
         // The world prefers Octant (one cell per pixel, steps down to Sextant, Quadrant or HalfBlock);
         // the HUD stays exact HalfBlock on top.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Octant, h: -HUD_ROWS, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, y: -HUD_ROWS, z: 1, .. },
+        layers: [termcade::LayerSpec { mode: termcade::OCTANT, h: -HUD_ROWS, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::HALF_BLOCK, y: -HUD_ROWS, z: 1, .. },
             termcade::LayerSpec { .. }, termcade::LayerSpec { .. }], layer_count: 2 };
 }
 
@@ -289,9 +288,9 @@ fn start_sandbox(g: Game&) {
 }
 
 // Cells of a condition's rectangle on the current grid.
-fn rect_of(g: const Game&, c: Cond) -> loon::Rect {
+fn rect_of(g: const Game&, c: Cond) -> termcade::Rect {
     let m = g.map;
-    return loon::Rect { mx(m, c.x), my(m, c.y), max(1, mx(m, c.x + c.w) - mx(m, c.x)), max(1, my(m, c.y + c.h) - my(m, c.y)) };
+    return termcade::Rect { mx(m, c.x), my(m, c.y), max(1, mx(m, c.x + c.w) - mx(m, c.x)), max(1, my(m, c.y + c.h) - my(m, c.y)) };
 }
 
 fn start_count(g: Game&, c: Cond) -> i32 {

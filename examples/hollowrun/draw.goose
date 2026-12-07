@@ -6,11 +6,10 @@ import .scene;
 import .bot;
 import .game;
 import termcade;
-import loon;
 import math;
 import std;
 
-fn shadow() -> loon::Pixel { return termcade::rgb(0x05060f); }
+fn shadow() -> termcade::Pixel { return termcade::rgb(0x05060f); }
 fn i32_of(v: i64) -> i32 { return v as i32; }
 
 // The ship sits this many pixels from the left edge: a quarter of the width, so a wider
@@ -81,7 +80,7 @@ fn dust(c: termcade::Canvas&, v: const View&, cam: i64, tick: i64, kind: i64) {
     }
 }
 
-fn label_style(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn label_style(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 fn digits(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], hex: u32) {
     termcade::text_px_shadow(c, x, y, text, termcade::rgb(hex), shadow());
@@ -301,7 +300,7 @@ fn results(c: termcade::Canvas&, game: const Game&) {
     }
     termcade::label(c, x0 + 2, y0 + 23, "RUN GOALS", label_style(0x7ff5e0, true));
     let mode = mode_name(game);
-    termcade::label(c, x0 + 50 - loon::text_width(mode) as i32, y0 + 23, mode, label_style(0x6dffb0));
+    termcade::label(c, x0 + 50 - termcade::text_width(mode) as i32, y0 + 23, mode, label_style(0x6dffb0));
     for i in 3 {
         let goal = game.goals[i];
         let met = goal_met(core, goal);

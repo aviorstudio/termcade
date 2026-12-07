@@ -2,7 +2,6 @@ namespace downstack;
 
 import .rules;
 import termcade;
-import loon;
 import math;
 import std;
 
@@ -60,8 +59,8 @@ fn info() -> termcade::GameInfo {
         controls: "←→ Move · ↓ Soft · Space Drop · ↑ Rotate · Z/X Rotate back · C Hold",
         width:    WIDTH, height: HEIGHT, id: "downstack", timed: 2, fit: termcade::Fit.Board, max_zoom: 2,
         // The board and everything exact stay HalfBlock; line-clear sparks are Braille dots on top.
-        layer_count: 2, layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
+        layer_count: 2, layers: [termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 fn create(seed: u64, owner: u64) -> Game {
@@ -211,7 +210,7 @@ fn result(game: const Game&) -> termcade::Result {
 
 // A bevelled block at logical x, y (top-left). At 1x it is two pixels tall with a lit top row;
 // from 2x up it gets a light top and left edge, a dark bottom and right edge and a glint.
-fn cube(c: termcade::Canvas&, x: i32, y: i32, base: loon::Pixel) {
+fn cube(c: termcade::Canvas&, x: i32, y: i32, base: termcade::Pixel) {
     let s = c.scale;
     let size = BLOCK * s;
     let left = (x + c.dx) * s;
@@ -306,7 +305,7 @@ fn locked_cells(c: termcade::Canvas&, game: const Game&) {
 }
 
 // Rows being cleared flash white, then wipe away from the center.
-fn clearing_block(c: termcade::Canvas&, game: const Game&, row: i32, col: i32, color: loon::Pixel) {
+fn clearing_block(c: termcade::Canvas&, game: const Game&, row: i32, col: i32, color: termcade::Pixel) {
     let core = game.core;
     let age = CLEAR_TICKS - core.clear_timer;
     if age < 16 {
@@ -388,7 +387,7 @@ fn clock(ticks: i32) -> u8[>..] {
     return str(two(seconds / 60), ":", two(seconds % 60));
 }
 
-fn label_style(hex: u32) -> loon::Style { return termcade::label_color(hex); }
+fn label_style(hex: u32) -> termcade::Style { return termcade::label_color(hex); }
 
 fn number(c: termcade::Canvas&, x: i32, y: i32, value: i64, color: u32) {
     let text = str(value);

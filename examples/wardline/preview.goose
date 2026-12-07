@@ -2,7 +2,6 @@ namespace wardline;
 
 import .model;
 import termcade;
-import loon;
 import math;
 import std;
 

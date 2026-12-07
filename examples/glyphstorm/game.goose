@@ -2,7 +2,6 @@ namespace glyphstorm;
 
 import .rules;
 import termcade;
-import loon;
 import math;
 import std;
 
@@ -73,8 +72,8 @@ fn info() -> termcade::GameInfo {
         // The scene (gradient, wall, ship sprites, words, HUD) stays exact HalfBlock. Beams,
         // impact flashes, the lock-on reticle and sparks go to a Sextant layer above it, where
         // lines and circles are far crisper. Under Exact both share one surface.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
+        layers: [termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::SEXTANT, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }] };
 }
 
 fn create(seed: u64, owner: u64) -> Game {
@@ -114,7 +113,7 @@ const DIM = 0x8a93c8;
 
 fn kind_color(kind: i64) -> u32 { return kind_colors[kind]; }
 
-fn hex_of(p: loon::Pixel) -> u32 { return (p.red as u32) * 65536 + (p.green as u32) * 256 + p.blue; }
+fn hex_of(p: termcade::Pixel) -> u32 { return (p.red as u32) * 65536 + (p.green as u32) * 256 + p.blue; }
 
 fn mix_hex(a: u32, b: u32, t: i32) -> u32 { return hex_of(termcade::mix(termcade::rgb(a), termcade::rgb(b), t)); }
 
@@ -302,21 +301,21 @@ fn result(game: const Game&) -> termcade::Result {
 
 // ---- drawing helpers ----
 
-fn text_style(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn text_style(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 // Text-layer text at a logical x plus a cell offset, on the cell row holding logical row y.
-fn put(c: termcade::Canvas&, x: i32, offset: i32, y: i32, text: const u8[:], style: loon::Style) {
+fn put(c: termcade::Canvas&, x: i32, offset: i32, y: i32, text: const u8[:], style: termcade::Style) {
     let start = c.scratch.text.len;
     c.scratch.text.append(text);
     c.scratch.labels.push(termcade::Label { (x + c.dx) * c.scale + offset, ((y + c.dy) * c.scale) / 2, start, c.scratch.text.len, style });
 }
 
-fn put_right(c: termcade::Canvas&, y: i32, text: const u8[:], style: loon::Style) {
-    put(c, 0, c.width * c.scale - (loon::text_width(text) as i32) - 1, y, text, style);
+fn put_right(c: termcade::Canvas&, y: i32, text: const u8[:], style: termcade::Style) {
+    put(c, 0, c.width * c.scale - (termcade::text_width(text) as i32) - 1, y, text, style);
 }
 
-fn put_center(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], style: loon::Style) {
-    put(c, x, -(loon::text_width(text) as i32) / 2, y, text, style);
+fn put_center(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], style: termcade::Style) {
+    put(c, x, -(termcade::text_width(text) as i32) / 2, y, text, style);
 }
 
 // A darkened plate under a run of text cells so words stay legible over any backdrop.
@@ -472,7 +471,7 @@ fn turret(c: termcade::Canvas&, game: const Game&) {
 }
 
 // Colour `hex` at strength t/255 over the storm backdrop, as a solid pixel for a transparent layer.
-fn over_storm(hex: u32, t: i32) -> loon::Pixel { return termcade::mix(termcade::rgb(0x15112f), termcade::rgb(hex), t); }
+fn over_storm(hex: u32, t: i32) -> termcade::Pixel { return termcade::mix(termcade::rgb(0x15112f), termcade::rgb(hex), t); }
 
 // A thin glowing beam from the turret to the target, drawn at the layer's own resolution.
 fn beam_fine(c: termcade::Canvas&, b: const Beam&, t: i32) {
