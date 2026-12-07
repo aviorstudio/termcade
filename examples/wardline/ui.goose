@@ -58,21 +58,12 @@ fn clamp_cursor(g: Game&) {
     g.run.cy = clamp(g.run.cy, 0, FH - 1);
 }
 
-// One cursor step per tap, then a fast repeat while held. Terminals without key releases repeat per event.
-fn axis(input: const termcade::Input&, held: i32&, negative: termcade::Button, positive: termcade::Button) -> i32 {
-    var moved: i32 = 0;
-    if input.inferred {
-        moved = min(2, termcade::steps(input, positive)) - min(2, termcade::steps(input, negative));
-        return moved;
-    }
+// One cursor step per tap, then a fast repeat while held, the same on every terminal.
+fn axis(input: const termcade::Input&, state: termcade::Repeat&, negative: termcade::Button, positive: termcade::Button) -> i32 {
     var dir: i32 = 0;
     if termcade::down(input, positive) { dir = 1; } else if termcade::down(input, negative) { dir = -1; }
-    if dir == 0 { held = 0; return 0; }
-    let pressed = termcade::pressed(input, if dir > 0 { positive } else { negative });
-    if pressed { held = 0; return dir; }
-    held++;
-    if held >= 13 && (held - 13) % 3 == 0 { return dir; }
-    return 0;
+    if dir == 0 { state.ticks = 0; return 0; }
+    return if termcade::repeat(state, input, if dir > 0 { positive } else { negative }, 13, 3) { dir } else { 0 };
 }
 
 fn pick_tower(g: Game&, kind: i32) {

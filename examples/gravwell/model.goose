@@ -203,10 +203,6 @@ struct Run {
     stats:       Stats[2] = [Stats { .. }; 2],
     ai:          Ai[2]    = [Ai { .. }; 2],
     pick_t:      i32      = 0,
-    // Input latches for terminals without key releases: ticks a key still counts as held, per
-    // player and control, and whether its repeat has been seen (so release is detected sooner).
-    latch:     i32[12]  = [0; 12],
-    repeating: bool[12] = [false; 12],
     // Solo.
     streak:      i32 = 0,
     streak_best: i32 = 0,
@@ -220,7 +216,6 @@ struct Run {
     // Test and attract hook: a level (0 to 2) makes the CPU fly that ship; -1 leaves it to the keys.
     auto:                 i32[2] = [-1; 2],
     lamps:                u64    = 0,
-    lamps_hold:           u64    = 0,
     shown_wins:           i32[2] = [0; 2],
     best_streak_at_start: i32    = 0,
     seed:                 u64    = 0,

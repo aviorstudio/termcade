@@ -272,31 +272,30 @@ fn use_hold(core: Core&) {
 }
 
 // Left and right with delayed auto-shift while held. The most recently pressed direction wins
-// and releasing it hands the shift to the other key already charged.
+// and releasing it hands the shift to the other key already charged. A hold only counts once the
+// terminal has proven it (`holding`), so the same code serves terminals without key releases: a tap
+// is one shift, and a hold the operating system starts repeating enters auto-shift already charged.
 fn horizontal(core: Core&, input: termcade::Input) {
-    // Terminals that never report key releases only tell us about presses and OS auto-repeats.
-    // There the piece shifts once per event, like a text cursor: taps stay crisp and a hold
-    // follows the system repeat rate without our own timing fighting it.
-    if input.inferred {
-        core.das_dir = 0;
-        core.das_timer = 0;
-        for _ in termcade::steps(input, termcade::Button.Left) { try_move(core, -1); }
-        for _ in termcade::steps(input, termcade::Button.Right) { try_move(core, 1); }
-        return;
-    }
-    let left = termcade::down(input, termcade::Button.Left);
-    let right = termcade::down(input, termcade::Button.Right);
-    if left && termcade::pressed(input, termcade::Button.Left) {
+    if termcade::down(input, termcade::Button.Left) && termcade::pressed(input, termcade::Button.Left) {
         core.das_dir = -1;
         core.das_timer = 0;
         try_move(core, -1);
         return;
     }
-    if right && termcade::pressed(input, termcade::Button.Right) {
+    if termcade::down(input, termcade::Button.Right) && termcade::pressed(input, termcade::Button.Right) {
         core.das_dir = 1;
         core.das_timer = 0;
         try_move(core, 1);
         return;
+    }
+    let left = termcade::holding(input, termcade::Button.Left);
+    let right = termcade::holding(input, termcade::Button.Right);
+    if left && termcade::charged(input, termcade::Button.Left) {
+        core.das_dir = -1;
+        core.das_timer = DAS - 1;
+    } else if right && termcade::charged(input, termcade::Button.Right) {
+        core.das_dir = 1;
+        core.das_timer = DAS - 1;
     }
     if (core.das_dir < 0 && !left) || (core.das_dir > 0 && !right) {
         core.das_dir = if left { -1 } else if right { 1 } else { 0 };
@@ -408,16 +407,7 @@ fn play_tick(core: Core&, input: termcade::Input) {
         lock(core);
         return;
     }
-    if input.inferred {
-        // One row per Down press or repeat.
-        for _ in termcade::steps(input, termcade::Button.Down) {
-            if !fits(core, core.piece, core.rotation, core.x, core.y + 1) { break; }
-            core.y++;
-            core.score += 1;
-            if core.y > core.lowest { core.lowest = core.y; core.resets = 0; }
-        }
-    }
-    let soft = !input.inferred && termcade::down(input, termcade::Button.Down);
+    let soft = termcade::holding(input, termcade::Button.Down) || termcade::pressed(input, termcade::Button.Down);
     core.acc += if soft { max(gravity_for(core.level) * 20, SOFT_MIN) } else { gravity_for(core.level) };
     while core.acc >= 256 {
         if !fits(core, core.piece, core.rotation, core.x, core.y + 1) { core.acc = 255; break; }
