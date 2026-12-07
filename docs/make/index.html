@@ -29,7 +29,8 @@
     <nav aria-label="On this page">
       <details open><summary>Quick start</summary><div class="on-page-subsections" role="group" aria-label="Quick start topics"><a href="#quick-start">Prerequisites</a>
 <a href="#scaffold">Create a game</a>
-<a href="#layout">What was created</a></div></details>
+<a href="#layout">What was created</a>
+<a href="#packages">Why main.goose pins Loon and Emden</a></div></details>
       <details open><summary>Game structure</summary><div class="on-page-subsections" role="group" aria-label="Game structure topics"><a href="#structure">Five functions</a>
 <a href="#game-info">GameInfo</a>
 <a href="#timing">Timing and determinism</a>
@@ -37,6 +38,7 @@
       <details open><summary>Drawing</summary><div class="on-page-subsections" role="group" aria-label="Drawing topics"><a href="#drawing">Canvas and logical pixels</a>
 <a href="#primitives">Drawing primitives</a>
 <a href="#layers">Layers and surface modes</a>
+<a href="#draw-names">Drawing names without loon::</a>
 <a href="#text">Text and the pixel font</a></div></details>
       <details open><summary>Input</summary><div class="on-page-subsections" role="group" aria-label="Input topics"><a href="#input">Logical buttons</a>
 <a href="#holding">Held keys and auto-repeat</a>
@@ -93,6 +95,13 @@ fn main() {
     if status != 0 { exit(status); }
 }</code></pre></div>
   <p>The scaffold passes the starter's whole <code>GameInfo</code> to the arcade and only sets <code>id</code> to your game name, so every field the starter declares reaches the arcade, including its two <a href="#layers">layers</a> (an exact scene with finer Braille sparks over it) and <code>pause_key</code>. Edit <code>info()</code> in <code>game.goose</code> to change the size, layers, timing or any other field. Local play runs <code>goose run --offline main.goose</code> in your project with your permissions, so only run projects you trust. Set <code>TERMCADE_GOOSE</code> to use another Goose executable.</p>
+  <h3 id="packages">Why main.goose pins Loon and Emden</h3>
+  <p>Goose only reads package declarations from the program's root file, so the <code>import loon from &quot;nicodes/loon@v0.1.0&quot;;</code> and <code>import emden from &quot;nicodes/emden@v0.1.0&quot;;</code> lines in <code>main.goose</code> must stay: the toolkit imports both packages, and the compiler can only resolve them if the root file names them. Keep both lines in every game, even one that never writes <code>loon::</code> or <code>emden::</code>. Game files other than <code>main.goose</code> do not need <code>import loon;</code> unless they call Loon directly.</p>
+  <ul>
+    <li><strong>Loon</strong> is the terminal and pixel library underneath. Games draw with <a href="#draw-names">the <code>termcade::</code> names</a> and never have to write <code>loon::</code>.</li>
+    <li><strong>Emden</strong> is optional for your game: it is an entity component system, useful if you want one. The toolkit's particles use it internally. Games use Emden directly, and Termcade does not wrap it.</li>
+    <li><strong>Riffle</strong> is never needed in a game. Sound goes through <code>termcade::cue</code>, and the Library synthesizes it (see <a href="#sound-cues">Sound cues</a>). A game's <code>main.goose</code> does not pin Riffle.</li>
+  </ul>
 </section>
 <section>
   <h2 id="structure">Game structure</h2>
@@ -111,7 +120,6 @@ fn main() {
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>game.goose</strong><button type="button" class="copy" data-copy aria-label="Copy game.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>namespace catcher;
 
 import termcade;
-import loon;
 import std;
 
 const WIDTH = 60;
@@ -139,8 +147,8 @@ fn info() -&gt; termcade::GameInfo {
     return termcade::GameInfo { name: &quot;Catcher&quot;, controls: &quot;←→ or mouse move · catch the gems&quot;,
         width: WIDTH, height: HEIGHT, id: &quot;catcher&quot;, fit: termcade::Fit.Board, max_zoom: 2,
         // The scene is exact HalfBlock; sparks are Braille dots on top.
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
+        layers: [termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
         layer_count: 2 };
 }
 
@@ -240,19 +248,36 @@ Complete yes</code></pre></figure>
   <h3 id="canvas">Canvas and logical pixels</h3>
   <p><code>draw</code> receives a <code>termcade::Canvas</code>. Everything is drawn in logical pixels: at 1x a pixel is one terminal column wide and half a row tall, so the canvas is square-pixelled on screen. <code>Canvas.width</code> and <code>height</code> give the drawable area. A <code>Viewport</code> game draws into the whole terminal (up to 320 by 200 logical pixels) and grows with it, so a bigger terminal shows more or finer content, never bigger pixels; read <code>width</code> and <code>height</code> every frame. A <code>Board</code> game is a fixed <code>width</code> by <code>height</code> layout that the arcade zooms by whole numbers up to <code>max_zoom</code> and centres; <code>Canvas.scale</code> is the zoom and every primitive multiplies by it. <code>Canvas.dx</code> and <code>dy</code> offset everything (set them from <code>shake_offset</code> for screen shake and reset them before drawing the HUD).</p>
   <h3 id="primitives">Drawing primitives</h3>
-  <div class="table-wrap"><table class="ref"><thead><tr><th>Function</th><th>Draws</th></tr></thead><tbody><tr><td><code>rgb(0xRRGGBB)</code>, <code>rgba(hex, alpha)</code></td><td>Colours as <code>loon::Pixel</code>. <code>mix</code>, <code>lighten</code> and <code>darken</code> blend them.</td></tr><tr><td><code>fill_rect(c, x, y, w, h, color)</code></td><td>A filled rectangle; <code>plot</code> sets one pixel and <code>outline</code> draws a one-pixel border.</td></tr><tr><td><code>gradient(c, x, y, w, h, top, bottom)</code></td><td>A vertical gradient.</td></tr><tr><td><code>line(c, x0, y0, x1, y1, color)</code></td><td>A line through pixel centres; <code>line_f</code> takes fractional points.</td></tr><tr><td><code>fill_circle</code>, <code>fill_ellipse</code>, <code>ring</code></td><td>Round shapes at fractional positions, as round as the layer allows.</td></tr><tr><td><code>spark(c, x, y, color)</code></td><td>One device pixel on a fine layer (a dot in Braille).</td></tr><tr><td><code>draw_art(c, image, x, y)</code></td><td>A parsed <code>loon::Image</code>, one logical pixel per image pixel.</td></tr><tr><td><code>clear(c, color)</code></td><td>Clear the whole layer.</td></tr></tbody></table></div>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Function</th><th>Draws</th></tr></thead><tbody><tr><td><code>rgb(0xRRGGBB)</code>, <code>rgba(hex, alpha)</code></td><td>Colours as <code>termcade::Pixel</code>. <code>mix</code>, <code>lighten</code> and <code>darken</code> blend them.</td></tr><tr><td><code>fill_rect(c, x, y, w, h, color)</code></td><td>A filled rectangle; <code>plot</code> sets one pixel and <code>outline</code> draws a one-pixel border.</td></tr><tr><td><code>gradient(c, x, y, w, h, top, bottom)</code></td><td>A vertical gradient.</td></tr><tr><td><code>line(c, x0, y0, x1, y1, color)</code></td><td>A line through pixel centres; <code>line_f</code> takes fractional points.</td></tr><tr><td><code>fill_circle</code>, <code>fill_ellipse</code>, <code>ring</code></td><td>Round shapes at fractional positions, as round as the layer allows.</td></tr><tr><td><code>spark(c, x, y, color)</code></td><td>One device pixel on a fine layer (a dot in Braille).</td></tr><tr><td><code>draw_art(c, image, x, y)</code></td><td>A parsed <code>termcade::Image</code>, one logical pixel per image pixel.</td></tr><tr><td><code>clear(c, color)</code></td><td>Clear the whole layer.</td></tr></tbody></table></div>
   <p>Colours with transparency blend over what is already drawn on an opaque layer. Layers above the first start transparent and drop pixels below alpha 128 when composited, so use <code>solid</code>, <code>over</code> (blend over a known backdrop) or <code>fade</code> (the colour as this canvas can show it) there.</p>
   <h3 id="layers">Layers and surface modes</h3>
-  <p>A game may declare up to four layers in <code>GameInfo.layers</code>. Each <code>LayerSpec</code> gives a Loon <code>SurfaceMode</code>, a cell rectangle inside the game area and a z-order. The arcade owns one surface per layer, sized to that layer's mode, and composites them bottom-up. Your <code>draw</code> receives layer 0 and asks for the others with <code>termcade::layer(c, index)</code>, which returns a canvas with the same logical coordinates, zoom and labels. The same world code therefore lands in the same place on any layer and mode, only finer.</p>
+  <p>A game may declare up to four layers in <code>GameInfo.layers</code>. Each <code>LayerSpec</code> gives a <code>termcade::SurfaceMode</code> (written as a constant such as <code>termcade::BRAILLE</code>), a cell rectangle inside the game area and a z-order. The arcade owns one surface per layer, sized to that layer's mode, and composites them bottom-up. Your <code>draw</code> receives layer 0 and asks for the others with <code>termcade::layer(c, index)</code>, which returns a canvas with the same logical coordinates, zoom and labels. The same world code therefore lands in the same place on any layer and mode, only finer.</p>
   <div class="table-wrap"><table class="ref"><thead><tr><th>SurfaceMode</th><th>Device pixels per cell</th><th>Use for</th></tr></thead><tbody><tr><td><code>HalfBlock</code></td><td>1 x 2</td><td>Exact colour per pixel: scenes, HUD, gradients, text.</td></tr><tr><td><code>Quadrant</code></td><td>2 x 2</td><td>Finer shapes with few colour clashes.</td></tr><tr><td><code>Sextant</code></td><td>2 x 3</td><td>Crisper circles, lines and sprites.</td></tr><tr><td><code>Octant</code></td><td>2 x 4</td><td>The finest solid blocks (needs Unicode 16 glyphs).</td></tr><tr><td><code>Braille</code></td><td>2 x 4</td><td>Dots: sparks, stars, trails, thin curves. A Braille bottom layer stays transparent.</td></tr><tr><td><code>FullBlock</code></td><td>1 x 1</td><td>Deliberately coarse cells.</td></tr></tbody></table></div>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Layers in GameInfo</strong><button type="button" class="copy" data-copy aria-label="Copy Layers in GameInfo" title="Copy" hidden></button></div><pre tabindex="0"><code>fn info() -&gt; termcade::GameInfo {
     return termcade::GameInfo { name: &quot;Layers&quot;, controls: &quot;&quot;, width: 80, height: 44, id: &quot;layers&quot;,
-        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, h: -2, z: 0, .. },
-            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, y: -2, z: 1, .. },
+        layers: [termcade::LayerSpec { mode: termcade::SEXTANT, h: -2, z: 0, .. },
+            termcade::LayerSpec { mode: termcade::HALF_BLOCK, y: -2, z: 1, .. },
             termcade::LayerSpec { .. }, termcade::LayerSpec { .. }], layer_count: 2 };
 }</code></pre></div>
   <p>For <code>x</code> and <code>y</code>, a negative value counts back from the far edge. For <code>w</code> and <code>h</code>, 0 or a negative value means to the far edge minus that many cells (0 is the whole rest), so the example gives the Sextant layer everything except the bottom two rows and the HalfBlock HUD layer the last two. The player's <a href="../settings/#pixel-detail">Pixel detail</a> setting caps how fine a layer may be: a request for a finer mode steps down (Octant, Sextant, Quadrant, HalfBlock); Braille stays Braille unless the setting is Exact. Read <code>Canvas.mode</code>, <code>px_w</code> and <code>px_h</code> for what a layer actually got instead of assuming it. Layers with the same mode and rectangle and nothing between them in z share one surface, so under Exact a layered game draws exactly like a single canvas.</p>
   <div class="note"><strong>Layers are for separate kinds of content</strong><p>A terminal cell holds one glyph, so a non-transparent cell of an upper layer replaces whatever lower layers drew in that cell; only its transparent pixels let the background through. Use layers for backdrop, action and particles, not for blending. <code>dim_other_layers</code> dims every layer but one, for pause cards.</p></div>
+  <h3 id="draw-names">Drawing names without loon::</h3>
+  <p>Everything a game needs to draw is available as a <code>termcade::</code> name, so game code never writes <code>loon::</code>. The names live in the toolkit's <code>src/draw.goose</code> and are a thin facade: each type is an alias of the Loon type and each function forwards one call to Loon. <strong>The termcade names are the same Loon types</strong>, with no conversion, so a <code>termcade::Pixel</code> is a <code>loon::Pixel</code> and a game may still use <code>loon::</code> directly, or mix the two spellings, whenever it likes.</p>
+  <div class="note"><strong>Not in v0.3.1</strong><p>These names are on <code>main</code> and ship with the next release. The toolkit that <code>termcade dev new</code> copies from v0.3.1 does not have them yet; with that release, write <code>import loon;</code> in game files and the <code>loon::</code> names.</p></div>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Termcade name</th><th>Is</th><th>Use</th></tr></thead><tbody>
+  <tr><td><code>Pixel</code></td><td><code>loon::Pixel</code></td><td>An RGBA colour. Write <code>termcade::Pixel { r, g, b, a }</code> or call <code>px.red</code>.</td></tr>
+  <tr><td><code>pixel(hex)</code>, <code>pixel_rgba(hex, alpha)</code></td><td><code>loon::pixel</code>, <code>loon::pixel_rgba</code></td><td>The same colours as <code>rgb</code> and <code>rgba</code>.</td></tr>
+  <tr><td><code>Style</code>, <code>Color</code></td><td><code>loon::Style</code>, <code>loon::Color</code></td><td>The style of a text label. <code>label_color</code> builds the usual one; <code>COLOR_DEFAULT</code>, <code>color_rgb(r, g, b)</code> and <code>color_indexed(n)</code> build a <code>Color</code> for a <code>Style</code> written by hand.</td></tr>
+  <tr><td><code>Rect</code></td><td><code>loon::Rect</code></td><td>A rectangle (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>).</td></tr>
+  <tr><td><code>Surface</code></td><td><code>loon::Surface</code></td><td>A pixel surface, such as <code>Canvas.surface</code>.</td></tr>
+  <tr><td><code>surface_get</code>, <code>surface_draw</code>, <code>surface_line</code>, <code>surface_fill_rect</code>, <code>surface_clear</code>, <code>surface_resize</code>, <code>surface_cell_size</code></td><td>the <code>loon::surface_*</code> function of the same name</td><td>Device-pixel drawing straight into <code>c.surface</code>.</td></tr>
+  <tr><td><code>text_width(text)</code></td><td><code>loon::text_width</code></td><td>Display columns of a text, to right-align or centre labels.</td></tr>
+  <tr><td><code>SurfaceMode</code></td><td><code>loon::SurfaceMode</code></td><td>The type of <code>LayerSpec.mode</code> and <code>Canvas.mode</code>.</td></tr>
+  <tr><td><code>FULL_BLOCK</code>, <code>HALF_BLOCK</code>, <code>QUADRANT</code>, <code>SEXTANT</code>, <code>OCTANT</code>, <code>BRAILLE</code></td><td>the <code>SurfaceMode</code> variants</td><td>Layer modes: <code>termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }</code>.</td></tr>
+  <tr><td><code>Image</code></td><td><code>loon::Image</code></td><td>The parameter type of <code>draw_art</code>.</td></tr>
+  <tr><td><code>Frame</code>, <code>TerminalSize</code>, <code>frame_begin</code></td><td><code>loon::Frame</code>, <code>loon::TerminalSize</code>, <code>loon::begin</code></td><td>For native tools and tests that paint the arcade without a terminal. <code>begin</code> is named <code>frame_begin</code> so it reads on its own.</td></tr>
+  </tbody></table></div>
+  <p>Goose resolves an enum variant through the enum itself, not through an alias, so <code>termcade::SurfaceMode.Braille</code> does not exist; use the constants above (<code>termcade::BRAILLE</code>). They compare with <code>==</code>, for example <code>if c.mode == termcade::BRAILLE</code>. A <code>match</code> arm cannot use a constant, but it does not need to: arms name the variant bare, and the type of the value being matched says which enum it is, so <code>match c.mode { Braille =&gt; ..., Sextant =&gt; ..., _ =&gt; ... }</code> needs no prefix at all.</p>
   <h3 id="text">Text and the pixel font</h3>
   <p>Two kinds of text are available. The pixel font draws capitals, digits and a little punctuation (<code>0-9 A-Z : . - + ! / % ? x</code> and space, 3 by 5 pixels each) with rectangles, so it scales with the board: <code>text_px(c, x, y, text, color, size)</code> returns its width, <code>text_px_shadow</code> adds a drop shadow and <code>text_px_centered</code> centres on an x; <code>text_width_px</code> measures. The text layer writes real terminal characters over the pixels and keeps each cell's background: <code>label(c, x, y, text, style)</code> and <code>label_centered</code> with <code>label_color(0xRRGGBB, bold)</code> for the style. One text cell is <code>scale</code> pixels wide and <code>scale / 2</code> tall, so label rows land on even logical rows at 1x.</p>
 </section>
@@ -309,7 +334,7 @@ if termcade::raw_event(input, termcade::RAW_SPACE) { /* a press or OS repeat thi
 <section>
   <h2 id="effects">Effects</h2>
   <h3 id="particles">Particles, shake, flash and freeze</h3>
-  <p>The juice toolkit lives in an <code>Fx</code> value your game owns. Create it with <code>fx_create(seed, owner)</code>, reset it in <code>reset</code> with <code>fx_reset</code>, and call <code>fx_update(game.fx)</code> once per step: it returns false while a hit-stop freeze holds the simulation, so return early when it does. Particles are Emden entities (up to 2048); a <code>Burst</code> describes an emission.</p>
+  <p>The juice toolkit lives in an <code>Fx</code> value your game owns. Create it with <code>fx_create(seed, owner)</code>, reset it in <code>reset</code> with <code>fx_reset</code>, and call <code>fx_update(game.fx)</code> once per step: it returns false while a hit-stop freeze holds the simulation, so return early when it does. Particles are Emden entities (up to 2048), but that is internal: your game does not need to use Emden unless it wants an entity component system of its own; a <code>Burst</code> describes an emission.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Effects</strong><button type="button" class="copy" data-copy aria-label="Copy Effects" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade::fx_emit(game.fx, 30.0, 18.0, termcade::Burst { count: 40, color: 0xffd166, speed: 1.4, life: 36, gravity: 0.03, .. });
 termcade::fx_emit_rect(game.fx, 10.0, 30.0, 40.0, 2.0, termcade::Burst { count: 12, color: 0x7ce8ff, life: 20, .. });
 termcade::fx_shake(game.fx, 2.0, 10);          // power in logical pixels, ticks
@@ -332,7 +357,7 @@ const CUE_MISS = 2;
 // in step:
 termcade::cue(CUE_CATCH, game.score);
 termcade::cue(CUE_MISS);</code></pre></div>
-  <p>The Library plays cues for the seven bundled games from their palettes in the executable's <code>sound/</code> folder (synthesized by Riffle). A local game run with <code>dev play</code> has no sound host, so its cues are accepted and ignored; they become sound when a game is added to the Library. In tests, <code>termcade::replay_cues</code> collects every cue with the step that raised it, so you can assert what sounded and when (see <a href="#replay-tests">Replay tests</a>).</p>
+  <p>The Library plays cues for the seven bundled games from their palettes in the executable's <code>sound/</code> folder (synthesized by Riffle; a game never imports or calls Riffle, it only calls <code>termcade::cue</code>). A local game run with <code>dev play</code> has no sound host, so its cues are accepted and ignored; they become sound when a game is added to the Library. In tests, <code>termcade::replay_cues</code> collects every cue with the step that raised it, so you can assert what sounded and when (see <a href="#replay-tests">Replay tests</a>).</p>
 </section>
 <section>
   <h2 id="results">Results and scores</h2>
