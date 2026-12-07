@@ -44,7 +44,7 @@
   <p>Termcade runs in any terminal on Linux, macOS and Windows. Use at least 80 columns by 24 rows; the Library and each game tell you when the window is too small and pause until it is bigger. A modern terminal (Windows Terminal, kitty, WezTerm, Ghostty, foot, iTerm2 or a recent VTE terminal such as GNOME Terminal) draws the finest pixels; any other terminal falls back to coarser blocks that look clean everywhere. See <a href="../settings/#pixel-detail">Pixel detail</a>.</p>
   <p>Prebuilt binaries cover Linux and macOS on x86-64 and arm64, and Windows on x86-64. Linux builds need glibc. Sound needs an audio output; without one Termcade stays silent.</p>
   <h3 id="release-status">Release status</h3>
-  <div class="note"><strong>Current release: v0.3.0</strong><p>These pages describe Termcade <a href="https://github.com/aviorstudio/termcade/releases/tag/v0.3.0"><code>v0.3.0</code></a>, built from <a href="https://github.com/aviorstudio/termcade/tree/2e4984a186c7dc109cfed349f1e0f2a3f015cdaa"><code>2e4984a</code></a>. It is the version the installer delivers: the pixel engine, the Pixel detail and Sound screens, the start-up splash and the seven-game Library. <code>termcade --version</code> prints <code>termcade 0.3.0</code>.</p></div>
+  <div class="note"><strong>Current release: v0.3.1</strong><p>These pages describe Termcade <a href="https://github.com/aviorstudio/termcade/releases/tag/v0.3.1"><code>v0.3.1</code></a>, built from <a href="https://github.com/aviorstudio/termcade/tree/5b4ff057528daa961531337019a12b5e872f0d36"><code>5b4ff05</code></a>. It is the version the installer delivers: the pixel engine, the Pixel detail and Sound screens, the start-up splash and the seven-game Library. <code>termcade --version</code> prints <code>termcade 0.3.1</code>.</p></div>
 </section>
 <section>
   <h2 id="linux-macos">Linux and macOS</h2>
@@ -56,7 +56,7 @@
   <h3 id="installer-options">Options</h3>
   <div class="table-wrap"><table class="ref"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--version X.Y.Z</code></td><td>Install a specific release instead of the latest. <code>-v</code> is the short form; <code>latest</code> is the default.</td></tr><tr><td><code>--install-dir /absolute/path</code></td><td>Install somewhere other than <code>~/.local/bin</code>. The path must be absolute. The <code>INSTALL_DIR</code> environment variable does the same.</td></tr><tr><td><code>--help</code></td><td>Print the usage line and exit.</td></tr></tbody></table></div>
   <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Examples</strong><button type="button" class="copy" data-copy aria-label="Copy examples commands" title="Copy" hidden></button></div><pre tabindex="0"><code># a specific version
-curl -fsSL https://termca.de/install | sh -s -- --version 0.3.0
+curl -fsSL https://termca.de/install | sh -s -- --version 0.3.1
 # a different directory
 curl -fsSL https://termca.de/install | sh -s -- --install-dir &quot;$HOME/bin&quot;</code></pre></div>
 </section>
@@ -72,7 +72,7 @@ curl -fsSL https://termca.de/install | sh -s -- --install-dir &quot;$HOME/bin&qu
 termcade --help
 termcade</code></pre></div>
   <p><code>termcade</code> with no arguments plays the start-up splash (press any key) and opens the <a href="../play/#library">Library</a>. Pass <code>--no-splash</code> to skip the splash and <code>--mute</code> to start silent; see <a href="../settings/">Settings and command line</a>. To write games you also need Goose, covered in <a href="../make/#quick-start">Make a game</a>.</p>
-  <figure class="output"><figcaption>termcade --version</figcaption><pre><code>termcade 0.3.0</code></pre></figure>
+  <figure class="output"><figcaption>termcade --version</figcaption><pre><code>termcade 0.3.1</code></pre></figure>
 </section>
 <section>
   <h2 id="build">Build from source</h2>
