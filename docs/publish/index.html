@@ -28,7 +28,7 @@
   <aside class="on-page">
     <nav aria-label="On this page">
       <details open><summary>From project to installable game</summary><div class="on-page-subsections" role="group" aria-label="From project to installable game topics"><a href="#overview">How publishing works</a>
-<a href="#requirements">What you need</a></div></details>
+<a href="#requirements">What you need</a><a href="#example">A working example</a></div></details>
       <details open><summary>Build locally</summary><div class="on-page-subsections" role="group" aria-label="Build locally topics"><a href="#build">termcade dev build</a>
 <a href="#naming">Archive names and platforms</a>
 <a href="#info">The game id and --info</a></div></details>
@@ -58,6 +58,8 @@
     <li><code>tar</code> on the path, which ships with Windows 10 and later, macOS and every Linux distribution. <code>dev build</code> uses it to create the archive.</li>
     <li>A GitHub repository. Players download from public releases without a token, so the repository must be public.</li>
   </ul>
+  <h3 id="example">A working example</h3>
+  <p><a href="https://github.com/aviorstudio/termcade-test-game">aviorstudio/termcade-test-game</a> is the Termcade test game: the project <code>termcade dev new</code> scaffolds, published unchanged, with only a README and a licence added. Pushing its <code>v0.1.0</code> tag ran the scaffolded <code>Release</code> workflow on all five platforms and produced <a href="https://github.com/aviorstudio/termcade-test-game/releases/tag/v0.1.0">a release</a> with five archives and <code>checksums.txt</code>. Install it with <code>termcade install aviorstudio/termcade-test-game</code> and compare its repository with your own.</p>
 </section>
 <section>
   <h2 id="build">Build locally</h2>
