@@ -44,7 +44,6 @@
     <h1 class="visually-hidden">Publish a game</h1>
 <section>
   <h2 id="overview">From project to installable game</h2>
-  <div class="note"><strong>After v0.4.0</strong><p>Everything on this page is on <code>main</code> and ships with the next Termcade release; the current release, v0.4.0, does not have it. Until then, build Termcade from source (see <a href="../start/#build">Build from source</a>).</p></div>
   <h3 id="how-it-works">How publishing works</h3>
   <p>A Termcade game is a Goose program, so a finished game is one native executable per platform. <code>termcade dev build</code> compiles your project and packages that executable the way Termcade packages itself. A workflow that <code>dev new</code> puts in every project builds the five platforms Termcade ships on GitHub's own runners whenever you push a tag, and attaches the archives to a GitHub release. Players then run <code>termcade install your-name/your-repo</code>. There is no account, upload or review step: <strong>publishing a game is pushing a tag</strong>.</p>
   <ol>
@@ -55,7 +54,7 @@
   </ol>
   <h3 id="requirements">What you need</h3>
   <ul>
-    <li>A Termcade release after v0.4.0 (or a build of <code>main</code>) and Goose 2026.4; see <a href="../make/#prerequisites">Make a game</a>.</li>
+    <li>Termcade v0.5.0 or later and Goose 2026.4; see <a href="../make/#prerequisites">Make a game</a>.</li>
     <li><code>tar</code> on the path, which ships with Windows 10 and later, macOS and every Linux distribution. <code>dev build</code> uses it to create the archive.</li>
     <li>A GitHub repository. Players download from public releases without a token, so the repository must be public.</li>
   </ul>
@@ -133,7 +132,7 @@ jobs:
       run:
         shell: bash
     env:
-      TOOLS: ${{ matrix.tools }} github:aviorstudio/termcade@0.4.0
+      TOOLS: ${{ matrix.tools }} github:aviorstudio/termcade@0.5.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
