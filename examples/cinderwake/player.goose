@@ -9,39 +9,20 @@ import emden;
 import std;
 import math;
 
-// A press this tick. Terminals that never report key releases only offer key events, so a
-// held or repeating key counts every event; with releases it is the usual rising edge.
+// A press this tick, the same on every terminal.
 fn tapped(input: termcade::Input, button: termcade::Button) -> bool {
-    return if input.inferred { termcade::steps(input, button) > 0 } else { termcade::pressed(input, button) };
+    return termcade::pressed(input, button);
 }
 
-// Without key releases a key keeps driving movement for a short while after each press or
-// repeat event, longer for the first press so the gap before auto-repeat starts is bridged.
-fn drive(current: i32, negative: bool, positive: bool) -> i32 {
-    if negative && !positive { return if current < 0 { -7 } else { -13 }; }
-    if positive && !negative { return if current > 0 { 7 } else { 13 }; }
-    if current > 0 { return current - 1; }
-    if current < 0 { return current + 1; }
-    return 0;
-}
-
-fn read_direction(g: Game&, input: termcade::Input) -> i32, i32 {
-    let r .= g.run;
+// Movement follows the held directions. Terminals without key releases latch a key for a short while
+// after each press or repeat (see `termcade::held_timeouts`), which bridges the system's repeat delay.
+fn read_direction(_g: Game&, input: termcade::Input) -> i32, i32 {
     var dx: i32 = 0;
     var dy: i32 = 0;
-    if input.inferred {
-        r.drive_x = drive(r.drive_x, termcade::steps(input, termcade::Button.Left) > 0, termcade::steps(input, termcade::Button.Right) > 0);
-        r.drive_y = drive(r.drive_y, termcade::steps(input, termcade::Button.Up) > 0, termcade::steps(input, termcade::Button.Down) > 0);
-        dx = if r.drive_x > 0 { 1 } else if r.drive_x < 0 { -1 } else { 0 };
-        dy = if r.drive_y > 0 { 1 } else if r.drive_y < 0 { -1 } else { 0 };
-    } else {
-        r.drive_x = 0;
-        r.drive_y = 0;
-        if termcade::down(input, termcade::Button.Left) { dx -= 1; }
-        if termcade::down(input, termcade::Button.Right) { dx += 1; }
-        if termcade::down(input, termcade::Button.Up) { dy -= 1; }
-        if termcade::down(input, termcade::Button.Down) { dy += 1; }
-    }
+    if termcade::down(input, termcade::Button.Left) { dx -= 1; }
+    if termcade::down(input, termcade::Button.Right) { dx += 1; }
+    if termcade::down(input, termcade::Button.Up) { dy -= 1; }
+    if termcade::down(input, termcade::Button.Down) { dy += 1; }
     return dx, dy;
 }
 

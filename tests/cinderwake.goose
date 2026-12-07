@@ -1,7 +1,7 @@
 namespace cinderwake;
 
 import termcade from "..";
-import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
+import loon from "nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.cinderwake.grid;
 import termcade.examples.cinderwake.model;
@@ -140,60 +140,23 @@ fn check_movement() {
     assert(tapped(input_of(termcade::bit(termcade::Button.A)), termcade::Button.A));
 }
 
-// Terminals that never report key releases only send press and repeat events.
+// Terminals that never report key releases only send press and repeat events. The arcade latches them as
+// held, and movement follows `down` like everywhere else.
 fn check_inferred_input() {
-    let right = termcade::bit(termcade::Button.Right);
-    var g = quiet();
-    var moved_every_tick = true;
-    var last = g.run.px;
-    // A first press, a pause for the terminal's repeat delay, then 30 Hz repeats for a second.
-    for tick in 130 {
-        var input = termcade::Input { inferred: true, .. };
-        let repeating = tick >= 30 && tick < 90 && tick % 2 == 0;
-        if tick == 0 || repeating { input.steps[1] = 1; }
-        step(g, input);
-        if tick >= 40 && tick < 92 && g.run.px <= last + 40 { moved_every_tick = false; }
-        last = g.run.px;
-    }
-    // Movement carried through the repeat delay's start and stopped soon after the last event.
-    assert(moved_every_tick);
-    assert(g.run.pvx == 0);
-    // A single tap moves a little and stops by itself.
-    var tap = quiet();
-    let before = tap.run.px;
-    for tick in 60 {
-        var input = termcade::Input { inferred: true, .. };
-        if tick == 0 { input.steps[1] = 1; }
-        step(tap, input);
-    }
-    assert(tap.run.px > before + 8 * FP && tap.run.px < before + 45 * FP && tap.run.pvx == 0);
-    // Opposite presses switch direction at once.
-    var turn = quiet();
-    for tick in 40 {
-        var input = termcade::Input { inferred: true, .. };
-        if tick < 20 && tick % 2 == 0 { input.steps[1] = 1; }
-        if tick >= 20 && tick % 2 == 0 { input.steps[0] = 1; }
-        step(turn, input);
-    }
-    assert(turn.run.pvx < 0);
-    assert(right != 0);
-
-    // The same through the real arcade: key presses only, ticks at 60 Hz.
+    // Key presses only, ticks at 60 Hz: a press, the system's repeat delay, then repeats.
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
     var scratch = termcade::Scratch { .. };
     var app = termcade::new_arcade<Game>(info(), 3, false, loon::TerminalSize { 80, 24 }, keys, surface, scratch, create);
     app.game.run.god = true;
-    var context = loon_terminal::EventLoop { .. };
     var now: i64 = 1000000000;
     app.previous_ns = now;
     let start = app.game.run.px;
     for wake in 120 {
         now += 16666667;
         if wake == 0 || (wake >= 20 && wake % 2 == 0 && wake < 100) {
-            let press = loon_terminal::Event.Key { loon_terminal::Key { code: loon_terminal::KeyCode.Right, scalar: 0,
-                action: loon_terminal::KeyAction.Press, .. } };
-            termcade::update_game(app, context, press, reset, step, result);
+            let right = loon_terminal::Key { code: loon_terminal::KeyCode.Right, action: loon_terminal::KeyAction.Press, .. };
+            termcade::note_key(app, loon_terminal::Event.Key { right }, right, now);
         }
         termcade::tick(app, now, step, result);
     }

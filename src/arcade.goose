@@ -38,6 +38,7 @@ struct Arcade<Game> {
     focus_paused:    bool               = false,
     held:            u32                = 0,
     raw_held:        u64                = 0,
+    confirmed:       u32                = 0,
     text:            Input              = Input { .. },
     highs:           HighScore[4]       = [HighScore { .. }; 4],
     loaded:          u32                = 0,
@@ -75,11 +76,13 @@ fn stage_for(info: GameInfo, width: i32, height: i32) -> Stage {
     return Stage { (width - surface_w) / 2, 1 + (height - 2 - pixel_rows) / 2, scale, surface_w, surface_h, pixel_rows };
 }
 
-// Inferred releases are for terminals that never report them: a tap must not look like a
-// long hold, so a key with no repeat is dropped quickly. Terminals with release reporting
-// (kitty protocol, Windows) are exact and ignore these.
+// The latch for terminals that never report releases (see `loon_terminal::HeldTimeouts`). A key with no
+// repeat is dropped after `initial_ns`, long enough to bridge most of the operating system's repeat delay so
+// a held direction keeps moving, and once it repeats the release is noticed after `repeat_ns`. Games that
+// repeat discrete actions use `holding` and `repeat`, which only trust a hold the system has repeated.
+// Terminals with release reporting (kitty protocol, Windows) are exact and ignore these.
 fn held_timeouts() -> loon_terminal::HeldTimeouts {
-    return loon_terminal::HeldTimeouts { initial_ns: 160000000, repeat_ns: 110000000 };
+    return loon_terminal::HeldTimeouts { initial_ns: 216000000, repeat_ns: 116000000 };
 }
 
 fn quit_key(key: loon_terminal::Key) -> bool {
@@ -100,6 +103,7 @@ fn begin_session<Game>(app: Arcade<Game>&) {
     loon_terminal::tracker_end_frame(app.keys);
     app.keys.timeouts = held_timeouts();
     app.held = 0;
+    app.confirmed = 0;
     app.raw_held = 0;
     app.text = Input { .. };
     app.pointer.pressed = 0;
@@ -181,6 +185,7 @@ fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
     let mask = tracker_mask(app.keys, true) & ~bit(Button.Pause);
     var input = tick_input(mask, app.held, app.text);
     input.inferred = !app.keys.release_keys;
+    confirm_holds(app, input);
     fill_pointer(app, input);
     input.raw = tracker_raw(app.keys, true);
     input.raw_pressed = input.raw & ~app.raw_held;
@@ -190,6 +195,25 @@ fn sample<Game>(app: Arcade<Game>&, now: i64) -> Input {
     app.text = Input { .. };
     loon_terminal::tracker_end_frame(app.keys);
     return input;
+}
+
+// Decide which held buttons are real holds. A key the terminal reports releases for is exact. Otherwise
+// the hold is only a timing latch until the operating system repeats the key while it is already held,
+// which proves it; the tick that happens on is `charged`. Releasing a button forgets the proof.
+fn confirm_holds<Game>(app: Arcade<Game>&, input: Input&) {
+    let held = input.held;
+    let exact = tracker_exact(app.keys);
+    var proven = app.confirmed & held;
+    var charged: u32 = 0;
+    for i in 8 {
+        let button: u32 = 1 << i;
+        if (held & button) == 0 || (exact & button) != 0 || (proven & button) != 0 { continue; }
+        // An event on a button that was already held last tick is a repeat.
+        if input.steps[i] > 0 && (app.held & button) != 0 { proven |= button; charged |= button; }
+    }
+    app.confirmed = proven;
+    input.unconfirmed = held & ~exact & ~proven;
+    input.charged = charged;
 }
 
 // Hand the accumulated mouse state to the tick's input and clear the edges.

@@ -21,11 +21,19 @@ struct Input {
     released:    u32    = 0,
     typed:       i64[8] = [0; 8],
     typed_count: i32    = 0,
-    // Press and auto-repeat events per button this tick, and whether the terminal never reports
-    // key releases. Without releases `held` is guessed from repeat timing, so games that want
-    // crisp taps and hold-to-repeat should step once per event (`steps`) instead of timing a hold.
-    steps:    u8[8] = [0; 8],
-    inferred: bool  = false,
+    // Press and auto-repeat events per button this tick (every terminal sends the press, and the
+    // operating system's repeats are events too, so this counts the same thing everywhere).
+    steps: u8[8] = [0; 8],
+    // Without key releases `held` is a latch guessed from repeat timing, so a tap looks held for a
+    // moment. `unconfirmed` marks held buttons that are only that latch: not yet proven held by a real
+    // release stream or by the operating system repeating the key. `charged` marks buttons whose hold
+    // was proven this tick. Both are 0 when the terminal reports releases and in replays. Games never
+    // branch on them; they use `holding` and `repeat`, which behave the same either way.
+    unconfirmed: u32 = 0,
+    charged:     u32 = 0,
+    // True when the terminal never reports key releases. Informational only, for a hint such as a
+    // controls card; no game behavior may depend on it.
+    inferred: bool = false,
     // The pointer, for games that want a mouse (always optional: a terminal without mouse
     // reporting simply never sets `pointer_seen`). `pointer_x` and `pointer_y` are logical canvas
     // pixels, the same coordinates `draw` uses at any layer mode and zoom: the pixel at the
@@ -102,6 +110,30 @@ fn slot(button: Button) -> i32 {
 
 // Press and repeat events for the button during this tick.
 fn steps(input: const Input&, button: Button) -> i32 { return input.steps[slot(button)]; }
+
+// The button is down and the hold is real: with key releases that is `down`; without them it waits for
+// the operating system to repeat the key, so a tap is never mistaken for a hold.
+fn holding(input: const Input&, button: Button) -> bool {
+    return (input.held & ~input.unconfirmed & bit(button)) != 0;
+}
+
+// True on the tick a hold was first proven. A repeat that is already due should start charged.
+fn charged(input: const Input&, button: Button) -> bool { return (input.charged & bit(button)) != 0; }
+
+// Auto-repeat for one button, the same on every terminal. The first press steps at once. A confirmed
+// hold then steps again after `delay` ticks and every `rate` ticks after that; a hold the terminal
+// proves late (the operating system's own repeat delay) starts charged, so the first repeat is due at
+// once. Keep one `Repeat` per repeating control and call `repeat` once per tick.
+struct Repeat { ticks: i32 = 0 }
+
+fn repeat(state: Repeat&, input: const Input&, button: Button, delay: i32, rate: i32) -> bool {
+    if pressed(input, button) { state.ticks = 0; return true; }
+    if !down(input, button) { state.ticks = 0; return false; }
+    state.ticks++;
+    if !holding(input, button) { return false; }
+    if charged(input, button) { state.ticks = max(state.ticks, delay); }
+    return state.ticks >= delay && (state.ticks - delay) % max(1, rate) == 0;
+}
 
 let buttons = [Button.Left, Button.Right, Button.Up, Button.Down, Button.A, Button.B, Button.Start, Button.Pause];
 
@@ -200,20 +232,58 @@ fn key_mask(key: loon_terminal::Key) -> u32 {
     };
 }
 
+const MAPPED_COUNT = 13;
+
+fn mapped_id(index: i32) -> loon_terminal::KeyId {
+    return match index {
+        0 => loon_terminal::key_id(loon_terminal::KeyCode.Left),
+        1 => loon_terminal::key_id(loon_terminal::KeyCode.Right),
+        2 => loon_terminal::key_id(loon_terminal::KeyCode.Up),
+        3 => loon_terminal::key_id(loon_terminal::KeyCode.Down),
+        4 => loon_terminal::key_id(loon_terminal::KeyCode.Enter),
+        5 => loon_terminal::key_id(loon_terminal::KeyCode.Escape),
+        6 => loon_terminal::char_id('a'),
+        7 => loon_terminal::char_id('d'),
+        8 => loon_terminal::char_id('w'),
+        9 => loon_terminal::char_id('s'),
+        10 => loon_terminal::char_id(' '),
+        11 => loon_terminal::char_id('z'),
+        _ => loon_terminal::char_id('x'),
+    };
+}
+
+fn mapped_bit(index: i32) -> u32 {
+    return match index {
+        0, 6 => bit(Button.Left),
+        1, 7 => bit(Button.Right),
+        2, 8 => bit(Button.Up),
+        3, 9 => bit(Button.Down),
+        4 => bit(Button.Start),
+        5 => bit(Button.Pause),
+        10, 11 => bit(Button.A),
+        _ => bit(Button.B),
+    };
+}
+
 fn tracker_mask(keys: const loon_terminal::KeyTracker&, include_pressed: bool) -> u32 {
     var mask: u32 = 0;
-    let ids = [loon_terminal::key_id(loon_terminal::KeyCode.Left), loon_terminal::key_id(loon_terminal::KeyCode.Right),
-        loon_terminal::key_id(loon_terminal::KeyCode.Up), loon_terminal::key_id(loon_terminal::KeyCode.Down),
-        loon_terminal::key_id(loon_terminal::KeyCode.Enter), loon_terminal::key_id(loon_terminal::KeyCode.Escape),
-        loon_terminal::char_id('a'), loon_terminal::char_id('d'), loon_terminal::char_id('w'),
-        loon_terminal::char_id('s'), loon_terminal::char_id(' '), loon_terminal::char_id('z'),
-        loon_terminal::char_id('x')];
-    let bits = [bit(Button.Left), bit(Button.Right), bit(Button.Up), bit(Button.Down), bit(Button.Start), bit(Button.Pause),
-        bit(Button.Left), bit(Button.Right), bit(Button.Up), bit(Button.Down), bit(Button.A), bit(Button.A), bit(Button.B)];
-    for i in ids.len {
-        if loon_terminal::key_down(keys, ids[i]) || (include_pressed && loon_terminal::key_pressed(keys, ids[i])) {
-            mask |= bits[i];
+    for i: i32 in MAPPED_COUNT {
+        let id = mapped_id(i);
+        if loon_terminal::key_down(keys, id) || (include_pressed && loon_terminal::key_pressed(keys, id)) {
+            mask |= mapped_bit(i);
         }
+    }
+    return mask;
+}
+
+// The held buttons that are held through a key the terminal reports releases for, so they are exact
+// rather than a timing latch. Text keys and the others report releases separately.
+fn tracker_exact(keys: const loon_terminal::KeyTracker&) -> u32 {
+    var mask: u32 = 0;
+    for i: i32 in MAPPED_COUNT {
+        let id = mapped_id(i);
+        let reports = if id.code == loon_terminal::KeyCode.Character { keys.release_text } else { keys.release_keys };
+        if reports && (loon_terminal::key_down(keys, id) || loon_terminal::key_pressed(keys, id)) { mask |= mapped_bit(i); }
     }
     return mask;
 }

@@ -154,8 +154,6 @@ struct Run {
     pvy:     i32  = 0,
     face_x:  i32  = 1,
     face_y:  i32  = 0,
-    drive_x: i32  = 0,
-    drive_y: i32  = 0,
     hp:      i32  = 120,
     max_hp:  i32  = 120,
     iframes: i32  = 0,

@@ -1,7 +1,7 @@
 namespace downstack;
 
 import termcade from "..";
-import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
+import loon from "nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.downstack.rules;
 import termcade.examples.downstack.autoplay;
@@ -11,15 +11,18 @@ import os;
 import std;
 
 struct Counter {
-    ticks:      i32             = 0,
-    presses:    i32             = 0,
-    held:       i32             = 0,
-    typed:      i32             = 0,
-    last:       termcade::Input = termcade::Input { .. },
-    step_ticks: i32[16]         = [0; 16],
-    step_count: i32             = 0,
-    steps:      i32             = 0,
-    inferred:   i32             = 0,
+    ticks:             i32             = 0,
+    presses:           i32             = 0,
+    held:              i32             = 0,
+    typed:             i32             = 0,
+    last:              termcade::Input = termcade::Input { .. },
+    step_ticks:        i32[16]         = [0; 16],
+    step_count:        i32             = 0,
+    steps:             i32             = 0,
+    inferred:          i32             = 0,
+    unconfirmed_ticks: i32             = 0,
+    charged_ticks:     i32             = 0,
+    charged_tick:      i32             = 0,
 }
 
 fn counter_step(counter: Counter&, input: termcade::Input) {
@@ -30,6 +33,8 @@ fn counter_step(counter: Counter&, input: termcade::Input) {
     counter.last = input;
     let n = termcade::steps(input, termcade::Button.Right);
     if input.inferred { counter.inferred++; }
+    if (input.unconfirmed & termcade::bit(termcade::Button.Right)) != 0 { counter.unconfirmed_ticks++; }
+    if termcade::charged(input, termcade::Button.Right) { counter.charged_ticks++; counter.charged_tick = counter.ticks; }
     if n > 0 {
         if counter.step_count < 16 { counter.step_ticks[counter.step_count] = counter.ticks; }
         counter.step_count++;
@@ -699,37 +704,60 @@ fn check_keys_and_scores() {
     assert(result(game).ranked);
 }
 
-// Inputs shaped like a terminal that never reports key releases.
-fn inferred_input(right: i32, down: i32) -> termcade::Input {
+// Inputs shaped like the arcade makes them on a terminal that never reports key releases: a press is held
+// as an unconfirmed latch until the operating system repeats the key.
+fn latch_input(tick: i64, confirmed_at: i64) -> termcade::Input {
     var input = idle();
+    let right = termcade::bit(termcade::Button.Right);
     input.inferred = true;
-    input.steps[1] = right as u8;
-    input.steps[3] = down as u8;
-    if right > 0 { input.held = termcade::bit(termcade::Button.Right); }
+    input.held = right;
+    if tick == 0 { input.pressed = right; input.steps[1] = 1; }
+    if confirmed_at >= 0 && tick == confirmed_at { input.steps[1] = 1; input.charged = right; }
+    if confirmed_at < 0 || tick < confirmed_at { input.unconfirmed = right; }
     return input;
 }
 
 fn check_inferred_terminal() {
-    // Core: one shift per event. A held mask alone moves nothing and there is no auto-shift.
+    // A tap: one shift, however long the latch stays on and with no auto-shift.
     var core = playing(22);
     clear_board(core);
     core.piece = 3;
     core.x = 4;
     core.y = 2;
-    var held_only = idle();
-    held_only.inferred = true;
-    held_only.held = termcade::bit(termcade::Button.Right);
-    held_only.pressed = held_only.held;
-    for _ in 40 { core_step(core, held_only); }
-    assert(core.x == 4);
-    core_step(core, inferred_input(1, 0));
+    for tick in 13 { core_step(core, latch_input(tick, -1)); }
+    for _ in 30 { core_step(core, idle()); }
     assert(core.x == 5);
-    core_step(core, inferred_input(2, 0));
-    assert(core.x == 7);
-    let before = core.y;
-    let score = core.score;
-    core_step(core, inferred_input(0, 1));
-    assert(core.y == before + 1 && core.score == score + 1);
+    // A hold the system starts repeating at 30 ticks enters auto-shift charged, then shifts every ARR.
+    var hold = playing(22);
+    clear_board(hold);
+    hold.piece = 3;
+    hold.x = 4;
+    hold.y = 2;
+    for tick in 30 { core_step(hold, latch_input(tick, 30)); }
+    assert(hold.x == 5);
+    core_step(hold, latch_input(30, 30));
+    assert(hold.x == 6);
+    var confirmed = latch_input(31, 30);
+    confirmed.steps[1] = 0;
+    confirmed.charged = 0;
+    confirmed.unconfirmed = 0;
+    core_step(hold, confirmed);
+    assert(hold.x == 6);
+    core_step(hold, confirmed);
+    assert(hold.x == 7);
+    // The same hold with real releases moves the same way once DAS has passed.
+    var exact = playing(22);
+    clear_board(exact);
+    exact.piece = 3;
+    exact.x = 4;
+    exact.y = 2;
+    let right = termcade::bit(termcade::Button.Right);
+    core_step(exact, termcade::Input { held: right, pressed: right, .. });
+    assert(exact.x == 5);
+    for _ in DAS - 1 { core_step(exact, termcade::Input { held: right, .. }); }
+    assert(exact.x == 5);
+    core_step(exact, termcade::Input { held: right, .. });
+    assert(exact.x == 6);
 
     // Terminal level: a press, OS repeats from 500 ms every 33 ms, then silence.
     var keys = loon_terminal::KeyTracker { .. };
@@ -761,6 +789,10 @@ fn check_inferred_terminal() {
     assert(app.game.step_ticks[1] >= 30 && app.game.step_ticks[1] <= 31);
     assert(app.game.step_ticks[6] - app.game.step_ticks[1] <= 13);
     assert(app.game.inferred == app.game.ticks);
+    // The press is an unconfirmed latch that lapses before the system's repeat delay ends; the repeat after the
+    // first repeat finds the key held, which proves the hold exactly once.
+    assert(app.game.unconfirmed_ticks >= 10 && app.game.unconfirmed_ticks <= 20 && app.game.charged_ticks == 1);
+    assert(app.game.charged_tick >= 31 && app.game.charged_tick <= 34);
     // A real release proves the terminal is exact, and the mode flips for good.
     let release = loon_terminal::Key { code: loon_terminal::KeyCode.Right, action: loon_terminal::KeyAction.Release, .. };
     termcade::note_key(app, loon_terminal::Event.Key { release }, release, t0 + 200 * step);

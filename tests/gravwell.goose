@@ -1,7 +1,7 @@
 namespace gravwell;
 
 import termcade from "..";
-import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
+import loon from "nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.gravwell.model;
 import termcade.examples.gravwell.sim;
@@ -388,7 +388,7 @@ fn check_inferred_input() {
     var acts = read_pads(r, tick(feed));
     if acts[0].thrust { held++; }
     for _ in 40 { acts = read_pads(r, tick(feed)); if acts[0].thrust { held++; } }
-    assert(held >= 8 && held <= 11);
+    assert(held >= 12 && held <= 14);
     // Repeats keep it held, and once repeating the release is noticed quickly.
     for k: i32 in 30 {
         if k % 2 == 0 { press(feed, 'w'); }
