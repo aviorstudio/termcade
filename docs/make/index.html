@@ -78,22 +78,21 @@ Complete yes</code></pre></figure>
   main.goose        wires the game to the arcade and pins the packages
   replay.txt        an input script that finishes the starter
   .termcade-sdk/    a copy of the Termcade toolkit (termcade.goose and src/)</code></pre></figure>
-  <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and pins Loon and Emden by revision:</p>
+  <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and pins Loon and Emden by release tag:</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
-import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import loon from &quot;nicodes/loon@v0.1.0&quot;;
+import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
 import .game;
 import os;
 
 fn main() {
-    let base = starter::info();
-    let info = termcade::GameInfo { name: base.name, controls: base.controls,
-        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: &quot;my-game&quot; };
+    var info = starter::info();
+    info.id = &quot;my-game&quot;;
     let status = termcade::local&lt;starter::Game&gt;(info, args()[1..],
         starter::create, starter::reset, starter::step, starter::draw, starter::result);
     if status != 0 { exit(status); }
 }</code></pre></div>
-  <p>This scaffold copies only some <code>GameInfo</code> fields from <code>starter::info()</code> (name, controls, size, timing, fit and zoom) and sets <code>id</code> to your game name. A game that declares <a href="#layers">layers</a> or <code>pause_key</code>, as the tour below does, should pass its whole info instead, as in the tour's <code>main.goose</code>. Local play runs <code>goose run --offline main.goose</code> in your project with your permissions, so only run projects you trust. Set <code>TERMCADE_GOOSE</code> to use another Goose executable.</p>
+  <p>The scaffold passes the starter's whole <code>GameInfo</code> to the arcade and only sets <code>id</code> to your game name, so every field the starter declares reaches the arcade, including its two <a href="#layers">layers</a> (an exact scene with finer Braille sparks over it) and <code>pause_key</code>. Edit <code>info()</code> in <code>game.goose</code> to change the size, layers, timing or any other field. Local play runs <code>goose run --offline main.goose</code> in your project with your permissions, so only run projects you trust. Set <code>TERMCADE_GOOSE</code> to use another Goose executable.</p>
 </section>
 <section>
   <h2 id="structure">Game structure</h2>
@@ -218,8 +217,8 @@ fn result(game: const Game&amp;) -&gt; termcade::Result {
     return termcade::Result { score: game.score, complete: game.misses &gt;= MAX_MISSES, .. };
 }</code></pre></div>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
-import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import loon from &quot;nicodes/loon@v0.1.0&quot;;
+import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
 import .game;
 import os;
 
@@ -363,8 +362,8 @@ Complete yes</code></pre></figure>
   <h3 id="replay-tests">Replay tests</h3>
   <p>The same replay driver is available in Goose, so a game can assert its rules in a test file next to <code>main.goose</code>: <code>termcade::replay</code> feeds a replay to a game headlessly and stops when the game completes; <code>replay_cues</code> also collects the cues with the absolute step that raised each.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>test.goose</strong><button type="button" class="copy" data-copy aria-label="Copy test.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
-import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import loon from &quot;nicodes/loon@v0.1.0&quot;;
+import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
 import .game;
 import os;
 import std;
