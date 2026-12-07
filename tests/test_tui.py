@@ -234,6 +234,49 @@ class Journeys(unittest.TestCase):
                 arcade.send(b'q')
                 arcade.restored()
 
+    def test_installed_games_in_the_library(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-installed-') as data:
+            games = Path(data) / 'termcade/games'
+            for game_id, name, body in (('alpha-run', 'Alpha Run', 'printf "HELLO FROM ALPHA\\n"; sleep 1; exit 0'),
+                                        ('broken-one', 'Broken One', 'exit 3')):
+                folder = games / game_id
+                folder.mkdir(parents=True)
+                program = folder / game_id
+                program.write_text(f'#!/bin/sh\n{body}\n')
+                program.chmod(0o755)
+                (folder / 'install.txt').write_text(
+                    f'id: {game_id}\nname: {name}\ncontrols: Arrows move\nwidth: 64\nheight: 36\ntiming: fixed\ntimed: 0\n'
+                    f'repo: acme/{game_id}\ntag: v1.0.0\nasset: x\nexe: {game_id}\nsha256: 0\n')
+            score_file(data, 'alpha-run', 77)
+            with Arcade(data_dir=data) as arcade:
+                # The bundled games stay first; the list says there are installed ones below.
+                arcade.contains('› Downstack')
+                arcade.contains('Library (2 installed below)')
+                for _ in range(len(LIBRARY)):
+                    arcade.send(b'\x1b[B')
+                arcade.contains('› Alpha Run')
+                arcade.contains('Installed (2)')
+                arcade.contains('Installed game')
+                arcade.contains('acme/alpha-run@v1.0.0')
+                arcade.contains('Best')
+                arcade.contains('77')
+                # Enter hands the terminal to the game; when it ends the Library comes back where it was.
+                arcade.send(b'\r')
+                arcade.contains('HELLO FROM ALPHA')
+                arcade.contains('› Alpha Run')
+                arcade.contains('acme/alpha-run@v1.0.0')
+                # A game that fails is reported, and Up and Down still wrap over the whole list.
+                arcade.send(b'\x1b[B')
+                arcade.contains('› Broken One')
+                arcade.send(b'\r')
+                arcade.contains('Broken One exited with status 3')
+                arcade.send(b'\x1b[B')
+                arcade.contains('› Downstack')
+                arcade.send(b'\x1b[A')
+                arcade.contains('› Broken One')
+                arcade.send(b'q')
+                arcade.restored()
+
     def test_bundled_library(self):
         with tempfile.TemporaryDirectory(prefix='termcade-library-') as data, Arcade(data_dir=data) as arcade:
             score_file(data, 'downstack', 1234)

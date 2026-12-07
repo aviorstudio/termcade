@@ -1,0 +1,97 @@
+# Publishes your game. Push a tag such as v1.0.0 and this workflow builds the game natively on the five platforms
+# Termcade ships, then attaches the archives and checksums.txt to a GitHub release. Players install it with
+#   termcade install <owner>/<repo>
+# The Termcade and Goose versions below are the ones this project was created with.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: Linux-x86_64, tools: "github:aardappel/goose@2026.4" }
+          # Goose publishes no Linux arm64 build, so that job builds the same pinned source Termcade's own CI uses.
+          - { runner: ubuntu-24.04-arm, target: Linux-arm64, tools: "" }
+          - { runner: macos-15, target: Darwin-arm64, tools: "github:aardappel/goose@2026.4" }
+          - { runner: macos-15-intel, target: Darwin-x86_64, tools: "github:aardappel/goose@2026.4" }
+          - { runner: windows-2025, target: Windows-x86_64, tools: "github:aardappel/goose@2026.4" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOOLS: ${{ matrix.tools }} github:aviorstudio/termcade@__TERMCADE_VERSION__
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build Goose from source on Linux arm64
+        if: matrix.target == 'Linux-arm64'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aardappel/goose
+          ref: 6c1fbc788f6eb1f17db4cab998353d7540ed825d
+          path: goose-source
+          submodules: recursive
+          persist-credentials: false
+      - name: Install the Goose compiler built from source
+        if: matrix.target == 'Linux-arm64'
+        run: |
+          cmake -S goose-source -B goose-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build goose-build --parallel 3
+          echo "$GITHUB_WORKSPACE/goose-build" >> "$GITHUB_PATH"
+          echo "GOOSE_STDLIB=$GITHUB_WORKSPACE/goose-source/stdlib" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+        with:
+          version: "2026.9.12"
+          install: false
+          cache: false
+      - name: Build and package the game
+        run: |
+          mise exec $TOOLS -- goose fetch main.goose
+          mise exec $TOOLS -- termcade dev build
+          mv dist/checksums.txt "dist/checksums-${{ matrix.target }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: game-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums-*.txt
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: game-*
+          merge-multiple: true
+          path: dist
+      - name: Combine the checksums and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          cat checksums-*.txt | sort -k2 > checksums.txt
+          rm checksums-*.txt
+          sha256sum --check checksums.txt
+          [[ "$(ls | wc -l)" == 6 ]]
+          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "$TAG" --generate-notes ./*

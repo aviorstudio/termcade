@@ -67,6 +67,7 @@ run = [
   "goose check --offline examples/silt/main.goose",
   "goose check --offline tests/silt.goose",
   "goose check --offline tests/draw.goose",
+  "goose check --offline tests/packaging.goose",
   "goose check --offline tests/sound.goose",
   "goose check --offline tests/render_sounds.goose",
 ]
@@ -82,6 +83,7 @@ run = [
   "goose run --offline --debug tests/gravwell.goose",
   "goose run --offline --debug tests/silt.goose",
   "goose run --offline --debug tests/draw.goose",
+  "goose run --offline --debug tests/packaging.goose",
   "goose run --offline --debug tests/sound.goose",
 ]
 
@@ -91,7 +93,7 @@ run = "python tests/test_cli.py ProjectBoundaries"
 
 [tasks."test:integration"]
 description = "Verify the built CLI, scaffolded project and example replays"
-run = "python tests/test_cli.py Workflows"
+run = "python tests/test_cli.py Workflows Packaging"
 
 [tasks."test:e2e"]
 description = "Drive the built arcade and a generated game in a POSIX terminal"
