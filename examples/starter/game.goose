@@ -20,7 +20,11 @@ struct Game {
 
 fn info() -> termcade::GameInfo {
     return termcade::GameInfo { name: "Starter", controls: "Arrows / WASD move · collect every orb",
-        width: WIDTH, height: HEIGHT, id: "starter", fit: termcade::Fit.Board, max_zoom: 2, .. };
+        width: WIDTH, height: HEIGHT, id: "starter", fit: termcade::Fit.Board, max_zoom: 2,
+        // Layer 0 is the exact scene; layer 1 draws finer Braille sparks over it.
+        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
+        layer_count: 2, pause_key: true };
 }
 
 fn create(seed: u64, owner: u64) -> Game { return Game { fx: termcade::fx_create(seed, owner), .. }; }
@@ -65,7 +69,8 @@ fn draw(game: const Game&, c: termcade::Canvas&) {
     termcade::fill_rect(c, game.x / 16 + 1, game.y / 16 + 1, 4, 4, termcade::rgba(0x000000, 120));
     termcade::fill_rect(c, game.x / 16, game.y / 16, 4, 4, termcade::rgb(0x7ce8ff));
     termcade::fill_rect(c, game.x / 16, game.y / 16, 4, 1, termcade::rgb(0xe6fbff));
-    termcade::fx_draw_particles(game.fx, c);
+    var sparks = termcade::layer(c, 1);
+    termcade::fx_draw_particles(game.fx, sparks);
     c.dx = 0;
     c.dy = 0;
     termcade::text_px_shadow(c, 3, 3, str(game.taken), termcade::rgb(0xf4f6ff), termcade::rgb(0x000000), 2);
