@@ -5,6 +5,7 @@ import riffle from "nicodes/riffle@v0.3.0";
 import .library;
 import .splash;
 import termcade.src.developer;
+import termcade.src.install;
 import os;
 import std;
 
@@ -16,6 +17,10 @@ fn usage() {
         "  termcade dev new <game>          Create a playable Goose starter\n",
         "  termcade dev play [project]      Demo a local Goose project\n",
         "  termcade dev check [project]     Replay the project headlessly\n",
+        "  termcade dev build [project]     Build and package a game into <project>/dist\n",
+        "  termcade install owner/repo[@tag] [--yes]  Install a game released on GitHub\n",
+        "  termcade games                   List installed games\n",
+        "  termcade uninstall <id>          Remove an installed game\n",
         "  termcade --version               Show the arcade version\n",
         "\nUse the pinned Goose compiler to develop games.\n"));
 }
@@ -40,6 +45,9 @@ fn main() {
         if !termcade_library::open(splash && termcade_splash::enabled(false), mute) { exit(1); }
         return;
     }
+    if command == "install" { exit(termcade_install::install(arguments[2..], termcade_library::builtin_ids())); return; }
+    if command == "uninstall" { exit(termcade_install::uninstall(arguments[2..])); return; }
+    if command == "games" && arguments.len == 2 { exit(termcade_install::list_games()); return; }
     if command == "dev" { exit(termcade_dev::command(arguments[2..])); return; }
     if arguments.len == 2 {
         if command == "help" || command == "--help" || command == "-h" { usage(); return; }

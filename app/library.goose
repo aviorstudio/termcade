@@ -7,6 +7,7 @@ import std;
 import .games;
 import .splash;
 import termcade.sound.session;
+import termcade.src.install;
 import termcade.examples.downstack.game;
 
 const LIBRARY_TIMER = 2;
@@ -16,17 +17,24 @@ const PREVIEW_MIN_WIDTH = 38;
 const PREVIEW_MAX_WIDTH = 170;
 const PREVIEW_MAX_HEIGHT = 110;
 const INK = 0x090b14;
+const INSTALLED_ACCENT = 0x9ad0ff;
 
 struct Library {
-    entries:  Entry[COUNT],
-    size:     loon::TerminalSize,
-    shelf:    Shelf,
-    surface:  loon::Surface&,
-    scratch:  termcade::Scratch&,
-    keys:     loon_terminal::KeyTracker&,
-    sound:    termcade_sound::Session&,
-    selected: i32  = 0,
-    playing:  bool = false,
+    entries: Entry[COUNT],
+    size:    loon::TerminalSize,
+    shelf:   Shelf,
+    surface: loon::Surface&,
+    scratch: termcade::Scratch&,
+    keys:    loon_terminal::KeyTracker&,
+    sound:   termcade_sound::Session&,
+    // The installed games, listed after the bundled ones; `selected` counts both (bundled first).
+    installed: termcade_install::Installed&,
+    selected:  i32 = 0,
+    // The first row of the list that is shown when the list is longer than the screen has room for.
+    top: i32 = 0,
+    // The installed game to run once the loop hands the terminal over (-1 for none).
+    launch:  i32  = -1,
+    playing: bool = false,
     // 0 is the game list, 1 the Pixel detail screen, 2 the Sound screen.
     screen:     i32    = 0,
     started_ns: i64    = 0,
@@ -39,12 +47,15 @@ struct Library {
     splash_leave_ns: i64  = 0,
     // The start-up sting plays once, when the logo locks.
     sting_played: bool = false,
+    // What to tell the player about the last installed game they ran (shown until the next key).
+    notice: u8[>..] = [],
 }
 
 fn new_library(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: loon::Surface&,
-    game_surface: loon::Surface&, scratch: termcade::Scratch&, sound: termcade_sound::Session&) -> Library {
+    game_surface: loon::Surface&, scratch: termcade::Scratch&, sound: termcade_sound::Session&,
+    installed: termcade_install::Installed&) -> Library {
     var model = Library { entries: catalog(), size: size, shelf: shelf(size, keys, game_surface, scratch),
-        surface: surface, scratch: scratch, keys: keys, sound: sound, started_ns: clock_ns(), .. };
+        surface: surface, scratch: scratch, keys: keys, sound: sound, installed: installed, started_ns: clock_ns(), .. };
     load_bests(model);
     return model;
 }
@@ -76,7 +87,16 @@ fn mute_key(key: loon_terminal::Key) -> bool {
         && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.super_key;
 }
 
+// How many games the list holds: the bundled ones, then the installed ones.
+fn total(model: Library&) -> i32 { return COUNT + model.installed.items.len as i32; }
+
 fn load_bests(model: Library&) {
+    if model.selected >= COUNT {
+        let item = model.installed.items[model.selected - COUNT];
+        let id = str(termcade_install::field(model.installed, item.id));
+        for i in 4 { model.bests[i] = termcade::high_score(id, i as i32, (item.timed & (1 << i)) != 0).value; }
+        return;
+    }
     let game = model.entries[model.selected].game;
     for i in 4 { model.bests[i] = termcade::high_score(game.id, i as i32, termcade::is_timed(game, i as i32)).value; }
 }
@@ -101,9 +121,15 @@ fn update_menu(model: Library&, context: loon_terminal::EventLoop&, event: loon_
                 return loon_terminal::LoopAction.Draw;
             }
             let mask = termcade::key_mask(key);
-            if (mask & termcade::bit(termcade::Button.Up)) != 0 { model.selected = (model.selected + COUNT - 1) % COUNT; load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
-            else if (mask & termcade::bit(termcade::Button.Down)) != 0 { model.selected = (model.selected + 1) % COUNT; load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
-            else if key.code == loon_terminal::KeyCode.Enter && key.action == loon_terminal::KeyAction.Press {
+            model.notice.clear();
+            if (mask & termcade::bit(termcade::Button.Up)) != 0 { model.selected = (model.selected + total(model) - 1) % total(model); load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
+            else if (mask & termcade::bit(termcade::Button.Down)) != 0 { model.selected = (model.selected + 1) % total(model); load_bests(model); ui_sound(model, termcade_sound::UI_MOVE); }
+            else if key.code == loon_terminal::KeyCode.Enter && key.action == loon_terminal::KeyAction.Press && model.selected >= COUNT {
+                // An installed game is its own program: leave the loop so `open` can hand the terminal over.
+                ui_sound(model, termcade_sound::UI_START);
+                model.launch = model.selected - COUNT;
+                return loon_terminal::LoopAction.Quit;
+            } else if key.code == loon_terminal::KeyCode.Enter && key.action == loon_terminal::KeyAction.Press {
                 ui_sound(model, termcade_sound::UI_START);
                 var back = false;
                 drive(model.shelf, model.selected, true, model.size, context, loon_terminal::Event.Idle, back);
@@ -266,14 +292,34 @@ fn compact(model: Library&, frame: loon::Frame&) {
     let accent = loon::Style { fg: loon::Color.Indexed { 14 }, bold: true, .. };
     loon::text(frame, area, area.x, area.y, "Library", accent);
     if area.height <= 1 { return; }
-    for i: i32 in COUNT {
+    // The list scrolls to keep the selection in view; installed games follow the bundled ones.
+    let rows = max(1, area.height - 3);
+    let first = max(0, min(model.selected - rows + 1, total(model) - rows));
+    for i: i32 in total(model) {
         let selected = i == model.selected;
-        if area.height > 2 + i {
-            loon::text(frame, area, area.x, area.y + 2 + i, str(if selected { "› " } else { "  " }, model.entries[i].game.name),
+        if i >= first && i < first + rows {
+            let name = if i < COUNT { str(model.entries[i].game.name) }
+                else { str(termcade_install::field(model.installed, model.installed.items[i - COUNT].name)) };
+            loon::text(frame, area, area.x, area.y + 2 + i - first, str(if selected { "› " } else { "  " }, name),
                 if selected { accent } else { loon::Style { .. } });
         }
     }
     loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
+}
+
+// The card of an installed game, which has no preview of its own: its name in the pixel font and where it came from.
+fn installed_card(c: termcade::Canvas&, name: const u8[:], source: const u8[:], ms: i64) {
+    let size: i32 = if termcade::text_width_px(name, 2) <= c.width - 4 { 2 } else { 1 };
+    let fit = max(1, (c.width - 4) / (4 * size));
+    let shown = name[..min(name.len, fit)];
+    let x = c.width / 2 - termcade::text_width_px(shown, size) / 2;
+    let y = c.height / 2 - 6;
+    termcade::text_px(c, x + 1, y + 1, shown, termcade::rgb(0x05060f), size);
+    termcade::text_px(c, x, y, shown, termcade::rgb(INSTALLED_ACCENT), size);
+    let tail = source[..min(source.len, max(1, (c.width - 4) / 4))];
+    termcade::text_px(c, c.width / 2 - termcade::text_width_px(tail, 1) / 2, y + 7 * size + 3, tail, termcade::rgb(MUTED), 1);
+    let sweep = ((ms / 30) % (c.width + 12)) as i32 - 6;
+    for dx: i32 in -2..3 { termcade::fill_rect(c, sweep + dx, y - 2, 1, 7 * size + 2, termcade::rgba(0xffffff, (40 - abs(dx) * 14) as u8)); }
 }
 
 // Title letters sweep through the palette while a highlight scans across.
@@ -338,14 +384,20 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     let card = loon::Rect { px - 2, (py - 1) * 2, preview_w + 4, preview_h + 4 };
     loon::surface_fill_rect(model.surface, card, termcade::rgb(0x12163a));
     var canvas = termcade::Canvas { model.surface, model.scratch, 1, preview_w, preview_h, ms, px, py * 2 };
-    let entry = model.entries[model.selected];
+    let on_installed = model.selected >= COUNT;
+    let entry = model.entries[min(model.selected, COUNT - 1)];
     // A game with declared layers previews into its own layer surfaces over the card (the same
-    // modes it plays with); the others draw straight into the Library's HalfBlock pixels.
-    let layered = entry.game.layer_count > 0;
+    // modes it plays with); the others draw straight into the Library's HalfBlock pixels. An
+    // installed game is a separate program with no preview, so its card shows its name.
+    let layered = !on_installed && entry.game.layer_count > 0;
     var card_layers = termcade::Canvas { model.surface, model.scratch, 1, preview_w, preview_h, ms, 0, 0 };
     if layered {
         card_layers = termcade::begin_canvas(entry.game, model.scratch, model.surface, 1, preview_w, preview_h, ms, termcade::rgb(0x12163a));
         preview(model.selected, card_layers, ms);
+    } else if on_installed {
+        let item = model.installed.items[model.selected - COUNT];
+        installed_card(canvas, termcade_install::field(model.installed, item.name),
+            str(termcade_install::field(model.installed, item.repo), "@", termcade_install::field(model.installed, item.tag)), ms);
     } else {
         preview(model.selected, canvas, ms);
     }
@@ -367,41 +419,86 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
     loon::render_surface(frame, loon::Rect { 0, 0, width, height }, model.surface, loon::SurfaceMode.HalfBlock);
     if layered { termcade::render_layers(frame, px, py, card_layers); }
 
-    // List column: every game, the selected one highlighted.
+    // List column: every game, the selected one highlighted. Installed games follow the bundled ones under an
+    // "Installed" heading; when the list is longer than the screen has room for it scrolls.
     let column = card.x - left - 3;
-    let gap: i32 = if height >= 40 { 2 } else { 1 };
+    let extra = model.installed.items.len as i32;
+    let gap: i32 = if height >= 40 && extra == 0 { 2 } else { 1 };
+    let list_rows = if extra > 0 { COUNT + extra + 1 } else { COUNT };
+    let visible = if extra == 0 { COUNT } else { min(list_rows, COUNT + max(0, (height - 24) / 2)) };
+    let chosen_row = if model.selected >= COUNT { model.selected + 1 } else { model.selected };
+    if chosen_row < model.top || chosen_row == COUNT + 1 && model.top > COUNT { model.top = if chosen_row == COUNT + 1 { COUNT } else { chosen_row }; }
+    if chosen_row >= model.top + visible { model.top = chosen_row - visible + 1; }
+    model.top = clamp(model.top, 0, list_rows - visible);
     var row: i32 = 7;
-    loon::text(frame, frame.area, left, row, "Library", row_style(MUTED));
+    let heading: u8[>..] = if extra > 0 { str("Library (", extra, " installed below)") } else { str("Library") };
+    loon::text(frame, frame.area, left, row, heading, row_style(MUTED));
+    if model.top > 0 { loon::text(frame, frame.area, left + column - 3, row, "▲", row_style(MUTED)); }
+    if model.top + visible < list_rows { loon::text(frame, frame.area, left + column - 1, row, "▼", row_style(MUTED)); }
     row++;
-    for i: i32 in COUNT {
+    for line: i32 in model.top..model.top + visible {
+        if extra > 0 && line == COUNT {
+            loon::text(frame, frame.area, left, row, str("Installed (", extra, ")"), row_style(MUTED));
+            row += gap;
+            continue;
+        }
+        let i = if extra > 0 && line > COUNT { line - 1 } else { line };
         let chosen = i == model.selected;
-        let background: u32 = if chosen { SELECT_BG } else { INK };
-        let item = model.entries[i];
+        let background: u32     = if chosen { SELECT_BG } else { INK };
+        let name:       u8[>..] = if i < COUNT { str(model.entries[i].game.name) }
+            else { str(termcade_install::field(model.installed, model.installed.items[i - COUNT].name)) };
+        let accent: u32 = if i < COUNT { model.entries[i].accent } else { INSTALLED_ACCENT };
         loon::fill(frame, loon::Rect { left - 1, row, column + 2, 1 }, row_style(BRIGHT, false, background));
         loon::text(frame, frame.area, left, row, if chosen { "›" } else { " " }, row_style(0xffd166, true, background));
-        loon::text(frame, frame.area, left + column - 1, row, "●", row_style(item.accent, false, background));
-        loon::text(frame, frame.area, left + 2, row, item.game.name, row_style(if chosen { item.accent } else { MUTED }, chosen, background));
+        loon::text(frame, frame.area, left + column - 1, row, "●", row_style(accent, false, background));
+        loon::text(frame, frame.area, left + 2, row, name[..min(name.len, column - 4)], row_style(if chosen { accent } else { MUTED }, chosen, background));
         row += gap;
     }
-    row += if gap == 1 && height >= 30 { 1 } else { 0 };
+    row += if gap == 1 && height >= 30 && extra == 0 { 1 } else { 0 };
     let info = entry.game;
-    loon::text(frame, frame.area, left, row, entry.summary, row_style(BRIGHT, true));
-    row = wrapped(frame, left, row + 1, column, entry.detail, row_style(MUTED), height - 3);
-    row++;
-    for i in MODES {
-        let name = entry.modes[i];
-        if name.len == 0 { continue; }
-        loon::text(frame, frame.area, left, row, str("Best ", name), row_style(MUTED));
-        let best: u8[>..] = if model.bests[i] <= 0 { str("-") }
-            else if termcade::is_timed(info, i as i32) { termcade::clock_text(model.bests[i]) }
-            else { str(model.bests[i]) };
-        loon::text(frame, frame.area, left + 16, row, best, row_style(0xf4f6ff, true));
+    if on_installed {
+        let item = model.installed.items[model.selected - COUNT];
+        loon::text(frame, frame.area, left, row, "Installed game", row_style(BRIGHT, true));
+        row = wrapped(frame, left, row + 1, column,
+            str(termcade_install::field(model.installed, item.repo), "@", termcade_install::field(model.installed, item.tag)), row_style(MUTED), height - 3);
         row++;
+        for i in 4 {
+            if i > 0 && model.bests[i] <= 0 { continue; }
+            let label: u8[>..] = if i == 0 { str("Best") } else { str("Best mode ", i) };
+            loon::text(frame, frame.area, left, row, label, row_style(MUTED));
+            let best: u8[>..] = if model.bests[i] <= 0 { str("-") }
+                else if (item.timed & (1 << i)) != 0 { termcade::clock_text(model.bests[i]) }
+                else { str(model.bests[i]) };
+            loon::text(frame, frame.area, left + 16, row, best, row_style(0xf4f6ff, true));
+            row++;
+        }
+        if height >= 40 {
+            row++;
+            loon::text(frame, frame.area, left, row, "CONTROLS", row_style(MUTED));
+            row = wrapped(frame, left, row + 1, column, termcade_install::field(model.installed, item.controls), row_style(MUTED), height - 4);
+        }
+    } else {
+        loon::text(frame, frame.area, left, row, entry.summary, row_style(BRIGHT, true));
+        row = wrapped(frame, left, row + 1, column, entry.detail, row_style(MUTED), height - 3);
+        row++;
+        for i in MODES {
+            let name = entry.modes[i];
+            if name.len == 0 { continue; }
+            loon::text(frame, frame.area, left, row, str("Best ", name), row_style(MUTED));
+            let best: u8[>..] = if model.bests[i] <= 0 { str("-") }
+                else if termcade::is_timed(info, i as i32) { termcade::clock_text(model.bests[i]) }
+                else { str(model.bests[i]) };
+            loon::text(frame, frame.area, left + 16, row, best, row_style(0xf4f6ff, true));
+            row++;
+        }
+        if height >= 40 {
+            row++;
+            loon::text(frame, frame.area, left, row, "CONTROLS", row_style(MUTED));
+            row = wrapped(frame, left, row + 1, column, info.controls, row_style(MUTED), height - 4);
+        }
     }
-    if height >= 40 {
-        row++;
-        loon::text(frame, frame.area, left, row, "CONTROLS", row_style(MUTED));
-        row = wrapped(frame, left, row + 1, column, info.controls, row_style(MUTED), height - 4);
+    if model.notice.len > 0 {
+        loon::text(frame, frame.area, 0, height - 2, str("  ", model.notice[..min(model.notice.len, width - 4)]), row_style(0xffb347));
     }
     loon::text(frame, frame.area, 0, height - 1,
         str("  ↑ ↓ Select   Enter Play   P Pixel detail: ", detail_summary(model), "   S Sound: ", sound_summary(model), "   Esc Quit"), row_style(MUTED));
@@ -568,8 +665,10 @@ fn open(splash: bool, mute: bool) -> bool {
     var game_surface = loon::Surface { .. };
     var scratch = termcade::Scratch { .. };
     scratch.detail = termcade::load_detail();
+    var installed = termcade_install::Installed {};
+    termcade_install::load(installed);
     let ok = loon_terminal::run(termcade::terminal_options()) { session =>
-        var model = new_library(session.options.size, keys, surface, game_surface, scratch, sound);
+        var model = new_library(session.options.size, keys, surface, game_surface, scratch, sound, installed);
         refresh_sound_note(model);
         var context = loon_terminal::EventLoop { .. };
         var decoder = loon_terminal::EventDecoder { .. };
@@ -577,7 +676,24 @@ fn open(splash: bool, mute: bool) -> bool {
         termcade::negotiate_terminal(session, decoder, keys, scratch);
         model.splash = splash && termcade_splash::fits(model.size.width, model.size.height);
         loon_terminal::set_timer(context, LIBRARY_TIMER, if model.splash { SPLASH_TIMER_MS } else { 50 }, true);
-        loon_terminal::run_effects<bool>(session, model, context, decoder, display, 500, termcade::poll_shutdown, update, paint_screen)
+        var result = true;
+        while true {
+            result = loon_terminal::run_effects<bool>(session, model, context, decoder, display, 500, termcade::poll_shutdown, update, paint_screen);
+            if !result || model.launch < 0 { break; }
+            // An installed game runs as its own program in this terminal. The session is suspended for it and
+            // resumed afterwards, with the next frame repainted in full.
+            let item = model.installed.items[model.launch];
+            let program = termcade_install::executable(model.installed, model.launch);
+            let name = str(termcade_install::field(model.installed, item.name));
+            model.launch = -1;
+            let status = loon_terminal::run_process(session, program);
+            model.notice.clear();
+            if status == -1 { result = false; break; }
+            if status == 127 { model.notice.append(str("Could not start ", name, "; reinstall it with termcade install")); }
+            else if status != 0 { model.notice.append(str(name, " exited with status ", status)); }
+            load_bests(model);
+        }
+        result
     };
     termcade_sound::close_session(sound);
     let stopped = loon_terminal::interrupted();

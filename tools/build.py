@@ -16,7 +16,7 @@ TOOLKIT_FILES = (
     'termcade.goose', 'src/arcade.goose', 'src/canvas.goose', 'src/draw.goose',
     'src/font.goose', 'src/fx.goose', 'src/game.goose', 'src/input.goose',
     'src/project.goose', 'src/replay.goose', 'src/scores.goose', 'src/sound.goose', 'src/version.goose',
-    'examples/starter/game.goose', 'examples/starter/replay.txt',
+    'examples/starter/game.goose', 'examples/starter/replay.txt', 'examples/starter/release.yml',
 )
 
 

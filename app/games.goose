@@ -60,6 +60,14 @@ fn catalog() -> Entry[COUNT] {
     ];
 }
 
+// The ids of the bundled games, which installed games may not reuse.
+fn builtin_ids() -> const u8[:][COUNT] {
+    let entries = catalog();
+    var ids: const u8[:][COUNT] = [""; COUNT];
+    for i in COUNT { ids[i] = entries[i].game.id; }
+    return ids;
+}
+
 struct Shelf {
     downstack:  termcade::Arcade<downstack::Game>,
     glyphstorm: termcade::Arcade<glyphstorm::Game>,

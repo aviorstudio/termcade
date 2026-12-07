@@ -1,11 +1,18 @@
 """Built CLI journeys through the generated and checked-in Goose projects."""
 
+import hashlib
+import http.server
 import os
 from pathlib import Path
+import platform
 import re
+import shutil
 import subprocess
+import tarfile
 import tempfile
+import threading
 import unittest
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,9 +21,15 @@ VERSION = re.search(r'^const VERSION = "(\d+\.\d+\.\d+)";$',
                     (ROOT / 'src/version.goose').read_text(), re.MULTILINE)[1]
 
 
-def termcade(*args, cwd=ROOT):
-    return subprocess.run([str(BINARY), *map(str, args)], cwd=cwd, capture_output=True,
-                          text=True, encoding='utf-8', timeout=90)
+def termcade(*args, cwd=ROOT, env=None, input=None):
+    return subprocess.run([str(BINARY), *map(str, args)], cwd=cwd, capture_output=True, env=env, input=input,
+                          text=True, encoding='utf-8', timeout=180)
+
+
+SYSTEM = platform.system()
+ARCH = {'aarch64': 'arm64', 'amd64': 'x86_64'}.get(platform.machine().lower(), platform.machine().lower())
+EXE = '.exe' if SYSTEM == 'Windows' else ''
+EXTENSION = 'zip' if SYSTEM == 'Windows' else 'tar.gz'
 
 
 class Workflows(unittest.TestCase):
@@ -79,6 +92,254 @@ class Workflows(unittest.TestCase):
                 checked = termcade('dev', 'check', ROOT / 'examples' / name)
                 self.assertEqual(checked.returncode, 0, checked.stderr)
                 self.assertEqual(checked.stdout.strip(), f'Score {score}\nComplete {complete}')
+
+
+class GitHubFixture:
+    """A local stand-in for github.com's release URLs: `/<owner>/<repo>/releases/download/<tag>/<file>` serves files
+    from a folder, and `/<owner>/<repo>/releases/latest/download/<file>` redirects to the repository's latest tag."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.latest = {}
+        fixture = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                parts = self.path.split('/')
+                if len(parts) == 7 and parts[3:6] == ['releases', 'latest', 'download']:
+                    tag = fixture.latest.get(f'{parts[1]}/{parts[2]}')
+                    if tag is None:
+                        return self.send_error(404)
+                    self.send_response(302)
+                    self.send_header('Location', f'{fixture.url}/{parts[1]}/{parts[2]}/releases/download/{tag}/{parts[6]}')
+                    self.end_headers()
+                    return
+                path = fixture.root / self.path.lstrip('/')
+                if not path.is_file():
+                    return self.send_error(404)
+                data = path.read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.url = f'http://127.0.0.1:{self.server.server_address[1]}'
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def release(self, repository, tag, files, latest=True):
+        folder = self.root / repository / 'releases/download' / tag
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, data in files.items():
+            (folder / name).write_bytes(data)
+        if latest:
+            self.latest[repository] = tag
+
+
+class Packaging(unittest.TestCase):
+    """`dev build`, the release workflow scaffold and `install`, `games` and `uninstall` against a local release server."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = Path(tempfile.mkdtemp(prefix='termcade-packaging-'))
+        created = termcade('dev', 'new', 'catcher', cwd=cls.work)
+        assert created.returncode == 0, created.stderr
+        cls.project = cls.work / 'catcher'
+        cls.build = termcade('dev', 'build', cwd=cls.project)
+        cls.fixture = GitHubFixture(cls.work / 'github')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fixture.close()
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def setUp(self):
+        self.data = Path(tempfile.mkdtemp(prefix='termcade-data-', dir=self.work))
+        self.env = dict(os.environ, XDG_DATA_HOME=str(self.data), TERMCADE_RELEASE_BASE=self.fixture.url)
+
+    def games(self):
+        folder = self.data / 'termcade/games'
+        return sorted(item.name for item in folder.iterdir() if not item.name.startswith('.')) if folder.is_dir() else []
+
+    def install(self, *args, **options):
+        return termcade('install', *args, env=options.pop('env', self.env), **options)
+
+    def publish(self, repository, tag='v1.2.0', latest=True, tamper=False, name=None):
+        asset = (self.project / 'dist' / f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}').read_bytes()
+        digest = hashlib.sha256(asset).hexdigest()
+        if tamper:
+            asset += b'tampered'
+        name = name or f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}'
+        self.fixture.release(repository, tag, {name: asset, 'checksums.txt': f'{digest}  {name}\n'.encode()}, latest)
+
+    def test_dev_build_packages_the_game(self):
+        self.assertEqual(self.build.returncode, 0, self.build.stderr)
+        dist = self.project / 'dist'
+        archive = dist / f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}'
+        self.assertTrue((dist / f'catcher{EXE}').is_file())
+        self.assertTrue(archive.is_file())
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.assertEqual((dist / 'checksums.txt').read_text(encoding='ascii'), f'{digest}  {archive.name}\n')
+        self.assertIn(digest, self.build.stdout)
+        if EXTENSION == 'zip':
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.namelist(), [f'catcher{EXE}'])
+        else:
+            with tarfile.open(archive) as packed:
+                self.assertEqual(packed.getnames(), ['catcher'])
+                self.assertTrue(packed.getmember('catcher').mode & 0o100)
+        # The game prints its info with --info (to a file, or standard output with "-").
+        info = subprocess.run([str(dist / f'catcher{EXE}'), '--info', '-'], capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(info.returncode, 0, info.stderr)
+        lines = dict(line.split(': ', 1) for line in info.stdout.splitlines())
+        self.assertEqual(lines['id'], 'catcher')
+        self.assertEqual(lines['termcade'], VERSION)
+        for key in ('name', 'controls', 'width', 'height', 'timing', 'timed'):
+            self.assertIn(key, lines)
+        report = self.work / 'info.txt'
+        self.assertEqual(subprocess.run([str(dist / f'catcher{EXE}'), '--info', str(report)], timeout=30).returncode, 0)
+        self.assertEqual(report.read_text(encoding='utf-8'), info.stdout)
+        # Building again replaces the archive and keeps one checksum line for it.
+        again = termcade('dev', 'build', cwd=self.project)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(len((dist / 'checksums.txt').read_text(encoding='ascii').splitlines()), 1)
+        self.assertEqual(sorted(item.name for item in dist.iterdir()), sorted(['checksums.txt', archive.name, f'catcher{EXE}']))
+
+    def test_scaffold_has_a_release_workflow(self):
+        workflow = (self.project / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        self.assertIn('tags: ["v*"]', workflow)
+        self.assertIn(f'github:aviorstudio/termcade@{VERSION}', workflow)
+        self.assertNotIn('__TERMCADE_VERSION__', workflow)
+        self.assertIn('termcade dev build', workflow)
+        for target in ('Linux-x86_64', 'Linux-arm64', 'Darwin-arm64', 'Darwin-x86_64', 'Windows-x86_64'):
+            self.assertIn(f'target: {target}', workflow)
+        self.assertIn('gh release create', workflow)
+        self.assertEqual((self.project / '.gitignore').read_text(encoding='utf-8'), 'dist/\n')
+        # Every action is pinned by commit.
+        for use in re.findall(r'uses: (\S+)', workflow):
+            self.assertRegex(use, r'@[0-9a-f]{40}$')
+
+    def test_dev_build_reports_what_is_wrong(self):
+        empty = self.work / 'empty'
+        empty.mkdir(exist_ok=True)
+        self.assertEqual(termcade('dev', 'build', empty).returncode, 1)
+        missing_goose = termcade('dev', 'build', self.project, env=dict(os.environ, TERMCADE_GOOSE='goose-does-not-exist'))
+        self.assertEqual(missing_goose.returncode, 127)
+        self.assertIn('Could not start Goose', missing_goose.stderr)
+
+    def test_install_latest_then_games_and_uninstall(self):
+        self.publish('acme/catcher')
+        declined = self.install('acme/catcher', input='n\n')
+        self.assertEqual(declined.returncode, 1)
+        self.assertIn('Cancelled', declined.stdout)
+        self.assertEqual(self.games(), [])
+        # The prompt shows what will be installed and why it matters.
+        for text in ('github.com/acme/catcher', 'v1.2.0', f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}', 'runs it on this computer', 'trust'):
+            self.assertIn(text, declined.stdout)
+
+        installed = self.install('acme/catcher', input='y\n')
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        self.assertIn('Checksum verified', installed.stdout)
+        folder = self.data / 'termcade/games/catcher'
+        self.assertEqual(sorted(item.name for item in folder.iterdir()), sorted([f'catcher{EXE}', 'install.txt']))
+        record = dict(line.split(': ', 1) for line in (folder / 'install.txt').read_text(encoding='utf-8').splitlines())
+        self.assertEqual((record['id'], record['repo'], record['tag'], record['exe']), ('catcher', 'acme/catcher', 'v1.2.0', f'catcher{EXE}'))
+        self.assertEqual(record['sha256'], hashlib.sha256((self.project / 'dist' / f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}').read_bytes()).hexdigest())
+        self.assertEqual(self.games(), ['catcher'])
+        self.assertEqual([item.name for item in (self.data / 'termcade/games').iterdir()], ['catcher'])
+        # The installed program is the game.
+        info = subprocess.run([str(folder / f'catcher{EXE}'), '--info', '-'], capture_output=True, text=True, timeout=30)
+        self.assertIn('id: catcher', info.stdout)
+
+        listed = termcade('games', env=self.env)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        row = [line.split() for line in listed.stdout.splitlines()][1]
+        self.assertEqual((row[0], row[-1]), ('catcher', 'acme/catcher@v1.2.0'))
+
+        # Installing again from the same repository replaces it (here a newer tag).
+        self.publish('acme/catcher', tag='v1.3.0')
+        updated = self.install('acme/catcher', '--yes')
+        self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+        self.assertIn('replaces    acme/catcher@v1.2.0', updated.stdout)
+        self.assertIn('acme/catcher@v1.3.0', termcade('games', env=self.env).stdout)
+        pinned = self.install('acme/catcher@v1.2.0', '--yes')
+        self.assertEqual(pinned.returncode, 0, pinned.stdout + pinned.stderr)
+        self.assertIn('acme/catcher@v1.2.0', termcade('games', env=self.env).stdout)
+
+        removed = termcade('uninstall', 'catcher', env=self.env)
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertEqual(self.games(), [])
+        self.assertIn('No games installed', termcade('games', env=self.env).stdout)
+        self.assertEqual(termcade('uninstall', 'catcher', env=self.env).returncode, 1)
+        self.assertEqual(termcade('uninstall', '../catcher', env=self.env).returncode, 2)
+
+    def test_install_refuses_a_bad_checksum(self):
+        self.publish('evil/catcher', tamper=True)
+        refused = self.install('evil/catcher', '--yes')
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn('checksum mismatch', refused.stderr)
+        self.assertEqual(self.games(), [])
+        self.assertEqual([item.name for item in (self.data / 'termcade/games').iterdir()], [])
+
+    def test_install_names_what_is_missing(self):
+        # No archive for this system.
+        other = 'catcher_Linux_x86_64.tar.gz' if SYSTEM != 'Linux' or ARCH != 'x86_64' else 'catcher_Darwin_arm64.tar.gz'
+        self.publish('acme/elsewhere', name=other)
+        missing = self.install('acme/elsewhere', '--yes')
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn(f'no game archive for {SYSTEM} {ARCH}', missing.stderr)
+        # No such release or tag.
+        self.assertIn('no published release', self.install('acme/unknown', '--yes').stderr)
+        self.assertIn('not found', self.install('acme/elsewhere@v9.9.9', '--yes').stderr)
+        # Not a repository reference.
+        for bad in ('catcher', 'https://github.com/acme/catcher', 'acme/catcher@'):
+            self.assertEqual(self.install(bad, '--yes').returncode, 2, bad)
+        self.assertEqual(self.install().returncode, 2)
+        # No network.
+        offline = self.install('acme/catcher', '--yes', env=dict(self.env, TERMCADE_RELEASE_BASE='http://127.0.0.1:9'))
+        self.assertEqual(offline.returncode, 1)
+        self.assertIn('network request failed', offline.stderr)
+        self.assertEqual(self.games(), [])
+
+    def test_install_refuses_taken_ids(self):
+        # A bundled game's id.
+        self.publish('acme/clone', name=f'downstack_{SYSTEM}_{ARCH}.{EXTENSION}')
+        bundled = self.install('acme/clone', '--yes')
+        self.assertEqual(bundled.returncode, 1)
+        self.assertIn('belongs to a bundled game', bundled.stderr)
+        # Another installed game's id.
+        self.publish('acme/catcher')
+        self.assertEqual(self.install('acme/catcher', '--yes').returncode, 0)
+        self.publish('other/catcher')
+        taken = self.install('other/catcher', '--yes')
+        self.assertEqual(taken.returncode, 1)
+        self.assertIn('already installed from acme/catcher@v1.2.0', taken.stderr)
+        self.assertIn('acme/catcher', termcade('games', env=self.env).stdout)
+
+    @unittest.skipIf(os.name == 'nt', 'Windows always finds its own curl and tar')
+    def test_install_explains_a_missing_curl_or_tar(self):
+        self.publish('acme/catcher')
+        empty = self.work / 'empty-path'
+        empty.mkdir(exist_ok=True)
+        without_curl = self.install('acme/catcher', '--yes', env=dict(self.env, PATH=str(empty)))
+        self.assertEqual(without_curl.returncode, 1)
+        self.assertIn('curl was not found', without_curl.stderr)
+        only_curl = self.work / 'only-curl'
+        only_curl.mkdir(exist_ok=True)
+        curl = shutil.which('curl')
+        if curl and not (only_curl / 'curl').exists():
+            (only_curl / 'curl').symlink_to(curl)
+        without_tar = self.install('acme/catcher', '--yes', env=dict(self.env, PATH=str(only_curl)))
+        self.assertEqual(without_tar.returncode, 1)
+        self.assertIn('tar was not found', without_tar.stderr)
+        self.assertEqual(self.games(), [])
 
 
 class ProjectBoundaries(unittest.TestCase):

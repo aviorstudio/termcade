@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: a3975b94bc8b17021fd2b82515305bb4fc6b8b425eb3a761b4c31f27e4300ae3 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 665008c20f2d59a2f5615a823e6aae0fe9bbb61596af82227c0bf387cfe0d05c -->
 
 # Termcade
 
@@ -63,6 +63,33 @@ A game provides `create`, `reset`, `step`, `draw` and `result` and passes them t
 ### Replays
 
 `replay.txt` holds one input per run, separated by whitespace, with `#` starting a comment. A token is an optional repeat count, then the held buttons as letters (`L R U D A B S P`) or `-` for none, then any `'c` characters typed on the first tick. For example `30-` waits 30 ticks, `4LA` holds Left and A for 4 ticks and `2R'x` holds Right for 2 ticks while typing x. In Turn timing each repeat is one turn. `dev check` reports the score and whether the game completed. Run `goose run my-game/main.goose -- --record out.txt` to save your own play in this format. `dev play` executes the chosen local project with the developer's permissions.
+
+## Build and publish a game
+
+This and the next section are on `main` after v0.4.0 and ship with the next release.
+
+`termcade dev build [project]` builds the project's `main.goose` with `goose build`, puts the executable in `<project>/dist/` and packages it as `<id>_<System>_<arch>.tar.gz` (`.zip` on Windows), the same naming as Termcade's own release archives: `Linux`, `Darwin` or `Windows`, and `x86_64` or `arm64`. `dist/checksums.txt` gets the archive's SHA-256 in `sha256sum` format. It uses the system `tar` and the Goose named by `TERMCADE_GOOSE` (default `goose`); run `goose fetch main.goose` first. The game id comes from the built game: every game accepts `--info FILE` (`-` for standard output) through `termcade::local`, which writes `termcade`, `id`, `name`, `controls`, `width`, `height`, `timing` and `timed` as `key: value` lines and exits.
+
+`dev new` also writes `.github/workflows/release.yml`. Pushing a tag that matches `v*` builds the game on native runners for Linux x86_64 and arm64, macOS arm64 and x86_64 and Windows x86_64 with the pinned Goose and the Termcade version that created the project, then publishes a GitHub release with the five archives and one `checksums.txt`. Publishing a game is pushing a tag:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+## Install games
+
+```sh
+termcade install owner/repo            # the latest release
+termcade install owner/repo@v1.2.0     # a specific tag
+termcade install owner/repo --yes      # no question, for scripts
+termcade games                         # id, name and repo@tag of installed games
+termcade uninstall my-game             # remove one; its high scores stay
+```
+
+`install` finds the release without the GitHub API (the `releases/latest/download/checksums.txt` redirect names the tag), picks the archive for your system from `checksums.txt`, shows the repository, tag and file, and asks before downloading. **An installed game is a program from that repository and runs with your permissions; install only games from people you trust.** The SHA-256 of the archive is checked against `checksums.txt` in Goose before anything is unpacked into `<data>/termcade/games/<id>/`, next to an `install.txt` recording the repository and tag. A game whose id belongs to a bundled game or to a game from another repository is refused. Installing from the same repository again updates the game. Downloads use the system `curl` and unpacking uses the system `tar`, which ship with Windows 10 and later and with macOS; `TERMCADE_RELEASE_BASE` points the downloads at a local test server and is for tests only.
+
+Installed games appear in the Library after the bundled ones, with their best scores, and run as their own programs in the same terminal. Installed games are silent for now: sound cues are played only by the arcade's per-game sound host.
 
 ## Games
 
