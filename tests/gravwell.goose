@@ -2,7 +2,7 @@ namespace gravwell;
 
 import termcade from "..";
 import loon from "nicodes/loon@v0.1.0";
-import emden from "aviorstudio/emden@v0.1.0";
+import emden from "nicodes/emden@v0.1.0";
 import termcade.examples.gravwell.model;
 import termcade.examples.gravwell.sim;
 import termcade.examples.gravwell.ai;
