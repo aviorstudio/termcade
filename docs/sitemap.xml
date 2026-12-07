@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- One page, listed by hand. There is no lastmod: it would have to be the
-     deploy date rather than the date the words changed, and a timestamp that
-     moves on every unrelated deploy is a worse signal than none. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 	<url>
 		<loc>https://www.termca.de/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/start/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/play/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/settings/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/make/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/api/</loc>
+	</url>
+	<url>
+		<loc>https://www.termca.de/docs/</loc>
 	</url>
 </urlset>

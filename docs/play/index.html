@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Play · Termcade">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+
+  <title>Play · Termcade</title>
+  <link rel="canonical" href="https://www.termca.de/play/">
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/" aria-current="page">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>Library and controls</summary><div class="on-page-subsections" role="group" aria-label="Library and controls topics"><a href="#library-section">The Library</a>
+<a href="#in-game">In a game</a>
+<a href="#keyboards">Keyboards and terminals</a>
+<a href="#mouse">Mouse</a></div></details>
+      <details open><summary>The games</summary><div class="on-page-subsections" role="group" aria-label="The games topics"><a href="#games">Downstack</a>
+<a href="#glyphstorm">Glyphstorm</a>
+<a href="#hollowrun">Hollowrun</a>
+<a href="#cinderwake">Cinderwake</a>
+<a href="#wardline">Wardline</a>
+<a href="#gravwell">Gravwell</a>
+<a href="#silt">Silt</a></div></details>
+      <details open><summary>Scores and saves</summary><div class="on-page-subsections" role="group" aria-label="Scores and saves topics"><a href="#saves-section">Best scores</a>
+<a href="#save-files">Where files live</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Play</h1>
+<section>
+  <h2 id="library-section">Library and controls</h2>
+  <h3 id="library">The Library</h3>
+  <p>Running <code>termcade</code> opens the Library: the game list at the left, an animated preview of the selected game at the right, its description and your best scores under the list, and a footer listing the keys. The Library stays open while you play, so leaving a game returns you to the same list.</p>
+  <figure class="screenshot"><img src="../assets/library.webp" width="1010" height="666" alt="The Library with Downstack selected" loading="lazy"><figcaption>The Library. The footer shows the current Pixel detail and Sound settings.</figcaption></figure>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd></td><td>Select a game. The selection wraps.</td></tr><tr><td><kbd>Enter</kbd></td><td>Play the selected game.</td></tr><tr><td><kbd>P</kbd></td><td>Open <a href='../settings/#pixel-detail'>Pixel detail</a>.</td></tr><tr><td><kbd>S</kbd></td><td>Open <a href='../settings/#sound'>Sound</a>.</td></tr><tr><td><kbd>F2</kbd></td><td>Mute or unmute everything, in the Library and in games.</td></tr><tr><td><kbd>Esc</kbd> or <kbd>Q</kbd> or <kbd>Ctrl+C</kbd></td><td>Quit Termcade.</td></tr></tbody></table></div>
+  <p>A start-up splash shows the TERMCADE letters assembling above the Avior Studio name and holds until you press a key (a key during the intro jumps to the held frame; the key is not passed on), then glides into the Library. Skip it with <code>--no-splash</code> or <code>TERMCADE_NO_SPLASH=1</code>. It never plays on terminals smaller than 78 by 22 cells.</p>
+  <h3 id="in-game">In a game</h3>
+  <p>Every game uses the same frame: a status row with the game name, score or time and your best at the top, the playfield, and a controls row at the bottom. Games share these keys.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>Esc</kbd></td><td>Pause. Press it again while paused, or on the results screen, to return to the Library. Wardline also pauses with <kbd>P</kbd>; the other games pause only with Esc.</td></tr><tr><td><kbd>Enter</kbd></td><td>While paused, resume.</td></tr><tr><td><kbd>R</kbd></td><td>While paused or after a run ends, restart.</td></tr><tr><td><kbd>Q</kbd></td><td>While paused or finished, quit Termcade. During play it is ordinary input (Glyphstorm types it).</td></tr><tr><td><kbd>Ctrl+C</kbd></td><td>Quit Termcade at any time.</td></tr><tr><td><kbd>F2</kbd></td><td>Mute or unmute.</td></tr></tbody></table></div>
+  <p>A game also pauses when its terminal window loses focus and when the terminal becomes smaller than it needs (the pause line reads <em>Terminal too small</em> and gives the size). Every game needs at most 80 columns by 24 rows, and larger terminals show more or finer detail rather than bigger pixels.</p>
+  <h3 id="keyboards">Keyboards and terminals</h3>
+  <p>The same controls work in every terminal. Terminals that report key releases (the kitty keyboard protocol, Windows) give exact held keys. Others never say when a key comes up, so Termcade infers releases from key repeat: a tap is one step, and a hold repeats at the game's own rate everywhere. Only the delay before the first repeat follows your system's key-repeat delay. See <a href="../settings/#terminals">Terminals</a>.</p>
+  <h3 id="mouse">Mouse</h3>
+  <p>Terminals that report the mouse give games a pointer. Wardline uses it fully (hover, click, right click and wheel); the other games ignore it. Hold <kbd>Shift</kbd> to select text as usual.</p>
+</section>
+<section>
+  <h2 id="games">The games</h2>
+  <p>Seven games ship in the Library, in this order. Each has deterministic rules driven from a seed, so a recorded input stream always replays the same run.</p>
+  <h3 id="downstack">Downstack</h3>
+  <figure class="screenshot"><img src="../assets/downstack.webp" width="1010" height="666" alt="Downstack in Sprint mode, with hold, next queue, score and a line clear" loading="lazy"><figcaption>Downstack</figcaption></figure>
+  <p>Falling-block puzzle with a hold slot, a ghost piece, lock delay, held-key auto-shift, combos and two modes.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move; hold to auto-shift.</td></tr><tr><td><kbd>↓</kbd></td><td>Soft drop.</td></tr><tr><td><kbd>Space</kbd></td><td>Hard drop.</td></tr><tr><td><kbd>↑</kbd></td><td>Rotate clockwise.</td></tr><tr><td><kbd>Z</kbd> <kbd>X</kbd></td><td>Rotate back.</td></tr><tr><td><kbd>C</kbd> <kbd>Enter</kbd></td><td>Hold the piece.</td></tr><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td>On the title: pick Marathon or Sprint and start.</td></tr></tbody></table></div>
+  <p><strong>Modes and scoring.</strong> Marathon ranks by points, levels up every 10 lines to level 30 and plays until the stack tops out. Sprint is 40 lines against the clock and ranks by finishing time (shown as <code>m:ss.cc</code>, lower is better); only a cleared Sprint is recorded. The Library shows Best Marathon and Best Sprint. Downstack is for one player on the keyboard.</p>
+
+  <h3 id="glyphstorm">Glyphstorm</h3>
+  <figure class="screenshot"><img src="../assets/glyphstorm.webp" width="1010" height="666" alt="Glyphstorm: a word-carrying invader above the player&#x27;s base while a typed word is locked" loading="lazy"><figcaption>Glyphstorm</figcaption></figure>
+  <p>Typing defense played with the whole keyboard. Words fall on your base. Type the first letter of a word to lock onto the closest enemy that starts with it, then keep typing: every correct letter fires a shot that strips one letter, and a finished word bursts apart.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>A</kbd> <kbd>…</kbd> <kbd>Z</kbd></td><td>Type the words.</td></tr><tr><td><kbd>Space</kbd></td><td>Type the space in boss phrases.</td></tr><tr><td><kbd>Tab</kbd> <kbd>Backspace</kbd></td><td>Release the current lock.</td></tr><tr><td><kbd>Enter</kbd></td><td>Start, continue and retry.</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause (only Esc: letters are text here).</td></tr></tbody></table></div>
+  <p><strong>Rules.</strong> A wrong key breaks your streak (multiplier x1 to x5, one step every 12 correct letters in a row) but keeps the lock; a letter nobody carries is a miss. Scouts are short and fast, tanks long and slow, splitters leave smaller words behind, shielded drones need their cyan prefix first, and gunners and bosses fire bolts of one or two letters you can intercept (from wave 7; use Tab to drop the current word). Every wave ends with a boss carrying a phrase. Gold power words give Stasis (freeze), Nova (blast the swarm) or Mend (repair the base). The base has ten integrity points.</p><p><strong>Scoring.</strong> Score comes from every correct letter and every finished word (longer, tougher and cleaner words pay more, all scaled by your streak multiplier) plus a bonus at the end of each wave for the wave number, your accuracy and taking no damage; each wave ends with a summary (WPM, accuracy, longest streak, bonus) and the Library shows your Best Score. The difficulty is tuned for a typist of about 40 WPM early and 100 WPM late.</p>
+
+  <h3 id="hollowrun">Hollowrun</h3>
+  <figure class="screenshot"><img src="../assets/hollowrun.webp" width="1010" height="666" alt="Hollowrun: a small ship in a teal cave with gems, a hull meter and a fuel bar" loading="lazy"><figcaption>Hollowrun</figcaption></figure>
+  <p>Cave flyer on a three-hit hull. Each tap is a hop, and the cave scrolls faster each zone. Graze walls to build a multiplier chain, grab pick-ups and dash through hazards.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>Space</kbd> <kbd>Z</kbd> <kbd>↑</kbd></td><td>Hop. Tap for a hop; hold to climb.</td></tr><tr><td><kbd>X</kbd></td><td>Dash through mines, jaws and gates (with a cooldown).</td></tr><tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>On the title: pick Run or Daily.</td></tr><tr><td><kbd>Enter</kbd> <kbd>Space</kbd></td><td>Launch and retry.</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause.</td></tr></tbody></table></div>
+  <p><strong>Modes.</strong> Run is a new random cave every time. Daily flies one course per UTC date and keeps the best-run ghost for that day, stored as its input stream. A scrape or hazard costs one hull and gives about a second of invulnerability; the run ends at zero. Pick-ups are gems, fuel cells, a shield bubble, a gem magnet, slow-time and occasional hull repairs. The results screen lists three run goals. <strong>Scores</strong> are separate for Run and Daily; the Library shows Best Score and Best Daily.</p>
+
+  <h3 id="cinderwake">Cinderwake</h3>
+  <figure class="screenshot"><img src="../assets/cinderwake.webp" width="1010" height="666" alt="Cinderwake: the player&#x27;s ember with a halo of blades fighting a swarm of crimson enemies" loading="lazy"><figcaption>Cinderwake</figcaption></figure>
+  <p>Swarm survival over ten minutes. Your ember fires at the nearest foe by itself; you steer, dash and choose upgrades while gnat swarms, rams, spores and spitters close in. Wardens arrive at 1:40, 4:10 and 6:40 and the Hollow Crown at 9:00; kill it to win.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move.</td></tr><tr><td><kbd>Space</kbd> <kbd>Z</kbd> <kbd>X</kbd></td><td>Dash.</td></tr><tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td>Level-up screen: choose an upgrade and confirm.</td></tr><tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Pick an upgrade directly.</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause.</td></tr></tbody></table></div>
+  <p><strong>Progress.</strong> Collect shards for XP; each level offers three upgrades: three weapon slots (Ember Bolt, Halo Blades, Chain Arc, Seed Mines), four stat slots, and an evolution when a weapon is maxed with its partner stat at level 2. You start with 120 health and every level restores 8. <strong>Scoring</strong> combines kills, time survived, level and a victory bonus; the Library shows Best Survive. A bigger terminal shows more of the 240 by 144 arena around you.</p>
+
+  <h3 id="wardline">Wardline</h3>
+  <figure class="screenshot"><img src="../assets/wardline.webp" width="1010" height="666" alt="Wardline: a tower defense field with a Colossus boss banner and the tower panel at the right" loading="lazy"><figcaption>Wardline</figcaption></figure>
+  <p>Tower defense on an open 30 by 16 field. Enemies enter at the west gate and walk to the keep in the east along a route that is recomputed on every placement, so your towers and cheap walls are the maze. A placement that would seal the route, sit on a rock, the gate or an enemy is refused.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move the cursor.</td></tr><tr><td><kbd>0</kbd> <kbd>…</kbd> <kbd>6</kbd> <kbd>Tab</kbd></td><td>Pick a tower (0 inspects; Tab cycles).</td></tr><tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>Build, or upgrade the tower under the cursor.</td></tr><tr><td><kbd>U</kbd></td><td>Upgrade.</td></tr><tr><td><kbd>X</kbd></td><td>Sell.</td></tr><tr><td><kbd>N</kbd></td><td>Call the next wave early for a bonus.</td></tr><tr><td><kbd>P</kbd> <kbd>Esc</kbd></td><td>Pause.</td></tr></tbody></table></div><p><strong>Mouse (optional).</strong> Hover moves the cursor, click builds, selects or presses panel buttons, right click inspects and the wheel switches tower.</p>
+  <p><strong>Towers and enemies.</strong> Wall shapes the route; Bolt fires rapid homing shots (weak against armor); Mortar lobs ground splash and cannot hit flyers; Frost slows everything in range; Arc chains lightning; Lance is a piercing beam that ignores armor. Each can be upgraded three times and sold for 70% of what you put in. Grunts, fast Swarmers, armored Brutes, Splitters and Flyers (which ignore the maze) arrive in 20 waves, with a Colossus boss and escorts every fifth wave. You have 20 lives; a leak costs 1, a Brute 2 and the Colossus 10.</p><p><strong>Scoring.</strong> Kills pay bounties, a cleared wave pays a bonus with interest, and calling the next wave early pays the unused seconds. The score is waves cleared, kills, lives left and a win bonus; the Library shows Best Score.</p>
+
+  <h3 id="gravwell">Gravwell</h3>
+  <figure class="screenshot"><img src="../assets/gravwell.webp" width="1010" height="666" alt="Gravwell: two ships fighting around a gravity well and drifting rocks, with a round score at the top" loading="lazy"><figcaption>Gravwell</figcaption></figure>
+  <p>A duel in a wrapping arena around one or two gravity wells. Ships turn instantly and thrust against the pull; shots and mines fall under gravity too, so lead targets along curves and bank shots around the well. First to five rounds wins.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Player</th><th>Turn</th><th>Thrust</th><th>Shoot</th><th>Mine</th><th>Jump</th></tr></thead><tbody><tr><td>Player 1</td><td><kbd>A</kbd> <kbd>D</kbd></td><td><kbd>W</kbd></td><td><kbd>F</kbd></td><td><kbd>G</kbd></td><td><kbd>S</kbd></td></tr><tr><td>Player 2</td><td><kbd>←</kbd> <kbd>→</kbd></td><td><kbd>↑</kbd></td><td><kbd>.</kbd></td><td><kbd>/</kbd></td><td><kbd>↓</kbd></td></tr></tbody></table></div><p>Solo accepts both sets. In the menus, <kbd>↑</kbd> <kbd>↓</kbd> pick a row, <kbd>←</kbd> <kbd>→</kbd> change it, <kbd>Enter</kbd> continues, and <kbd>M</kbd> returns to the menu from the briefing and between matches.</p>
+  <p><strong>Two players and modes.</strong> Versus is two players on one keyboard. Solo is a streak against the CPU on Easy, Normal or Hard; each win tightens the CPU a little. The CPU follows the same rules: it predicts orbits, aims bent shots, steers clear of the event horizon, dodges shots and lays mines. Arenas rotate each round (The Well, Twin Wells, Wanderer, Rock Ring, The Veil) or can be pinned in the menu. Each round gives six rechargeable shots, three mines (at most two out) and two hyperspace jumps; past 40 seconds the event horizon swells so a round cannot stall.</p><p><strong>Scoring.</strong> Only Solo is ranked: your best streak per CPU level is saved, and the Library shows Normal and Hard. Both players must hold keys at once, so Gravwell reads raw keys. On a terminal that does not report key releases only the last key pressed repeats, so the controls card shows a tap mode in which a tap holds a key for a moment and mines and jumps fire once per press.</p>
+
+  <h3 id="silt">Silt</h3>
+  <figure class="screenshot"><img src="../assets/silt.webp" width="1010" height="666" alt="Silt: the Magma Moat puzzle with water piling above stone and a lava pool" loading="lazy"><figcaption>Silt</figcaption></figure>
+  <p>Falling-sand world with puzzle goals. Every pixel is a material: sand, water, oil, fire, smoke, steam, stone, wood, plants, acid, lava, ice, seeds, glass, ash, bedrock, spouts and drains. Fire burns wood, plants and oil; water puts fire out, cools lava into stone and lets plants grow; acid eats most solids; ice melts near heat.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move the brush.</td></tr><tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>Hold to pour the chosen material.</td></tr><tr><td><kbd>1</kbd> <kbd>…</kbd> <kbd>9</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>Pick a material.</td></tr><tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Resize the brush.</td></tr><tr><td><kbd>R</kbd></td><td>Retry the level.</td></tr><tr><td><kbd>M</kbd></td><td>Back to the menus.</td></tr><tr><td><kbd>E</kbd> <kbd>C</kbd> <kbd>P</kbd></td><td>Sandbox: choose what a spout emits, clear, pause the world.</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause.</td></tr></tbody></table></div>
+  <p><strong>Modes and saves.</strong> Twelve hand-built challenges each give a budget per material and one to three stars (cleared, material used under par, time under par); each opens once the previous is cleared. The sandbox is free play. Progress is saved in <code>termcade/silt-progress</code> in the <a href='../settings/#data'>data directory</a>; the score is your total stars and the Library shows Best Stars. The grid uses the playfield's own pixels (Octant by default, stepping down with the Pixel detail setting), so a bigger terminal shows the same puzzle with more pixels, and resizing restarts the level.</p>
+
+</section>
+<section>
+  <h2 id="saves-section">Scores and saves</h2>
+  <h3 id="best-scores">Best scores</h3>
+  <p>A game records its score once when a run ends. A higher score replaces a lower one; for timed categories (Downstack's Sprint) a lower time wins. Each record is its own tiny file named by the score, so two terminals finishing at once keep the best. Scores are local to your machine. An unreadable score store shows <em>Score save unavailable</em> instead of stopping the game.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Game</th><th>Best-score lines in the Library</th><th>How it ranks</th></tr></thead><tbody><tr><td>Downstack</td><td>Marathon, Sprint</td><td>Points; Sprint by time (lower is better).</td></tr><tr><td>Glyphstorm</td><td>Score</td><td>Points.</td></tr><tr><td>Hollowrun</td><td>Score, Daily</td><td>Points; Run and Daily are separate.</td></tr><tr><td>Cinderwake</td><td>Survive</td><td>Run score.</td></tr><tr><td>Wardline</td><td>Score</td><td>Run score.</td></tr><tr><td>Gravwell</td><td>Normal, Hard</td><td>Best Solo streak per CPU level (Easy is saved too).</td></tr><tr><td>Silt</td><td>Stars</td><td>Total stars; levels progress in a separate file.</td></tr></tbody></table></div>
+  <h3 id="save-files">Where files live</h3>
+  <p>Scores live under <code>&lt;data&gt;/termcade/goose-scores/game-&lt;id&gt;</code>, with a <code>-mode&lt;n&gt;</code> suffix for non-zero categories. Hollowrun's Daily ghost is stored beside its Daily scores and Silt's level progress is <code>termcade/silt-progress</code>. See <a href="../settings/#data">Data and files</a> for the data directory on each system.</p>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>

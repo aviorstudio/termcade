@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Make a game · Termcade">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+
+  <title>Make a game · Termcade</title>
+  <link rel="canonical" href="https://www.termca.de/make/">
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/" aria-current="page">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>Quick start</summary><div class="on-page-subsections" role="group" aria-label="Quick start topics"><a href="#quick-start">Prerequisites</a>
+<a href="#scaffold">Create a game</a>
+<a href="#layout">What was created</a></div></details>
+      <details open><summary>Game structure</summary><div class="on-page-subsections" role="group" aria-label="Game structure topics"><a href="#structure">Five functions</a>
+<a href="#game-info">GameInfo</a>
+<a href="#timing">Timing and determinism</a>
+<a href="#tour">A complete game</a></div></details>
+      <details open><summary>Drawing</summary><div class="on-page-subsections" role="group" aria-label="Drawing topics"><a href="#drawing">Canvas and logical pixels</a>
+<a href="#primitives">Drawing primitives</a>
+<a href="#layers">Layers and surface modes</a>
+<a href="#text">Text and the pixel font</a></div></details>
+      <details open><summary>Input</summary><div class="on-page-subsections" role="group" aria-label="Input topics"><a href="#input">Logical buttons</a>
+<a href="#holding">Held keys and auto-repeat</a>
+<a href="#typed">Typed text</a>
+<a href="#pointer">Pointer</a>
+<a href="#raw-keys">Raw keys</a>
+<a href="#turn-based">Turn-based games</a></div></details>
+      <details open><summary>Effects</summary><div class="on-page-subsections" role="group" aria-label="Effects topics"><a href="#effects">Particles, shake, flash and freeze</a>
+<a href="#easing">Easing and tweens</a></div></details>
+      <details open><summary>Sound cues</summary><div class="on-page-subsections" role="group" aria-label="Sound cues topics"><a href="#sound-cues">Reporting what happened</a></div></details>
+      <details open><summary>Results and scores</summary><div class="on-page-subsections" role="group" aria-label="Results and scores topics"><a href="#results">Result</a>
+<a href="#saving">Where scores are saved</a></div></details>
+      <details open><summary>Replays and checks</summary><div class="on-page-subsections" role="group" aria-label="Replays and checks topics"><a href="#replays">The replay format</a>
+<a href="#record">Recording a run</a>
+<a href="#dev-check">dev check</a>
+<a href="#replay-tests">Replay tests</a></div></details>
+      <details open><summary>Building and sharing</summary><div class="on-page-subsections" role="group" aria-label="Building and sharing topics"><a href="#share">Share your game</a>
+<a href="#bundled">Adding a game to the Library</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Make a game</h1>
+<section>
+  <h2 id="quick-start">Quick start</h2>
+  <h3 id="prerequisites">Prerequisites</h3>
+  <p>Games are written in <a href="https://github.com/aardappel/goose/releases/tag/v2026.4">Goose 2026.4</a> and built by the Goose compiler, which needs a native C compiler and CMake for the packages it builds (Loon includes C). Install <a href="../start/">Termcade</a> too: <code>dev new</code> copies the toolkit that ships next to the executable into your project. You do not need a checkout of the Termcade repository.</p>
+  <h3 id="scaffold">Create a game</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade dev new my-game
+goose fetch my-game/main.goose
+termcade dev play my-game
+termcade dev check my-game</code></pre></div>
+  <p><code>dev new</code> creates a folder with a playable starter, <code>goose fetch</code> downloads the pinned Loon and Emden packages once (the other commands run offline), <code>dev play</code> opens the game in the arcade and <code>dev check</code> replays it headlessly.</p>
+  <figure class="output"><figcaption>termcade dev new my-game</figcaption><pre><code>Created my-game/game.goose, main.goose, and replay.txt</code></pre></figure>
+  <figure class="output"><figcaption>termcade dev check my-game</figcaption><pre><code>Score 6
+Complete yes</code></pre></figure>
+  <h3 id="layout">What was created</h3>
+  <figure class="output"><figcaption>Project layout</figcaption><pre><code>my-game/
+  game.goose        the game: rules, drawing, result (under 120 lines)
+  main.goose        wires the game to the arcade and pins the packages
+  replay.txt        an input script that finishes the starter
+  .termcade-sdk/    a copy of the Termcade toolkit (termcade.goose and src/)</code></pre></figure>
+  <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and pins Loon and Emden by revision:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
+import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
+import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import .game;
+import os;
+
+fn main() {
+    let base = starter::info();
+    let info = termcade::GameInfo { name: base.name, controls: base.controls,
+        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: &quot;my-game&quot; };
+    let status = termcade::local&lt;starter::Game&gt;(info, args()[1..],
+        starter::create, starter::reset, starter::step, starter::draw, starter::result);
+    if status != 0 { exit(status); }
+}</code></pre></div>
+  <p>This scaffold copies only some <code>GameInfo</code> fields from <code>starter::info()</code> (name, controls, size, timing, fit and zoom) and sets <code>id</code> to your game name. A game that declares <a href="#layers">layers</a> or <code>pause_key</code>, as the tour below does, should pass its whole info instead, as in the tour's <code>main.goose</code>. Local play runs <code>goose run --offline main.goose</code> in your project with your permissions, so only run projects you trust. Set <code>TERMCADE_GOOSE</code> to use another Goose executable.</p>
+</section>
+<section>
+  <h2 id="structure">Game structure</h2>
+  <h3 id="five-functions">Five functions</h3>
+  <p>A game is a value type and five functions, passed to <code>termcade::local</code>. The arcade owns the loop, the terminal, pausing, scores and recording. Nothing in the game reads the clock or the terminal size, so a run is a pure function of its seed and its inputs.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Function</th><th>Called</th><th>Job</th></tr></thead><tbody><tr><td><code>create(seed: u64, owner: u64) -&gt; Game</code></td><td>Once, and again for each new run</td><td>Build the game state. <code>owner</code> is the run identity for Emden worlds; it changes on every restart.</td></tr><tr><td><code>reset(game: Game&amp;, seed: u64, owner: u64)</code></td><td>On restart</td><td>Return the same game to its initial state in place (call <code>fx_reset</code> for effects).</td></tr><tr><td><code>step(game: Game&amp;, input: termcade::Input)</code></td><td>Once per simulation tick</td><td>Advance the rules by one tick from the input. Must be deterministic.</td></tr><tr><td><code>draw(game: const Game&amp;, c: termcade::Canvas&amp;)</code></td><td>Once per frame</td><td>Draw the current state; must not change it. Receives layer 0.</td></tr><tr><td><code>result(game: const Game&amp;) -&gt; termcade::Result</code></td><td>After every step</td><td>Report the score, whether the run is complete, the score category and whether it is ranked.</td></tr></tbody></table></div>
+  <h3 id="game-info">GameInfo</h3>
+  <p><code>termcade::GameInfo</code> describes the game to the arcade. Only <code>name</code>, <code>controls</code>, <code>width</code> and <code>height</code> are required.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>name</code></td><td>Shown in the status row (1 to 80 characters).</td></tr><tr><td><code>controls</code></td><td>One line shown below the playfield (up to 160 characters).</td></tr><tr><td><code>width</code></td><td>Smallest playable width in logical pixels (up to 400); one pixel per terminal column at 1x.</td></tr><tr><td><code>height</code></td><td>Smallest playable height in logical pixels (up to 300). A game needs <code>ceil(height / 2) + 2</code> terminal rows.</td></tr><tr><td><code>timing</code></td><td><code>Timing.Fixed</code> (default, 60 Hz) or <code>Timing.Turn</code> (one step per key press).</td></tr><tr><td><code>id</code></td><td>Stable score id (lowercase letters, digits and dashes, up to 48). Without one no scores are saved.</td></tr><tr><td><code>timed</code></td><td>Bit mask of score categories that rank by elapsed ticks, lower is better.</td></tr><tr><td><code>fit</code></td><td><code>Fit.Viewport</code> (default: draw into the whole terminal) or <code>Fit.Board</code> (a fixed board, zoomed by whole numbers and centred).</td></tr><tr><td><code>max_zoom</code></td><td>Largest whole-number zoom of a Board game (default 1).</td></tr><tr><td><code>layers</code></td><td>Up to four <code>LayerSpec</code>s; see <a href='#layers'>Layers</a>.</td></tr><tr><td><code>layer_count</code></td><td>How many of <code>layers</code> are used (0 means one HalfBlock layer).</td></tr><tr><td><code>pause_key</code></td><td>Whether <kbd>P</kbd> also pauses (Esc always does). Leave it off for games that read typed letters.</td></tr></tbody></table></div>
+  <p>Write the fields in declaration order (<code>layers</code> before <code>layer_count</code>); the compiler rejects out-of-order initializers when an earlier field has a runtime check, such as a negative number. <code>termcade::valid(info)</code> checks the limits and the arcade refuses a game that fails them.</p>
+  <h3 id="timing">Timing and determinism</h3>
+  <p><code>Timing.Fixed</code> runs <code>step</code> at exactly 60 Hz, decoupled from drawing, with at most five catch-up steps per wake. <code>Timing.Turn</code> calls <code>step</code> once per key press and has no clock; in Turn games every press is its own <code>Input</code> with <code>held == pressed</code>, and the pointer is not delivered. Both are deterministic for a seed and an input stream. Use <code>termcade::rng(seed)</code> (SplitMix64) for random numbers, never the wall clock, and prefer integers for positions (the starter keeps positions as 1/16 pixels) so replays are exact on every platform. <code>Canvas.ms</code> is a cosmetic wall clock for animation that is not part of the rules.</p>
+  <h3 id="tour">A complete game</h3>
+  <p>This Catcher game is about a hundred lines and uses most of the toolkit: fixed timing, a Board with zoom, two layers (exact scene, Braille sparks), held-key auto-repeat, the mouse, particles and shake, the pixel font and text layer, sound cues and a result. It was built from the scaffold by replacing <code>game.goose</code> and <code>main.goose</code> and the replay, and checked with <code>dev check</code>.</p>
+  <figure class="screenshot narrow"><img src="../assets/catcher.webp" width="650" height="774" alt="The Catcher example: a cyan paddle at the bottom of a dark board, two gold gems falling, a score of 2 and a misses counter" loading="lazy"><figcaption>Catcher in a 70 by 40 terminal.</figcaption></figure>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>game.goose</strong><button type="button" class="copy" data-copy aria-label="Copy game.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>namespace catcher;
+
+import termcade;
+import loon;
+import std;
+
+const WIDTH = 60;
+const HEIGHT = 36;
+const GEMS = 8;
+const MAX_MISSES = 3;
+const CUE_CATCH = 1;
+const CUE_MISS = 2;
+
+struct Game {
+    fx:     termcade::Fx,
+    rng:    termcade::Rng,
+    gem_x:  i32[GEMS]  = [0; GEMS],
+    gem_y:  i32[GEMS]  = [0; GEMS],
+    gem_on: bool[GEMS] = [false; GEMS],
+    left:   termcade::Repeat = termcade::Repeat { .. },
+    right:  termcade::Repeat = termcade::Repeat { .. },
+    paddle: i32 = 26,
+    score:  i32 = 0,
+    misses: i32 = 0,
+    ticks:  i32 = 0,
+}
+
+fn info() -&gt; termcade::GameInfo {
+    return termcade::GameInfo { name: &quot;Catcher&quot;, controls: &quot;←→ or mouse move · catch the gems&quot;,
+        width: WIDTH, height: HEIGHT, id: &quot;catcher&quot;, fit: termcade::Fit.Board, max_zoom: 2,
+        // The scene is exact HalfBlock; sparks are Braille dots on top.
+        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { .. }, termcade::LayerSpec { .. }],
+        layer_count: 2 };
+}
+
+fn create(seed: u64, owner: u64) -&gt; Game {
+    return Game { fx: termcade::fx_create(seed, owner), rng: termcade::rng(seed), .. };
+}
+
+fn reset(game: Game&amp;, seed: u64, owner: u64) {
+    termcade::fx_reset(game.fx, seed, owner);
+    game.rng = termcade::rng(seed);
+    game.gem_on = [false; GEMS];
+    game.left = termcade::Repeat { .. };
+    game.right = termcade::Repeat { .. };
+    game.paddle = 26;
+    game.score = 0;
+    game.misses = 0;
+    game.ticks = 0;
+}
+
+fn step(game: Game&amp;, input: termcade::Input) {
+    if !termcade::fx_update(game.fx) || game.misses &gt;= MAX_MISSES { return; }
+    game.ticks++;
+    // `repeat` moves once per tap and keeps moving on a hold, the same on every terminal.
+    if termcade::repeat(game.left, input, termcade::Button.Left, 8, 2) { game.paddle -= 2; }
+    if termcade::repeat(game.right, input, termcade::Button.Right, 8, 2) { game.paddle += 2; }
+    if input.pointer_inside { game.paddle = input.pointer_x - 4; }
+    game.paddle = clamp(game.paddle, 0, WIDTH - 8);
+    if game.ticks % 40 == 0 {
+        for i in GEMS {
+            if !game.gem_on[i] {
+                game.gem_on[i] = true;
+                game.gem_x[i] = 2 + termcade::below(game.rng, WIDTH - 4);
+                game.gem_y[i] = 0;
+                break;
+            }
+        }
+    }
+    for i in GEMS {
+        if !game.gem_on[i] || game.ticks % 2 != 0 { continue; }
+        game.gem_y[i]++;
+        if game.gem_y[i] &lt; HEIGHT - 5 { continue; }
+        game.gem_on[i] = false;
+        if game.gem_x[i] &gt;= game.paddle - 1 &amp;&amp; game.gem_x[i] &lt;= game.paddle + 8 {
+            game.score++;
+            termcade::cue(CUE_CATCH, game.score);
+            termcade::fx_emit(game.fx, game.gem_x[i] + 1.0, HEIGHT - 5.0,
+                termcade::Burst { count: 24, color: 0xffd166, speed: 1.2, life: 30, gravity: 0.04, .. });
+        } else {
+            game.misses++;
+            termcade::cue(CUE_MISS);
+            termcade::fx_shake(game.fx, 1.0, 10);
+        }
+    }
+}
+
+fn draw(game: const Game&amp;, c: termcade::Canvas&amp;) {
+    let dx, dy = termcade::shake_offset(game.fx);
+    c.dx = dx;
+    c.dy = dy;
+    termcade::gradient(c, 0, 0, WIDTH, HEIGHT, termcade::rgb(0x141a33), termcade::rgb(0x0a0d1c));
+    for i in GEMS {
+        if game.gem_on[i] { termcade::fill_rect(c, game.gem_x[i], game.gem_y[i], 3, 3, termcade::rgb(0xffd166)); }
+    }
+    termcade::fill_rect(c, game.paddle, HEIGHT - 4, 8, 2, termcade::rgb(0x7ce8ff));
+    var sparks = termcade::layer(c, 1);
+    termcade::fx_draw_particles(game.fx, sparks);
+    c.dx = 0;
+    c.dy = 0;
+    termcade::text_px_shadow(c, 3, 3, str(game.score), termcade::rgb(0xf4f6ff), termcade::rgb(0x000000), 2);
+    termcade::label(c, 3, HEIGHT - 2, str(&quot;misses &quot;, game.misses, &quot;/&quot;, MAX_MISSES), termcade::label_color(0x8a93b8));
+}
+
+fn result(game: const Game&amp;) -&gt; termcade::Result {
+    return termcade::Result { score: game.score, complete: game.misses &gt;= MAX_MISSES, .. };
+}</code></pre></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
+import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
+import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import .game;
+import os;
+
+fn main() {
+    let status = termcade::local&lt;catcher::Game&gt;(catcher::info(), args()[1..],
+        catcher::create, catcher::reset, catcher::step, catcher::draw, catcher::result);
+    if status != 0 { exit(status); }
+}</code></pre></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>replay.txt</strong><button type="button" class="copy" data-copy aria-label="Copy replay.txt" title="Copy" hidden></button></div><pre tabindex="0"><code># Idle, sweep right and back, then idle until three gems are missed.
+200-
+40R 40L 60-
+600-</code></pre></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Check</strong><button type="button" class="copy" data-copy aria-label="Copy check commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade dev check catcher</code></pre></div>
+  <figure class="output"><figcaption>termcade dev check catcher</figcaption><pre><code>Score 3
+Complete yes</code></pre></figure>
+</section>
+<section>
+  <h2 id="drawing">Drawing</h2>
+  <h3 id="canvas">Canvas and logical pixels</h3>
+  <p><code>draw</code> receives a <code>termcade::Canvas</code>. Everything is drawn in logical pixels: at 1x a pixel is one terminal column wide and half a row tall, so the canvas is square-pixelled on screen. <code>Canvas.width</code> and <code>height</code> give the drawable area. A <code>Viewport</code> game draws into the whole terminal (up to 320 by 200 logical pixels) and grows with it, so a bigger terminal shows more or finer content, never bigger pixels; read <code>width</code> and <code>height</code> every frame. A <code>Board</code> game is a fixed <code>width</code> by <code>height</code> layout that the arcade zooms by whole numbers up to <code>max_zoom</code> and centres; <code>Canvas.scale</code> is the zoom and every primitive multiplies by it. <code>Canvas.dx</code> and <code>dy</code> offset everything (set them from <code>shake_offset</code> for screen shake and reset them before drawing the HUD).</p>
+  <h3 id="primitives">Drawing primitives</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Function</th><th>Draws</th></tr></thead><tbody><tr><td><code>rgb(0xRRGGBB)</code>, <code>rgba(hex, alpha)</code></td><td>Colours as <code>loon::Pixel</code>. <code>mix</code>, <code>lighten</code> and <code>darken</code> blend them.</td></tr><tr><td><code>fill_rect(c, x, y, w, h, color)</code></td><td>A filled rectangle; <code>plot</code> sets one pixel and <code>outline</code> draws a one-pixel border.</td></tr><tr><td><code>gradient(c, x, y, w, h, top, bottom)</code></td><td>A vertical gradient.</td></tr><tr><td><code>line(c, x0, y0, x1, y1, color)</code></td><td>A line through pixel centres; <code>line_f</code> takes fractional points.</td></tr><tr><td><code>fill_circle</code>, <code>fill_ellipse</code>, <code>ring</code></td><td>Round shapes at fractional positions, as round as the layer allows.</td></tr><tr><td><code>spark(c, x, y, color)</code></td><td>One device pixel on a fine layer (a dot in Braille).</td></tr><tr><td><code>draw_art(c, image, x, y)</code></td><td>A parsed <code>loon::Image</code>, one logical pixel per image pixel.</td></tr><tr><td><code>clear(c, color)</code></td><td>Clear the whole layer.</td></tr></tbody></table></div>
+  <p>Colours with transparency blend over what is already drawn on an opaque layer. Layers above the first start transparent and drop pixels below alpha 128 when composited, so use <code>solid</code>, <code>over</code> (blend over a known backdrop) or <code>fade</code> (the colour as this canvas can show it) there.</p>
+  <h3 id="layers">Layers and surface modes</h3>
+  <p>A game may declare up to four layers in <code>GameInfo.layers</code>. Each <code>LayerSpec</code> gives a Loon <code>SurfaceMode</code>, a cell rectangle inside the game area and a z-order. The arcade owns one surface per layer, sized to that layer's mode, and composites them bottom-up. Your <code>draw</code> receives layer 0 and asks for the others with <code>termcade::layer(c, index)</code>, which returns a canvas with the same logical coordinates, zoom and labels. The same world code therefore lands in the same place on any layer and mode, only finer.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>SurfaceMode</th><th>Device pixels per cell</th><th>Use for</th></tr></thead><tbody><tr><td><code>HalfBlock</code></td><td>1 x 2</td><td>Exact colour per pixel: scenes, HUD, gradients, text.</td></tr><tr><td><code>Quadrant</code></td><td>2 x 2</td><td>Finer shapes with few colour clashes.</td></tr><tr><td><code>Sextant</code></td><td>2 x 3</td><td>Crisper circles, lines and sprites.</td></tr><tr><td><code>Octant</code></td><td>2 x 4</td><td>The finest solid blocks (needs Unicode 16 glyphs).</td></tr><tr><td><code>Braille</code></td><td>2 x 4</td><td>Dots: sparks, stars, trails, thin curves. A Braille bottom layer stays transparent.</td></tr><tr><td><code>FullBlock</code></td><td>1 x 1</td><td>Deliberately coarse cells.</td></tr></tbody></table></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Layers in GameInfo</strong><button type="button" class="copy" data-copy aria-label="Copy Layers in GameInfo" title="Copy" hidden></button></div><pre tabindex="0"><code>fn info() -&gt; termcade::GameInfo {
+    return termcade::GameInfo { name: &quot;Layers&quot;, controls: &quot;&quot;, width: 80, height: 44, id: &quot;layers&quot;,
+        layers: [termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, h: -2, z: 0, .. },
+            termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, y: -2, z: 1, .. },
+            termcade::LayerSpec { .. }, termcade::LayerSpec { .. }], layer_count: 2 };
+}</code></pre></div>
+  <p>For <code>x</code> and <code>y</code>, a negative value counts back from the far edge. For <code>w</code> and <code>h</code>, 0 or a negative value means to the far edge minus that many cells (0 is the whole rest), so the example gives the Sextant layer everything except the bottom two rows and the HalfBlock HUD layer the last two. The player's <a href="../settings/#pixel-detail">Pixel detail</a> setting caps how fine a layer may be: a request for a finer mode steps down (Octant, Sextant, Quadrant, HalfBlock); Braille stays Braille unless the setting is Exact. Read <code>Canvas.mode</code>, <code>px_w</code> and <code>px_h</code> for what a layer actually got instead of assuming it. Layers with the same mode and rectangle and nothing between them in z share one surface, so under Exact a layered game draws exactly like a single canvas.</p>
+  <div class="note"><strong>Layers are for separate kinds of content</strong><p>A terminal cell holds one glyph, so a non-transparent cell of an upper layer replaces whatever lower layers drew in that cell; only its transparent pixels let the background through. Use layers for backdrop, action and particles, not for blending. <code>dim_other_layers</code> dims every layer but one, for pause cards.</p></div>
+  <h3 id="text">Text and the pixel font</h3>
+  <p>Two kinds of text are available. The pixel font draws capitals, digits and a little punctuation (<code>0-9 A-Z : . - + ! / % ? x</code> and space, 3 by 5 pixels each) with rectangles, so it scales with the board: <code>text_px(c, x, y, text, color, size)</code> returns its width, <code>text_px_shadow</code> adds a drop shadow and <code>text_px_centered</code> centres on an x; <code>text_width_px</code> measures. The text layer writes real terminal characters over the pixels and keeps each cell's background: <code>label(c, x, y, text, style)</code> and <code>label_centered</code> with <code>label_color(0xRRGGBB, bold)</code> for the style. One text cell is <code>scale</code> pixels wide and <code>scale / 2</code> tall, so label rows land on even logical rows at 1x.</p>
+</section>
+<section>
+  <h2 id="input">Input</h2>
+  <h3 id="buttons">Logical buttons</h3>
+  <p><code>step</code> receives an <code>Input</code> each tick. The logical buttons are the same on every terminal:</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Button</th><th>Keys</th></tr></thead><tbody><tr><td><code>Left</code> <code>Right</code> <code>Up</code> <code>Down</code></td><td>Arrow keys and <kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd></td></tr><tr><td><code>A</code></td><td><kbd>Space</kbd> or <kbd>Z</kbd></td></tr><tr><td><code>B</code></td><td><kbd>X</kbd></td></tr><tr><td><code>Start</code></td><td><kbd>Enter</kbd></td></tr><tr><td><code>Pause</code></td><td><kbd>Esc</kbd> (the arcade handles it itself)</td></tr></tbody></table></div>
+  <p>Read them with <code>down(input, button)</code>, <code>pressed</code> and <code>released</code>. <code>held</code>, <code>pressed</code> and <code>released</code> are bit masks (see <code>bit(button)</code>).</p>
+  <h3 id="holding">Held keys and auto-repeat</h3>
+  <p>Terminals differ in whether they report key releases. When they do not, <code>down</code> is a timing guess (a tap looks held for a moment). Games should never branch on the terminal: use <code>holding</code> and <code>repeat</code>, which behave the same everywhere.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Held keys</strong><button type="button" class="copy" data-copy aria-label="Copy Held keys" title="Copy" hidden></button></div><pre tabindex="0"><code>struct Game {
+    shift: termcade::Repeat = termcade::Repeat { .. },
+    x:     i32 = 0,
+}
+
+fn step(game: Game&amp;, input: termcade::Input) {
+    // One move per tap, then auto-repeat after 10 ticks and every 2 ticks while held.
+    if termcade::repeat(game.shift, input, termcade::Button.Right, 10, 2) { game.x++; }
+    // A hold the terminal has proven (with releases: down; without: after an OS repeat).
+    if termcade::holding(input, termcade::Button.A) { game.x += 2; }
+    // Press and auto-repeat events this tick, the same count everywhere.
+    game.x += termcade::steps(input, termcade::Button.Up);
+}</code></pre></div>
+  <p><code>holding</code> is true for a held button whose hold is proven: with key releases it equals <code>down</code>; without them it waits until the operating system repeats the key, so a tap is never mistaken for a hold. <code>repeat(state, input, button, delay, rate)</code> (DAS/ARR) steps on the press, again after <code>delay</code> ticks and every <code>rate</code> ticks; keep one <code>Repeat</code> per control and call it once per tick. <code>charged(input, button)</code> is true on the tick a hold was first proven, and <code>Input.inferred</code> is informational, for a hint such as a controls card. Replays always run in exact mode.</p>
+  <h3 id="typed">Typed text</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Typed text</strong><button type="button" class="copy" data-copy aria-label="Copy Typed text" title="Copy" hidden></button></div><pre tabindex="0"><code>if termcade::typed(input, &#x27;a&#x27;) { game.word++; }
+for i in input.typed_count {
+    let ch = input.typed[i];            // a Unicode scalar
+    if ch == 8 { game.word = max(0, game.word - 1); }   // Backspace
+    if ch == 9 { game.word = 0; }                        // Tab
+}</code></pre></div>
+  <p><code>Input.typed</code> holds up to eight characters typed this tick, with Tab as 9 and Backspace as 8; <code>typed(input, 'a')</code> is case-insensitive for ASCII letters. Letters arrive both as text and, for the mapped keys, as buttons. A game that reads typed letters should leave <code>pause_key</code> off.</p>
+  <h3 id="pointer">Pointer</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Pointer</strong><button type="button" class="copy" data-copy aria-label="Copy Pointer" title="Copy" hidden></button></div><pre tabindex="0"><code>if input.pointer_inside &amp;&amp; termcade::pointer_pressed(input, termcade::PointerButton.Left) {
+    let tile_x = input.pointer_x / TILE;
+    let tile_y = input.pointer_y / TILE;
+    // ...
+}
+game.zoom += input.wheel;</code></pre></div>
+  <p>The pointer is optional and always additional: a terminal without mouse reporting never sets <code>pointer_seen</code>. <code>pointer_x</code> and <code>pointer_y</code> are logical canvas pixels (the same coordinates as <code>draw</code>, at any layer mode and zoom), -1 before the first report; <code>pointer_inside</code> is false over the status rows or the margin around a Board game. <code>pointer_held</code>, <code>pointer_pressed</code> and <code>pointer_released</code> are <code>PointerButton</code> bits (read them with <code>pointer_down</code>, <code>pointer_pressed</code> and <code>pointer_released</code>); edges accumulate between ticks so a short click registers once. <code>wheel</code> is the net scroll (up is positive). <code>view_w</code> and <code>view_h</code> give the drawing area for laying out clickable controls the way <code>draw</code> does. Replays never carry the pointer, and Turn games do not receive it.</p>
+  <h3 id="raw-keys">Raw keys</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Raw keys</strong><button type="button" class="copy" data-copy aria-label="Copy Raw keys" title="Copy" hidden></button></div><pre tabindex="0"><code>if termcade::raw_pressed(input, termcade::raw_bit(&#x27;f&#x27;)) { fire(game, 0); }
+if termcade::raw_down(input, termcade::RAW_LEFT) { turn(game, 1, -1); }
+if termcade::raw_event(input, termcade::RAW_SPACE) { /* a press or OS repeat this tick */ }</code></pre></div>
+  <p>Games that must tell keys apart (two players on one keyboard, or letters the logical buttons fold together) read raw keys: one bit per key (letters, arrows, <code>, . / ;</code>, Space, Enter, digits), as <code>raw</code> (held), <code>raw_pressed</code> (new this tick) and <code>raw_events</code> (press or auto-repeat events, the only signal on a terminal without releases, where <code>raw</code> is the tracker's guess). Gravwell reads them this way. Replays carry no raw keys, so do not use them where a replay must reproduce the run.</p>
+  <h3 id="turn-based">Turn-based games</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Turn timing</strong><button type="button" class="copy" data-copy aria-label="Copy Turn timing" title="Copy" hidden></button></div><pre tabindex="0"><code>fn info() -&gt; termcade::GameInfo {
+    return termcade::GameInfo { name: &quot;Turns&quot;, controls: &quot;Arrows move&quot;, width: 40, height: 24,
+        timing: termcade::Timing.Turn, id: &quot;turns&quot;, .. };
+}</code></pre></div>
+  <p>With <code>Timing.Turn</code>, <code>step</code> runs once per key press and a replay token's repeat count is a number of turns. There is no clock, so no repeat or hold logic is needed; read <code>pressed</code>.</p>
+</section>
+<section>
+  <h2 id="effects">Effects</h2>
+  <h3 id="particles">Particles, shake, flash and freeze</h3>
+  <p>The juice toolkit lives in an <code>Fx</code> value your game owns. Create it with <code>fx_create(seed, owner)</code>, reset it in <code>reset</code> with <code>fx_reset</code>, and call <code>fx_update(game.fx)</code> once per step: it returns false while a hit-stop freeze holds the simulation, so return early when it does. Particles are Emden entities (up to 2048); a <code>Burst</code> describes an emission.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Effects</strong><button type="button" class="copy" data-copy aria-label="Copy Effects" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade::fx_emit(game.fx, 30.0, 18.0, termcade::Burst { count: 40, color: 0xffd166, speed: 1.4, life: 36, gravity: 0.03, .. });
+termcade::fx_emit_rect(game.fx, 10.0, 30.0, 40.0, 2.0, termcade::Burst { count: 12, color: 0x7ce8ff, life: 20, .. });
+termcade::fx_shake(game.fx, 2.0, 10);          // power in logical pixels, ticks
+termcade::fx_flash(game.fx, 0xffffff, 120, 8); // colour, alpha, ticks
+termcade::fx_freeze(game.fx, 4);               // hit-stop: fx_update returns false for 4 ticks</code></pre></div>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Burst field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>count</code>, <code>color</code>, <code>color2</code></td><td>Number of particles and the two colours each particle mixes between (default white second colour).</td></tr><tr><td><code>speed</code>, <code>scatter</code></td><td>Logical pixels per tick, and how much speed varies (0 to 1).</td></tr><tr><td><code>life</code>, <code>size</code></td><td>Lifetime in ticks and size in logical pixels.</td></tr><tr><td><code>gravity</code>, <code>drag</code></td><td>Pixels per tick squared, and the velocity multiplier per tick.</td></tr><tr><td><code>angle</code>, <code>arc</code></td><td>Emission direction and spread in radians (default a full circle).</td></tr></tbody></table></div>
+  <p>In <code>draw</code>, add <code>shake_offset(game.fx)</code> to <code>Canvas.dx</code> and <code>dy</code> (and reset them before the HUD), draw the particles with <code>fx_draw_particles(game.fx, canvas)</code> on the layer you want (a Braille layer gives fine sparks; its <code>map_x</code>, <code>map_y</code>, <code>shift_x</code>, <code>shift_y</code> and <code>size_mul</code> arguments fit a fixed field into a bigger view) and call <code>fx_draw_flash</code> last, before the HUD.</p>
+  <h3 id="easing">Easing and tweens</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Tween</strong><button type="button" class="copy" data-copy aria-label="Copy Tween" title="Copy" hidden></button></div><pre tabindex="0"><code>// in step, once:   termcade::tween_start(game.banner, 45);   and each tick:  termcade::tween_tick(game.banner);
+let t = termcade::ease_out_back(termcade::tween_t(game.banner));
+termcade::text_px_centered(c, WIDTH / 2, 10 + termcade::lerp(-8.0, 0.0, t) as! i32, &quot;READY&quot;, termcade::rgb(0xffd166), 2);</code></pre></div>
+  <p>The easing curves <code>ease_in_quad</code>, <code>ease_out_quad</code>, <code>ease_out_cubic</code>, <code>ease_in_out_cubic</code>, <code>ease_out_back</code> and <code>ease_out_bounce</code> map 0 to 1 onto 0 to 1; <code>lerp</code> interpolates. A <code>Tween</code> counts ticks: <code>tween_start</code>, <code>tween_tick</code> once per tick, <code>tween_t</code> for progress and <code>tween_active</code> while it runs. Keep tweens in the game state so they replay exactly.</p>
+</section>
+<section>
+  <h2 id="sound-cues">Sound cues</h2>
+  <h3 id="cue-api">Reporting what happened</h3>
+  <p>A game never plays sound. It reports what happened as small numbered cues and the host decides what each one sounds like: <code>termcade::cue(id, arg)</code> inside <code>step</code>, where <code>id</code> is the game's own number (1 and up; 0 is ignored) and <code>arg</code> a small number such as a count or level. Cues are output like the score, not game state: replays and <code>dev check</code> never drain them, so a game behaves identically with sound on, off or unavailable. Keep cues sparse: at most 6 per step are kept, 64 are pending, and the host rate-limits dense ones.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>Cues</strong><button type="button" class="copy" data-copy aria-label="Copy Cues" title="Copy" hidden></button></div><pre tabindex="0"><code>const CUE_CATCH = 1;
+const CUE_MISS = 2;
+// in step:
+termcade::cue(CUE_CATCH, game.score);
+termcade::cue(CUE_MISS);</code></pre></div>
+  <p>The Library plays cues for the seven bundled games from their palettes in the executable's <code>sound/</code> folder (synthesized by Riffle). A local game run with <code>dev play</code> has no sound host, so its cues are accepted and ignored; they become sound when a game is added to the Library. In tests, <code>termcade::replay_cues</code> collects every cue with the step that raised it, so you can assert what sounded and when (see <a href="#replay-tests">Replay tests</a>).</p>
+</section>
+<section>
+  <h2 id="results">Results and scores</h2>
+  <h3 id="result">Result</h3>
+  <p><code>result</code> returns a <code>termcade::Result</code> after every step: <code>score</code> ranks runs, <code>complete</code> ends the run (the arcade records the score once and shows the results state), <code>category</code> (0 to 3) selects which stored best applies, for example one per game mode, and <code>ranked</code> is false when a finished run should not be recorded (a failed timed run). Categories whose bit is set in <code>GameInfo.timed</code> rank by elapsed 1/60 s ticks in <code>score</code>, lower is better, and display as <code>m:ss.cc</code> (<code>termcade::clock_text</code>).</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>A timed category</strong><button type="button" class="copy" data-copy aria-label="Copy A timed category" title="Copy" hidden></button></div><pre tabindex="0"><code>fn result(game: const Game&amp;) -&gt; termcade::Result {
+    // Category 1 (bit 1 of GameInfo.timed = 2) ranks by elapsed ticks: lower is better.
+    return termcade::Result { score: game.ticks, complete: game.done, category: 1, ranked: game.won };
+}</code></pre></div>
+  <h3 id="saving">Where scores are saved</h3>
+  <p>A game with an <code>id</code> keeps its best score per category under <code>termcade/goose-scores/game-ID</code> (and <code>game-ID-modeN</code> for categories 1 to 3) in the <a href="../settings/#data">data directory</a>, as one file per record so concurrent runs keep the best. A higher score replaces a lower one, a lower time replaces a higher one, and a failed write only shows <em>Score save unavailable</em>. Read bests yourself with <code>high_score(id, category, timed)</code>; <code>Canvas.bests</code> carries them to <code>draw</code> for menus. Games without an <code>id</code> save nothing.</p>
+</section>
+<section>
+  <h2 id="replays">Replays and checks</h2>
+  <h3 id="replay-format">The replay format</h3>
+  <p><code>replay.txt</code> holds one input per run. Tokens are separated by whitespace and <code>#</code> starts a comment. A token is an optional repeat count, then the held buttons as letters or <code>-</code> for none, then any <code>'c</code> characters typed on the first tick.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Token</th><th>Meaning</th></tr></thead><tbody><tr><td><code>30-</code></td><td>Thirty idle ticks.</td></tr><tr><td><code>4LA</code></td><td>Four ticks holding Left and A.</td></tr><tr><td><code>&#x27;c</code></td><td>One tick typing <code>c</code>.</td></tr><tr><td><code>2R&#x27;x</code></td><td>Two ticks holding Right, typing <code>x</code> on the first.</td></tr></tbody></table></div>
+  <p>The letters are <code>L</code> Left, <code>R</code> Right, <code>U</code> Up, <code>D</code> Down, <code>A</code>, <code>B</code>, <code>S</code> Start and <code>P</code> Pause. In Turn timing each repeat is one turn. A space cannot be a token, so bots type it as the A button. Replays carry no pointer and no raw keys.</p>
+  <h3 id="record">Recording a run</h3>
+  <p>Play with <code>--record</code> to save your inputs in this format when you leave:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Record and replay</strong><button type="button" class="copy" data-copy aria-label="Copy record and replay commands" title="Copy" hidden></button></div><pre tabindex="0"><code>goose run --offline main.goose -- --record out.txt
+goose run --offline main.goose -- --replay out.txt</code></pre></div>
+  <h3 id="dev-check">dev check</h3>
+  <p><code>termcade dev check [project]</code> compiles and runs the project with <code>--replay replay.txt</code> and prints the final score and whether the game completed. It exits 0 on success and non-zero on a missing file, a bad token or a compile error, which makes it usable in CI. Add <code>--seed N</code> when running <code>main.goose</code> directly to check other seeds.</p>
+  <figure class="output"><figcaption>dev check</figcaption><pre><code>Score 3
+Complete yes</code></pre></figure>
+  <h3 id="replay-tests">Replay tests</h3>
+  <p>The same replay driver is available in Goose, so a game can assert its rules in a test file next to <code>main.goose</code>: <code>termcade::replay</code> feeds a replay to a game headlessly and stops when the game completes; <code>replay_cues</code> also collects the cues with the absolute step that raised each.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>test.goose</strong><button type="button" class="copy" data-copy aria-label="Copy test.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
+import loon from &quot;nicodes/loon@6de1697c8476b9737678be5c27db9ebb3b4f5934&quot;;
+import emden from &quot;aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416&quot;;
+import .game;
+import os;
+import std;
+
+fn main() {
+    var game = catcher::create(42, 1);
+    var result = termcade::Result { .. };
+    var error_at: i64 = 0;
+    var text: u8[&gt;..] = [];
+    assert(read_file(&quot;replay.txt&quot;, text));
+    let ok = termcade::replay(game, termcade::Timing.Fixed, text[..], result, error_at, catcher::step, catcher::result);
+    assert(ok);
+    assert(result.complete);
+    // The same input and seed always give the same score.
+    var again = catcher::create(42, 1);
+    var second = termcade::Result { .. };
+    assert(termcade::replay(again, termcade::Timing.Fixed, text[..], second, error_at, catcher::step, catcher::result));
+    assert(second.score == result.score);
+    print(&quot;score &quot;, result.score);
+    // Cues are output of a step: collect them to assert what sounded and when.
+    var cues: termcade::Cue[&gt;..] = [];
+    var third = catcher::create(42, 1);
+    assert(termcade::replay_cues(third, termcade::Timing.Fixed, text[..], cues, second, error_at, catcher::step, catcher::result));
+    print(&quot;cues &quot;, cues.len, &quot; first id &quot;, cues[0].id, &quot; at step &quot;, cues[0].step);
+}</code></pre></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Run the test</strong><button type="button" class="copy" data-copy aria-label="Copy run the test commands" title="Copy" hidden></button></div><pre tabindex="0"><code>goose run --offline test.goose</code></pre></div>
+  <figure class="output"><figcaption>goose run --offline test.goose</figcaption><pre><code>score 3
+cues 6 first id 1 at step 99</code></pre></figure>
+</section>
+<section>
+  <h2 id="share">Building and sharing</h2>
+  <h3 id="share-project">Share your game</h3>
+  <p>A project is a plain folder: your sources, the replay and a copy of the toolkit in <code>.termcade-sdk</code>. Commit it to Git and share the repository. Anyone with Goose 2026.4 can run it (<code>goose fetch main.goose</code>, then <code>termcade dev play .</code> or <code>goose run main.goose</code>) and verify it with <code>dev check</code>. Because the toolkit is copied, updating Termcade does not change an existing game; copy a newer toolkit by creating a fresh project and moving your files over. Local play runs the project's Goose code with the player's permissions, so only run games you trust. There is no packaged-game format or marketplace for the Goose arcade yet.</p>
+  <h3 id="bundled">Adding a game to the Library</h3>
+  <p>Games that ship in the Library live in the Termcade repository under <code>examples/GAME</code>. Goose has no trait objects, so a bundled game is registered in <code>app/games.goose</code> only, in three adjacent places: a row in <code>catalog</code> (name, summary, description, best-score labels, accent), a field and constructor in the <code>Shelf</code>, and one line each in <code>drive</code>, <code>paint</code> and <code>preview</code>. Sound lives in <code>sound/GAME.goose</code>, which maps each cue to a synthesized patch. The Library works from the catalog, so nothing else changes. Run <code>mise run build</code> and <code>mise run test</code> to verify.</p>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>

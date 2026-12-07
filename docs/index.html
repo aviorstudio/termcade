@@ -3,47 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play and create Goose games in the Termcade terminal arcade.">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
   <meta name="theme-color" content="#101419">
   <meta property="og:title" content="Termcade">
-  <meta property="og:description" content="Play and create Goose games in the Termcade terminal arcade.">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
 
   <title>Termcade</title>
   <link rel="canonical" href="https://www.termca.de/">
   <link rel="icon" href="./assets/favicon.svg">
   <link rel="stylesheet" href="./assets/site.css">
   <script src="./assets/site.js" defer></script>
-  <script>const to = ({"#games": "docs/#examples", "#sdk": "docs/#develop"})[location.hash]; if (to) location.replace(to);</script>
+  <script>const to = ({"#games": "play/#games", "#sdk": "make/", "#develop": "make/"})[location.hash]; if (to) location.replace(to);</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="./" aria-label="Termcade home"><img src="./assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="./start/">Quickstart</a><a href="./docs/">Docs</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="./start/">Install</a><a href="./play/">Play</a><a href="./settings/">Settings & CLI</a><a href="./make/">Make a game</a><a href="./api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
 <section class="hero wrap">
   <div class="hero-copy">
-    <h1>A Goose arcade <em>in your terminal.</em></h1>
-    <p class="lede">Play six games from the built-in Library, then use the Termcade toolkit to make your own.</p>
-    <div class="actions"><a class="button primary" href="./start/">Get started</a><a class="button secondary" href="./docs/">Read the docs</a></div>
+    <h1>A pixel arcade <em>in your terminal.</em></h1>
+    <p class="lede">Seven games drawn in half blocks, quadrants, sextants and Braille, with synthesized sound. Play them from the Library, then build your own on the same engine.</p>
+    <div class="actions">
+      <a class="button primary" href="./start/">Install Termcade</a>
+      <a class="button secondary" href="./play/">Play the games</a>
+      <a class="button secondary" href="./make/">Make a game</a>
+    </div>
   </div>
-  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>termcade</code></figcaption><pre><code>┌ Termcade ───────────────────────────┐
-│Library                              │
-│                                     │
-│› Paddle Rally                       │
-│  Downstack                          │
-│  Coil Run                           │
-│  Brick Circuit                      │
-│  Drift Field                        │
-│  Signal Siege                       │
-│                                     │
-│Paddle duel against the CPU          │
-│                                     │
-│↑ ↓ Select   Enter Play   Q Quit     │
-└─────────────────────────────────────┘</code></pre></figure>
+  <div role="group" aria-label="Termcade previews">
+    <div class="showcase">
+      <figure id="show-library" class="showcase-panel">
+        <img src="./assets/library.webp" width="1010" height="666" alt="The Library with Downstack selected: the game list, an animated preview, controls and best scores under the TERMCADE logo">
+      </figure>
+      <figure id="show-downstack" class="showcase-panel" hidden>
+        <img src="./assets/downstack.webp" width="1010" height="666" alt="Downstack in Sprint mode, with hold, next queue, score and a line clear" loading="lazy">
+      </figure>
+      <figure id="show-glyphstorm" class="showcase-panel" hidden>
+        <img src="./assets/glyphstorm.webp" width="1010" height="666" alt="Glyphstorm: a word-carrying invader above the player&#x27;s base while a typed word is locked" loading="lazy">
+      </figure>
+      <figure id="show-hollowrun" class="showcase-panel" hidden>
+        <img src="./assets/hollowrun.webp" width="1010" height="666" alt="Hollowrun: a small ship in a teal cave with gems, a hull meter and a fuel bar" loading="lazy">
+      </figure>
+      <figure id="show-cinderwake" class="showcase-panel" hidden>
+        <img src="./assets/cinderwake.webp" width="1010" height="666" alt="Cinderwake: the player&#x27;s ember with a halo of blades fighting a swarm of crimson enemies" loading="lazy">
+      </figure>
+      <figure id="show-wardline" class="showcase-panel" hidden>
+        <img src="./assets/wardline.webp" width="1010" height="666" alt="Wardline: a tower defense field with a Colossus boss banner and the tower panel at the right" loading="lazy">
+      </figure>
+      <figure id="show-gravwell" class="showcase-panel" hidden>
+        <img src="./assets/gravwell.webp" width="1010" height="666" alt="Gravwell: two ships fighting around a gravity well and drifting rocks, with a round score at the top" loading="lazy">
+      </figure>
+      <figure id="show-silt" class="showcase-panel" hidden>
+        <img src="./assets/silt.webp" width="1010" height="666" alt="Silt: the Magma Moat puzzle with water piling above stone and a lava pool" loading="lazy">
+      </figure>
+    </div>
+    <div class="showcase-controls" role="group" aria-label="Select a screenshot" aria-describedby="showcase-playback" hidden>
+      <button type="button" aria-label="Library" title="Library" aria-pressed="true" aria-controls="show-library"></button>
+      <button type="button" aria-label="Downstack" title="Downstack" aria-pressed="false" aria-controls="show-downstack"></button>
+      <button type="button" aria-label="Glyphstorm" title="Glyphstorm" aria-pressed="false" aria-controls="show-glyphstorm"></button>
+      <button type="button" aria-label="Hollowrun" title="Hollowrun" aria-pressed="false" aria-controls="show-hollowrun"></button>
+      <button type="button" aria-label="Cinderwake" title="Cinderwake" aria-pressed="false" aria-controls="show-cinderwake"></button>
+      <button type="button" aria-label="Wardline" title="Wardline" aria-pressed="false" aria-controls="show-wardline"></button>
+      <button type="button" aria-label="Gravwell" title="Gravwell" aria-pressed="false" aria-controls="show-gravwell"></button>
+      <button type="button" aria-label="Silt" title="Silt" aria-pressed="false" aria-controls="show-silt"></button>
+    </div>
+    <p class="visually-hidden" id="showcase-playback">Selecting a screenshot stops automatic rotation.</p>
+  </div>
+</section>
+<section class="wrap band">
+  <h2 id="install-line">One line to install</h2>
+  <p>The installer checks the release checksum and puts <code>termcade</code> in <code>~/.local/bin</code>. It runs on Linux and macOS; Windows has a ZIP. See <a href="./start/">Install</a> for every option.</p>
+  <div class="listing"><div class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -fsSL https://termca.de/install | sh</code><button type="button" class="copy" data-copy aria-label="Copy install command" title="Copy" hidden></button></div></div>
+</section>
+<section class="wrap band">
+  <h2 id="games">Seven games</h2>
+  <p>Every game runs in the Library with the same controls: arrows or WASD, Space for the main action, Esc to pause. Each has a page of rules, controls, modes and saves in the <a href="./play/">play guide</a>.</p>
+  <div class="cards">
+    <a class="card" href="./play/#downstack"><img src="./assets/downstack.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Downstack</strong><span class="card-genre">Falling blocks</span><span>Stack, clear and chase combos in Marathon, or race 40 lines in Sprint.</span></span></a>
+    <a class="card" href="./play/#glyphstorm"><img src="./assets/glyphstorm.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Glyphstorm</strong><span class="card-genre">Typing defense</span><span>Type the words falling on your base before they land. Streaks, shields, bosses.</span></span></a>
+    <a class="card" href="./play/#hollowrun"><img src="./assets/hollowrun.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Hollowrun</strong><span class="card-genre">Cave flyer</span><span>Hop through endless caves, graze the rock for multipliers and race the Daily ghost.</span></span></a>
+    <a class="card" href="./play/#cinderwake"><img src="./assets/cinderwake.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Cinderwake</strong><span class="card-genre">Swarm survival</span><span>Kite a swarm, evolve your weapons and bring down the Hollow Crown in ten minutes.</span></span></a>
+    <a class="card" href="./play/#wardline"><img src="./assets/wardline.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Wardline</strong><span class="card-genre">Tower defense</span><span>Build towers on an open field: they are the maze. Keyboard or mouse.</span></span></a>
+    <a class="card" href="./play/#gravwell"><img src="./assets/gravwell.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Gravwell</strong><span class="card-genre">Space duel</span><span>Two pilots, one keyboard, one hungry well. Bend shots around it, or beat the CPU.</span></span></a>
+    <a class="card" href="./play/#silt"><img src="./assets/silt.webp" width="1010" height="666" alt="" loading="lazy"><span class="card-body"><strong>Silt</strong><span class="card-genre">Falling-sand puzzles</span><span>Every pixel is a material. Pour sand, water, oil, fire, acid and lava through twelve puzzles.</span></span></a>
+  </div>
+</section>
+<section class="wrap band">
+  <h2 id="inside">What is inside</h2>
+  <div class="features">
+    <div><h3>Pixel engine</h3><p>Up to four layers per game, each drawn as half blocks, quadrants, sextants, octants or Braille. Fixed 60 Hz or turn-based timing, deterministic from a seed.</p></div>
+    <div><h3>Input that works everywhere</h3><p>Held keys, tap-or-hold auto-repeat, typed text, mouse pointer and raw keys behave the same with or without key-release reporting.</p></div>
+    <div><h3>Synthesized sound</h3><p>Short cues generated by Riffle for the Library, the splash and every game. Off, Low, Medium or High, and F2 mutes at once. No audio files.</p></div>
+    <div><h3>A toolkit for your own games</h3><p><code>termcade dev new</code> scaffolds a playable game. <code>dev play</code> runs it, <code>dev check</code> replays it headlessly, and the engine API is documented in full.</p></div>
+  </div>
+  <div class="actions"><a class="button secondary" href="./settings/">Settings and command line</a><a class="button secondary" href="./api/">Engine API reference</a></div>
 </section>
 
   </main>
