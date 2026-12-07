@@ -145,9 +145,9 @@ fn check_movement() {
 fn check_inferred_input() {
     // Key presses only, ticks at 60 Hz: a press, the system's repeat delay, then repeats.
     var keys = loon_terminal::KeyTracker { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
-    var app = termcade::new_arcade<Game>(info(), 3, false, loon::TerminalSize { 80, 24 }, keys, surface, scratch, create);
+    var app = termcade::new_arcade<Game>(info(), 3, false, termcade::TerminalSize { 80, 24 }, keys, surface, scratch, create);
     app.game.run.god = true;
     var now: i64 = 1000000000;
     app.previous_ns = now;
@@ -625,16 +625,16 @@ fn check_rendering() {
     g.run.lv[U_HALO] = 2;
     for _ in 300 { step(g, termcade::Input { .. }); }
     for scale: i32 in 1..3 {
-        var surface = loon::Surface { .. };
+        var surface = termcade::Surface { .. };
         var scratch = termcade::Scratch { .. };
-        assert(loon::surface_resize(surface, VIEW_W * scale, VIEW_H * scale));
+        assert(termcade::surface_resize(surface, VIEW_W * scale, VIEW_H * scale));
         var c = termcade::Canvas { surface, scratch, scale, VIEW_W, VIEW_H, 1000, .. };
         draw(g, c);
         // The player is the brightest thing under the camera center, clear of the HUD strips.
         let cam = cam_for(g, c);
         let x = screen_x(cam, g.run.px);
         let y = screen_y(cam, g.run.py);
-        let pixel, ok = loon::surface_get(surface, x, y);
+        let pixel, ok = termcade::surface_get(surface, x, y);
         assert(ok && pixel.red > 100 && pixel.green > 180 && pixel.blue > 180);
         assert(scratch.labels.len > 4);
         scratch.labels.clear();
@@ -642,9 +642,9 @@ fn check_rendering() {
     }
     // The preview, level-up cards and result screens draw at both scales without error.
     for scale: i32 in 1..3 {
-        var surface = loon::Surface { .. };
+        var surface = termcade::Surface { .. };
         var scratch = termcade::Scratch { .. };
-        assert(loon::surface_resize(surface, 40 * scale, 24 * scale));
+        assert(termcade::surface_resize(surface, 40 * scale, 24 * scale));
         var c = termcade::Canvas { surface, scratch, scale, 40, 24, 2500, .. };
         preview(c, 2500);
         preview(c, 3800);
@@ -658,9 +658,9 @@ fn check_rendering() {
     spawn_foe(dead, GNAT, dead.run.px, dead.run.py);
     idle(dead, 90);
     for which in 2 {
-        var surface = loon::Surface { .. };
+        var surface = termcade::Surface { .. };
         var scratch = termcade::Scratch { .. };
-        assert(loon::surface_resize(surface, VIEW_W * 2, VIEW_H * 2));
+        assert(termcade::surface_resize(surface, VIEW_W * 2, VIEW_H * 2));
         var c = termcade::Canvas { surface, scratch, 2, VIEW_W, VIEW_H, 3000, .. };
         if which == 0 { draw(pick, c); } else { draw(dead, c); }
     }
@@ -671,7 +671,7 @@ fn check_info() {
     let i = info();
     assert(termcade::valid(i) && i.id == "cinderwake");
     // 80 columns by 24 rows is enough for 1x and 160 by 48 gives 2x.
-    assert(termcade::fits(i, loon::TerminalSize { 80, 24 }));
+    assert(termcade::fits(i, termcade::TerminalSize { 80, 24 }));
     assert(termcade::pick_scale(i.width, i.height, 80, 22) == 1 && termcade::pick_scale(i.width, i.height, 160, 46) == 2);
 }
 

@@ -4,7 +4,6 @@ import .sim;
 import .levels;
 import .game;
 import termcade;
-import loon;
 import std;
 import math;
 
@@ -13,15 +12,15 @@ let COLORS: u32[20] = [0x0c1024, 0x1d2238, 0x6d7482, 0xe0c068, 0x2f7de1, 0x4b352
     0x3fae4a, 0x9dff3a, 0xd9480f, 0xbfe9ff, 0x8b6b3a, 0x4b5568, 0x1a1a22, 0x3a8f3a, 0x9fe0dc, 0x8f8f98];
 let SPREAD: i32[20] = [0, 12, 30, 34, 12, 14, 0, 0, 0, 26, 34, 34, 0, 16, 24, 8, 0, 20, 10, 28];
 
-inline fn px(r: i32, g: i32, b: i32) -> loon::Pixel {
-    return loon::Pixel { clamp(r, 0, 255) as u8, clamp(g, 0, 255) as u8, clamp(b, 0, 255) as u8, 255 };
+inline fn px(r: i32, g: i32, b: i32) -> termcade::Pixel {
+    return termcade::Pixel { clamp(r, 0, 255) as u8, clamp(g, 0, 255) as u8, clamp(b, 0, 255) as u8, 255 };
 }
 
-fn hex_px(hex: u32, shift: i32) -> loon::Pixel {
+fn hex_px(hex: u32, shift: i32) -> termcade::Pixel {
     return px(((hex >> 16) & 255) as i32 + shift, ((hex >> 8) & 255) as i32 + shift, (hex & 255) as i32 + shift);
 }
 
-fn mix_px(a: loon::Pixel, hex: u32, t: i32) -> loon::Pixel {
+fn mix_px(a: termcade::Pixel, hex: u32, t: i32) -> termcade::Pixel {
     return px((a.red * (256 - t) + ((hex >> 16) & 255) as i32 * t) / 256,
         (a.green * (256 - t) + ((hex >> 8) & 255) as i32 * t) / 256,
         (a.blue * (256 - t) + (hex & 255) as i32 * t) / 256);
@@ -35,7 +34,7 @@ inline fn hash3(x: i32, y: i32, t: i32) -> u32 {
 
 // The colour of one cell. `t` is the animation frame; the shimmer is a function of the cell, the
 // material and `t`, so a still pool glints in place without any extra state.
-fn shade(s: Sim&, x: i32, y: i32, c: u32, t: i32, bg: loon::Pixel) -> loon::Pixel {
+fn shade(s: Sim&, x: i32, y: i32, c: u32, t: i32, bg: termcade::Pixel) -> termcade::Pixel {
     let m = mat_of(c);
     if m == AIR { return bg; }
     let tint = tint_of(c);
@@ -89,12 +88,12 @@ fn shade(s: Sim&, x: i32, y: i32, c: u32, t: i32, bg: loon::Pixel) -> loon::Pixe
 // The colour a spout shows for what it emits.
 fn aux_color(emits: i32) -> i32 { return if emits > 0 && emits < MATERIALS { emits } else { WATER }; }
 
-fn background(y: i32, h: i32) -> loon::Pixel {
+fn background(y: i32, h: i32) -> termcade::Pixel {
     let t = y * 256 / max(1, h - 1);
     return px(10 + t * 10 / 256, 14 + t * 12 / 256, 34 + t * 22 / 256);
 }
 
-fn shade_world(s: Sim&, surface: loon::Surface&, t: i32) {
+fn shade_world(s: Sim&, surface: termcade::Surface&, t: i32) {
     let w = min(s.w, surface.width);
     let h = min(s.h, surface.height);
     for y in h {
@@ -108,13 +107,13 @@ fn shade_world(s: Sim&, surface: loon::Surface&, t: i32) {
 }
 
 // Blend a colour over a pixel of the surface.
-fn tint(surface: loon::Surface&, x: i32, y: i32, hex: u32, alpha: i32) {
+fn tint(surface: termcade::Surface&, x: i32, y: i32, hex: u32, alpha: i32) {
     if x < 0 || y < 0 || x >= surface.width || y >= surface.height { return; }
     let i = (y * surface.width + x) as i64;
     surface.pixels[i] = mix_px(surface.pixels[i], hex, alpha);
 }
 
-fn dashed(surface: loon::Surface&, r: loon::Rect, hex: u32, alpha: i32, t: i32) {
+fn dashed(surface: termcade::Surface&, r: termcade::Rect, hex: u32, alpha: i32, t: i32) {
     let shift = t / 7;
     for x in r.width {
         if ((x + shift) / 3) % 2 == 0 {
@@ -137,7 +136,7 @@ fn goal_color(c: Cond) -> u32 {
     return 0x6dffb0;
 }
 
-fn draw_goals(g: Game&, surface: loon::Surface&) {
+fn draw_goals(g: Game&, surface: termcade::Surface&) {
     let pulse = 120 + ((g.frame / 4) % 16) * 6;
     for i in g.lvl.nc {
         let c = g.lvl.conds[i];
@@ -147,14 +146,14 @@ fn draw_goals(g: Game&, surface: loon::Surface&) {
         if c.op == COUNT_MIN_AREA {
             // The line to fill to: a bright dashed top edge over a faint wash.
             for y in r.height { for x in r.width { if mat_at(g.sim, r.x + x, r.y + y) == AIR { tint(surface, r.x + x, r.y + y, 0x7ce8ff, 14); } } }
-            dashed(surface, loon::Rect { r.x, r.y, r.width, 1 }, 0xffffff, pulse, g.frame);
+            dashed(surface, termcade::Rect { r.x, r.y, r.width, 1 }, 0xffffff, pulse, g.frame);
         } else {
             dashed(surface, r, goal_color(c), pulse / 2, g.frame);
         }
     }
 }
 
-fn draw_cursor(g: Game&, surface: loon::Surface&) {
+fn draw_cursor(g: Game&, surface: termcade::Surface&) {
     let cx = g.cx / 256;
     let cy = g.cy / 256;
     let r = radius_cells(g);
@@ -181,7 +180,7 @@ fn draw_cursor(g: Game&, surface: loon::Surface&) {
 
 // ---- text helpers ----
 
-fn lc(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn lc(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 fn fit(text: const u8[:], n: i32) -> const u8[:] { return text[..min(text.len, max(0, n))]; }
 
@@ -221,7 +220,7 @@ fn hud_challenge(g: Game&, hud: termcade::Canvas&, y: i32) {
     let l = g.lvl;
     termcade::label(hud, 1, y, str(g.level + 1, "  ", l.name), lc(0xffd166, true));
     let right: u8[>..] = str("TIME ", clock(secs(g)), "  ", star_text(3 - (if secs(g) > l.par_time { 1 } else { 0 }) - (if g.used * 100 / max(1, g.total) > l.par_mat { 1 } else { 0 })));
-    termcade::label(hud, w - loon::text_width(right) as i32 - 1, y, right, lc(0xdde3f5, true));
+    termcade::label(hud, w - termcade::text_width(right) as i32 - 1, y, right, lc(0xdde3f5, true));
     termcade::label(hud, 1, y + 2, fit(l.hint, w - 2), lc(0x8a93b8));
     // Material chips with what is left of each budget.
     var x: i32 = 1;
@@ -229,25 +228,25 @@ fn hud_challenge(g: Game&, hud: termcade::Canvas&, y: i32) {
         let m = l.mats[i];
         let total = max(1, cells_for(g.map, l.units[i]));
         let text = str(i + 1, " ", name_of(m), " ", g.left[m] * 100 / total, "%");
-        let cw = loon::text_width(text) as i32 + 2;
+        let cw = termcade::text_width(text) as i32 + 2;
         chip(hud, x, y + 4, cw, m, text, i == g.sel);
         x += cw + 1;
     }
     // Goal progress bar and brush size.
     termcade::label(hud, 1, y + 6, "GOAL", lc(0x7ce8ff, true));
     let bar = clamp(w / 3, 16, 40);
-    termcade::fill_rect(hud, 6, y + 6, bar, 2, loon::pixel(0x1c2140));
-    termcade::fill_rect(hud, 6, y + 6, bar * g.progress / 100, 2, loon::pixel(if g.ok_ticks > 0 { 0x6dffb0 } else { 0x7ce8ff }));
+    termcade::fill_rect(hud, 6, y + 6, bar, 2, termcade::pixel(0x1c2140));
+    termcade::fill_rect(hud, 6, y + 6, bar * g.progress / 100, 2, termcade::pixel(if g.ok_ticks > 0 { 0x6dffb0 } else { 0x7ce8ff }));
     termcade::label(hud, 7 + bar, y + 6, str(g.progress, "%"), lc(0xdde3f5));
     let size = str("BRUSH ", BRUSHES[g.brush] * 2);
-    termcade::label(hud, w - loon::text_width(size) as i32 - 1, y + 6, size, lc(0x8a93b8));
+    termcade::label(hud, w - termcade::text_width(size) as i32 - 1, y + 6, size, lc(0x8a93b8));
 }
 
 fn hud_sandbox(g: Game&, hud: termcade::Canvas&, y: i32) {
     let w = hud.width;
     termcade::label(hud, 1, y, "SANDBOX", lc(0xffd166, true));
     let pos = str(if g.paused { "PAUSED  " } else { "" }, "grid ", g.sim.w, "x", g.sim.h, "  awake ", g.sim.awake);
-    termcade::label(hud, w - loon::text_width(pos) as i32 - 1, y, pos, lc(0x8a93b8));
+    termcade::label(hud, w - termcade::text_width(pos) as i32 - 1, y, pos, lc(0x8a93b8));
     termcade::label(hud, 1, y + 2, "Pour anything. [ ] or 1-0 pick  E spout kind  C clear  P pause  M menu", lc(0x8a93b8));
     // A window of chips around the chosen material.
     var first = g.sel;
@@ -262,19 +261,19 @@ fn hud_sandbox(g: Game&, hud: termcade::Canvas&, y: i32) {
         var text: u8[>..] = [];
         if i < 9 { text.append(str(i + 1, " ")); } else if i == 9 { text.append("0 "); }
         text.append(if m == SPOUT { str("Spout ", NAMES[EMITS[g.emit]]) } else { str(name_of(m)) });
-        let cw = loon::text_width(text) as i32 + 2;
+        let cw = termcade::text_width(text) as i32 + 2;
         if x + cw >= w { break; }
         chip(hud, x, y + 4, cw, m, text, i == g.sel);
         x += cw + 1;
     }
     let size = str("BRUSH ", BRUSHES[g.brush] * 2);
-    termcade::label(hud, w - loon::text_width(size) as i32 - 1, y + 6, size, lc(0x8a93b8));
+    termcade::label(hud, w - termcade::text_width(size) as i32 - 1, y + 6, size, lc(0x8a93b8));
 }
 
 fn draw_hud(g: Game&, hud: termcade::Canvas&) {
     let y = hud.height - HUD_ROWS * 2;
-    termcade::fill_rect(hud, 0, y, hud.width, HUD_ROWS * 2, loon::pixel(0x0b0e1c));
-    termcade::fill_rect(hud, 0, y, hud.width, 1, loon::pixel(0x2a3156));
+    termcade::fill_rect(hud, 0, y, hud.width, HUD_ROWS * 2, termcade::pixel(0x0b0e1c));
+    termcade::fill_rect(hud, 0, y, hud.width, 1, termcade::pixel(0x2a3156));
     if g.screen == Screen.Challenge { hud_challenge(g, hud, y); }
     else if g.screen == Screen.Sandbox { hud_sandbox(g, hud, y); }
     else {
@@ -284,9 +283,9 @@ fn draw_hud(g: Game&, hud: termcade::Canvas&) {
     }
     if g.toast != T_NONE && g.toast != T_CLEARED && g.toast_t > 0 {
         let text = toast_text(g.toast);
-        let tw = loon::text_width(text) as i32;
+        let tw = termcade::text_width(text) as i32;
         let x = (hud.width - tw) / 2;
-        termcade::fill_rect(hud, x - 2, y - 4, tw + 4, 2, loon::pixel(0x2a1a2a));
+        termcade::fill_rect(hud, x - 2, y - 4, tw + 4, 2, termcade::pixel(0x2a1a2a));
         termcade::label(hud, x, y - 4, text, lc(0xffd166, true));
     }
 }
@@ -309,8 +308,8 @@ fn draw_title(g: Game&, world: termcade::Canvas&) {
     for i: i32 in 4 {
         let lx = cx - logo_w / 2 + i * 4 * size;
         let one = [letters[i]];
-        termcade::text_px(world, lx + size, top + size, one[..], loon::pixel(0x05060c), size);
-        termcade::text_px(world, lx, top, one[..], loon::pixel(tints[i]), size);
+        termcade::text_px(world, lx + size, top + size, one[..], termcade::pixel(0x05060c), size);
+        termcade::text_px(world, lx, top, one[..], termcade::pixel(tints[i]), size);
     }
     termcade::label_centered(world, cx, top + size * 5 + 2, "Everything is a pixel of something", lc(0xdde3f5));
     let y = top + size * 5 + 6;
@@ -347,9 +346,9 @@ fn draw_levels(g: Game&, world: termcade::Canvas&) {
         let chosen = i == g.pick;
         let lv = level(i);
         let accent: u32 = if g.stars[i] > 0 { 0xffd166 } else if open { 0x7ce8ff } else { 0x4a5399 };
-        termcade::fill_rect(world, x - 1, y - 1, cw + 2, ch + 2, loon::pixel(if chosen { 0xffffff } else { 0x2a3156 }));
-        termcade::fill_rect(world, x, y, cw, ch, loon::pixel(if chosen { 0x161a40 } else { 0x0b0e24 }));
-        termcade::fill_rect(world, x, y, cw, 1, loon::pixel(accent));
+        termcade::fill_rect(world, x - 1, y - 1, cw + 2, ch + 2, termcade::pixel(if chosen { 0xffffff } else { 0x2a3156 }));
+        termcade::fill_rect(world, x, y, cw, ch, termcade::pixel(if chosen { 0x161a40 } else { 0x0b0e24 }));
+        termcade::fill_rect(world, x, y, cw, 1, termcade::pixel(accent));
         termcade::label(world, x + 1, y + 2, str(if i < 9 { "0" } else { "" }, i + 1), lc(accent, true));
         termcade::label(world, x + 1, y + 4, fit(lv.name, cw - 2), lc(if open { 0xdde3f5 } else { 0x5a6290 }, chosen));
         if open { termcade::label(world, x + 1, y + 6, star_text(g.stars[i]), lc(if g.stars[i] > 0 { 0xffd166 } else { 0x4a5399 })); }
@@ -363,8 +362,8 @@ fn panel(world: termcade::Canvas&, w: i32, h: i32, accent: u32) -> i32, i32 {
     let area_h = world.height - HUD_ROWS * 2;
     let x = (world.width - w) / 2;
     let y = max(1, (area_h - h) / 2);
-    termcade::fill_rect(world, x - 1, y - 1, w + 2, h + 2, loon::pixel(accent));
-    termcade::fill_rect(world, x, y, w, h, loon::pixel(0x0b0e26));
+    termcade::fill_rect(world, x - 1, y - 1, w + 2, h + 2, termcade::pixel(accent));
+    termcade::fill_rect(world, x, y, w, h, termcade::pixel(0x0b0e26));
     return x, y;
 }
 
@@ -380,7 +379,7 @@ fn draw_outcome(g: Game&, world: termcade::Canvas&) {
     let px_x, px_y = panel(world, w, h, accent);
     let cx = px_x + w / 2;
     if won {
-        termcade::text_px_centered(world, cx, px_y + 2, "CLEARED", loon::pixel(0xffd166), u);
+        termcade::text_px_centered(world, cx, px_y + 2, "CLEARED", termcade::pixel(0xffd166), u);
         let shown = clamp((t * 6.0) as! i32 - 1, 0, 3);
         var row: u8[>..] = [];
         for i in 3 { row.append(if i < min(shown, g.won_stars) { "★ " } else { "☆ " }); }
@@ -393,7 +392,7 @@ fn draw_outcome(g: Game&, world: termcade::Canvas&) {
         termcade::label_centered(world, cx, px_y + 15 * u, if g.level + 1 < LEVELS { "Enter next   R retry   M levels" } else { "Enter levels   R retry   M levels" },
             lc(0xffffff, true));
     } else {
-        termcade::text_px_centered(world, cx, px_y + 2, "FAILED", loon::pixel(0xff5c7a), u);
+        termcade::text_px_centered(world, cx, px_y + 2, "FAILED", termcade::pixel(0xff5c7a), u);
         let reason: const u8[:] = if g.why == L_BUD { "A bud was destroyed." }
             else if g.why == L_LOST { "Something you needed burned or dissolved." }
             else { "Out of material, and nothing is changing." };

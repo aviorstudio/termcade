@@ -3,7 +3,6 @@ namespace hollowrun;
 import .world;
 import .sim;
 import termcade;
-import loon;
 import math;
 import std;
 
@@ -36,11 +35,11 @@ fn view_for(c: termcade::Canvas&, top: i64, cam_y: i64, ship_y: i64) -> View {
 
 fn screen_y(v: const View&, wy: i64) -> i64 { return v.top * U + v.off + wy - v.shift; }
 
-fn pal(b: const Blend&, field: i64) -> loon::Pixel {
+fn pal(b: const Blend&, field: i64) -> termcade::Pixel {
     return termcade::mix(termcade::rgb(palettes[b.a][field]), termcade::rgb(palettes[b.b][field]), b.t as i32);
 }
 
-fn lit(p: loon::Pixel, alpha: i64) -> loon::Pixel {
+fn lit(p: termcade::Pixel, alpha: i64) -> termcade::Pixel {
     var q = p;
     q.alpha = clamp(alpha, 0, 255) as u8;
     return q;
@@ -67,12 +66,12 @@ fn runs_of(a0: i64, a1: i64) -> Runs {
 
 // Fractional rectangle in world units (x already relative to the camera), clipped to the view,
 // with every edge blended by its pixel coverage.
-fn frect(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: loon::Pixel) {
+fn frect(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: termcade::Pixel) {
     frect_screen(c, v, x0, screen_y(v, y0), x1, screen_y(v, y1), p);
 }
 
 // The same with screen coordinates (device pixels in 1/U), for shapes laid out on the screen.
-fn frect_screen(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: loon::Pixel) {
+fn frect_screen(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64, y1: i64, p: termcade::Pixel) {
     let ax0 = max(x0, 0);
     let ax1 = min(x1, v.w * U);
     let ay0 = max(y0, v.top * U);
@@ -91,7 +90,7 @@ fn frect_screen(c: termcade::Canvas&, v: const View&, x0: i64, y0: i64, x1: i64,
 }
 
 // A one device pixel wide vertical span between world y values, edges blended.
-fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, wy0: i64, wy1: i64, p: loon::Pixel) {
+fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, wy0: i64, wy1: i64, p: termcade::Pixel) {
     // The canvas origin (shake, or the Library card) shifts every column.
     let col = (dcol + c.dx) as i32;
     let b0 = max(screen_y(v, wy0), v.top * U) + c.dy * U;
@@ -110,7 +109,7 @@ fn vspan(c: termcade::Canvas&, v: const View&, dcol: i64, wy0: i64, wy1: i64, p:
 }
 
 // Filled disc with blended edges, built from device row slices. Centre and radius are world units.
-fn disc(c: termcade::Canvas&, v: const View&, cx: i64, cy: i64, r: i64, p: loon::Pixel) {
+fn disc(c: termcade::Canvas&, v: const View&, cx: i64, cy: i64, r: i64, p: termcade::Pixel) {
     let sy = screen_y(v, cy);
     let first = (sy - r) / U;
     let last = (sy + r) / U + 1;

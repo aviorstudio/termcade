@@ -2,7 +2,6 @@ namespace cinderwake;
 
 import .model;
 import termcade;
-import loon;
 import math;
 import std;
 

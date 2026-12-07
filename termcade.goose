@@ -2,6 +2,7 @@ namespace termcade;
 
 import .src.arcade;
 import .src.canvas;
+import .src.draw;
 import .src.font;
 import .src.fx;
 import .src.game;

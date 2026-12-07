@@ -6,7 +6,6 @@ import .waves;
 import .ui;
 import .commands;
 import termcade;
-import loon;
 import emden;
 import math;
 import std;
@@ -15,13 +14,13 @@ import std;
 // terminal up to 5 on a big one), so every coordinate below is a fraction of a tile and bigger
 // terminals add detail (barrels, pips, health bars, a wider panel) instead of just bigger pixels.
 
-fn pix(hex: u32) -> loon::Pixel { return termcade::rgb(hex); }
-fn pixa(hex: u32, alpha: i32) -> loon::Pixel { return termcade::rgba(hex, clamp(alpha, 0, 255) as u8); }
+fn pix(hex: u32) -> termcade::Pixel { return termcade::rgb(hex); }
+fn pixa(hex: u32, alpha: i32) -> termcade::Pixel { return termcade::rgba(hex, clamp(alpha, 0, 255) as u8); }
 fn lerp_color(a: u32, b: u32, t: i32) -> u32 {
     let m = termcade::mix(pix(a), pix(b), t);
     return ((m.red as u32) << 16) | ((m.green as u32) << 8) | m.blue as u32;
 }
-fn style(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn style(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 // Logical pixel of a world coordinate.
 fn sx(l: Layout, u: i32) -> f64 { return u * l.t / 256.0; }
@@ -349,12 +348,12 @@ fn banner(g: const Game&, c: termcade::Canvas&, l: Layout) {
 
 // ---- Panel and strip (text on the HUD layer) ----
 
-fn at_row(c: termcade::Canvas&, l: Layout, row: i32, text: const u8[:], st: loon::Style, indent: i32 = 1) {
+fn at_row(c: termcade::Canvas&, l: Layout, row: i32, text: const u8[:], st: termcade::Style, indent: i32 = 1) {
     termcade::label(c, l.px + indent, row * 2, text, st);
 }
 
-fn at_row_right(c: termcade::Canvas&, l: Layout, row: i32, text: const u8[:], st: loon::Style) {
-    let columns = loon::text_width(text) as i32;
+fn at_row_right(c: termcade::Canvas&, l: Layout, row: i32, text: const u8[:], st: termcade::Style) {
+    let columns = termcade::text_width(text) as i32;
     termcade::label(c, l.px + l.pw - 1 - (columns + c.scale - 1) / c.scale, row * 2, text, st);
 }
 

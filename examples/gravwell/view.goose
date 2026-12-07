@@ -4,7 +4,6 @@ import .model;
 import .sim;
 import .ai;
 import termcade;
-import loon;
 import std;
 import math;
 
@@ -26,15 +25,15 @@ fn view_for(c: termcade::Canvas&, ms: i64) -> View {
 fn vx(v: View, x: f64) -> f64 { return v.ox + x * v.s; }
 fn vy(v: View, y: f64) -> f64 { return v.oy + y * v.s; }
 
-fn px(hex: u32) -> loon::Pixel { return termcade::rgb(hex); }
+fn px(hex: u32) -> termcade::Pixel { return termcade::rgb(hex); }
 
 // A solid colour a fraction `t` (0 to 1) of the way from the space background to `hex`, for
 // layers that cannot blend.
-fn dim(hex: u32, t: f64) -> loon::Pixel {
+fn dim(hex: u32, t: f64) -> termcade::Pixel {
     return termcade::solid(termcade::mix(px(0x090b14), px(hex), clamp((t * 256.0) as! i32, 0, 256)));
 }
 
-fn tone(a: u32, b: u32, t: f64) -> loon::Pixel {
+fn tone(a: u32, b: u32, t: f64) -> termcade::Pixel {
     return termcade::solid(termcade::mix(px(a), px(b), clamp((t * 256.0) as! i32, 0, 256)));
 }
 
@@ -47,7 +46,7 @@ fn hash(n: i64) -> i64 {
 // ---- Primitives on any layer ----
 
 // A filled triangle through the layer's own device pixels, so it is as crisp as the layer allows.
-fn fill_tri(c: termcade::Canvas&, ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64, color: loon::Pixel) {
+fn fill_tri(c: termcade::Canvas&, ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64, color: termcade::Pixel) {
     let fx = (c.scale * c.px_w) as f64;
     let fy = (c.scale * c.px_h) / 2.0;
     let left = termcade::dev_xf(c, min(ax, min(bx, cx))) - 1;
@@ -62,13 +61,13 @@ fn fill_tri(c: termcade::Canvas&, ax: f64, ay: f64, bx: f64, by: f64, cx: f64, c
             let lx = (u + c.origin_x * c.px_w + 0.5) / fx - c.dx;
             let w0 = ((by - cy) * (lx - cx) + (cx - bx) * (ly - cy)) / d;
             let w1 = ((cy - ay) * (lx - cx) + (ax - cx) * (ly - cy)) / d;
-            if w0 >= 0.0 && w1 >= 0.0 && w0 + w1 <= 1.0 { loon::surface_draw(c.surface, u, v, color); }
+            if w0 >= 0.0 && w1 >= 0.0 && w0 + w1 <= 1.0 { termcade::surface_draw(c.surface, u, v, color); }
         }
     }
 }
 
 // Dots around a circle (for guides): `count` evenly spaced points, `phase` turns them.
-fn dotted_ring(c: termcade::Canvas&, cx: f64, cy: f64, r: f64, count: i32, phase: f64, color: loon::Pixel) {
+fn dotted_ring(c: termcade::Canvas&, cx: f64, cy: f64, r: f64, count: i32, phase: f64, color: termcade::Pixel) {
     for i: i32 in count {
         let a = phase + i * TAU / count;
         termcade::spark(c, cx + cos(a) * r, cy + sin(a) * r, color);
@@ -376,7 +375,7 @@ fn draw_world(g: const Game&, space: termcade::Canvas&, things: termcade::Canvas
 
 // ---- HUD ----
 
-fn label_style(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn label_style(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 fn pips(c: termcade::Canvas&, x: i32, y: i32, count: i32, total: i32, color: u32, dir: i32) {
     for i: i32 in total {
@@ -422,7 +421,7 @@ fn side_hud(g: const Game&, hud: termcade::Canvas&, i: i32) {
     if s.shield > 0 { extra.append(" SHIELD"); }
     if s.rapid > 0 { extra.append(" RAPID"); }
     let text: u8[>..] = str(status, extra);
-    let tw = loon::text_width(text) as i32;
+    let tw = termcade::text_width(text) as i32;
     termcade::label(hud, if right { w - 2 - tw } else { 2 }, 5 * hs + 3, text, label_style(color, true));
 }
 

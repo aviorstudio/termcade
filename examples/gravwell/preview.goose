@@ -5,7 +5,6 @@ import .sim;
 import .ai;
 import .view;
 import termcade;
-import loon;
 import std;
 import math;
 

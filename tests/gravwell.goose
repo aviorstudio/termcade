@@ -453,7 +453,7 @@ fn check_menu_and_flow() {
             r.champion = 0;
             r.winner = 0;
             var scratch = termcade::Scratch { .. };
-            var surface = loon::Surface { .. };
+            var surface = termcade::Surface { .. };
             var c = termcade::begin_canvas(info(), scratch, surface, 1, cols, rows, 1500, termcade::rgb(0x090b14));
             draw(g, c);
             scratch.labels.clear();
@@ -589,7 +589,7 @@ fn check_ai_vs_idle() {
 fn check_info() {
     let i = info();
     assert(termcade::valid(i) && i.id == "gravwell" && i.layer_count == 3);
-    assert(termcade::fits(i, loon::TerminalSize { 80, 24 }));
+    assert(termcade::fits(i, termcade::TerminalSize { 80, 24 }));
     assert(PICK_NAMES.len == 4 && ARENA_NAMES.len == ARENAS);
     // Input pack: the raw keys do not collide.
     var seen: u64 = 0;

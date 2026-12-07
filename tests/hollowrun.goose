@@ -823,9 +823,9 @@ fn check_bot_flights() {
     assert(flights == 18 && hits <= 3 && gems > 20);
 }
 
-fn paint(game: const Game&, width: i64, height: i64, ms: i64, surface: loon::Surface&, scratch: termcade::Scratch&) {
-    loon::surface_resize(surface, width as i32, height as i32);
-    loon::surface_clear(surface, termcade::rgb(0x090b14));
+fn paint(game: const Game&, width: i64, height: i64, ms: i64, surface: termcade::Surface&, scratch: termcade::Scratch&) {
+    termcade::surface_resize(surface, width as i32, height as i32);
+    termcade::surface_clear(surface, termcade::rgb(0x090b14));
     var canvas = termcade::Canvas { surface, scratch, 1, width as i32, height as i32, ms, .. };
     draw(game, canvas);
     scratch.labels.clear();
@@ -837,7 +837,7 @@ fn paint(game: const Game&, width: i64, height: i64, ms: i64, surface: loon::Sur
 fn check_viewport() {
     var plain = create(42, 1);
     var watched = create(42, 1);
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     var sizes = [80, 44, 160, 92, 240, 124, 120, 68, 320, 200];
     var p = Pilot { .. };

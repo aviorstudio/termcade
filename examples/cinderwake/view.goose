@@ -3,7 +3,6 @@ namespace cinderwake;
 import .model;
 import .game;
 import termcade;
-import loon;
 import emden;
 import math;
 import std;
@@ -49,7 +48,7 @@ fn span_y(cam: Cam, n: i32) -> i32 { return (n * cam.fy + 1) / 2; }
 // A w x h pixel part centered on a world position. A HalfBlock layer draws it as the square
 // it always was. A finer layer draws parts at least 3 across as ellipses (squares become
 // discs) and every part at FINE_SHRINK of the size, so sprites are rounder and smaller.
-fn blot(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, w: i32, h: i32, color: loon::Pixel) {
+fn blot(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, w: i32, h: i32, color: termcade::Pixel) {
     let x = screen_x(cam, wx);
     let y = screen_y(cam, wy);
     if !cam.fine {
@@ -69,7 +68,7 @@ fn blot(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, w: i32, h: i32, color:
         let fy = (v + 0.5 - (dh % 2) / 2.0) / ry;
         for u in -(dw / 2) - 1..dw / 2 + 2 {
             let fx = (u + 0.5 - (dw % 2) / 2.0) / rx;
-            if fx * fx + fy * fy <= 1.0 { loon::surface_draw(c.surface, x + u, y + v, color); }
+            if fx * fx + fy * fy <= 1.0 { termcade::surface_draw(c.surface, x + u, y + v, color); }
         }
     }
 }
@@ -82,7 +81,7 @@ fn on_screen(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, margin: i32) -> b
     return x > -mx && y > -my && x < c.surface.width + mx && y < c.surface.height + my;
 }
 
-fn circle(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, radius: i32, color: loon::Pixel) {
+fn circle(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, radius: i32, color: termcade::Pixel) {
     let cx = screen_x(cam, wx);
     let cy = screen_y(cam, wy);
     let rx = radius * cam.fx / FP;
@@ -94,17 +93,17 @@ fn circle(c: termcade::Canvas&, cam: Cam, wx: i32, wy: i32, radius: i32, color: 
         let a = k * 8;
         let x = cx + cos_a(a) * rx / 1024;
         let y = cy + sin_a(a) * ry / 1024;
-        loon::surface_line(c.surface, px, py, x, y, color);
+        termcade::surface_line(c.surface, px, py, x, y, color);
         px = x;
         py = y;
     }
 }
 
-fn pix(hex: u32) -> loon::Pixel { return termcade::rgb(hex); }
-fn pixa(hex: u32, alpha: i32) -> loon::Pixel { return termcade::rgba(hex, clamp(alpha, 0, 255) as u8); }
+fn pix(hex: u32) -> termcade::Pixel { return termcade::rgb(hex); }
+fn pixa(hex: u32, alpha: i32) -> termcade::Pixel { return termcade::rgba(hex, clamp(alpha, 0, 255) as u8); }
 
 // A translucent colour for the canvas `c`: on the transparent HUD layer it is solid or gone.
-fn pa(c: termcade::Canvas&, hex: u32, alpha: i32) -> loon::Pixel { return termcade::fade(c, pixa(hex, alpha)); }
+fn pa(c: termcade::Canvas&, hex: u32, alpha: i32) -> termcade::Pixel { return termcade::fade(c, pixa(hex, alpha)); }
 
 fn floor_layer(c: termcade::Canvas&, cam: Cam, ms: i64) {
     let sx = span_x(cam, 1);
@@ -222,7 +221,7 @@ fn draw_foe(c: termcade::Canvas&, cam: Cam, body: Body, foe: Foe, ms: i64) {
             if telegraph {
                 let ex = x + foe.aim_x * 24 * FP / 1024;
                 let ey = y + foe.aim_y * 24 * FP / 1024;
-                loon::surface_line(c.surface, screen_x(cam, x), screen_y(cam, y), screen_x(cam, ex), screen_y(cam, ey),
+                termcade::surface_line(c.surface, screen_x(cam, x), screen_y(cam, y), screen_x(cam, ex), screen_y(cam, ey),
                     pixa(0xff3050, if foe.timer > 12 { 90 } else { 200 }));
             }
             blot(c, cam, x, y, 5, 5, pixa(0x05060f, 120));
@@ -309,7 +308,7 @@ fn draw_bolts(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         if row.shot.kind != 0 || !on_screen(c, cam, row.body.x, row.body.y, 3) { continue; }
         let x = row.body.x;
         let y = row.body.y;
-        loon::surface_line(c.surface, screen_x(cam, x), screen_y(cam, y), screen_x(cam, x - row.body.vx / 2), screen_y(cam, y - row.body.vy / 2),
+        termcade::surface_line(c.surface, screen_x(cam, x), screen_y(cam, y), screen_x(cam, x - row.body.vx / 2), screen_y(cam, y - row.body.vy / 2),
             pixa(0xfff1a8, 140));
         blot(c, cam, x, y, 2, 2, pix(0xfff7d0));
     }
@@ -361,8 +360,8 @@ fn draw_effects(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         let y1 = screen_y(cam, z.y1);
         let mx = (x0 + x1) / 2 + ((z.ttl * 7 + i as i32 * 3) % 5 - 2) * cam.fx;
         let my = (y0 + y1) / 2 + ((z.ttl * 5 + i as i32) % 5 - 2) * cam.fy / 2;
-        loon::surface_line(c.surface, x0, y0, mx, my, pixa(0x8fd8ff, a));
-        loon::surface_line(c.surface, mx, my, x1, y1, pixa(0xffffff, a));
+        termcade::surface_line(c.surface, x0, y0, mx, my, pixa(0x8fd8ff, a));
+        termcade::surface_line(c.surface, mx, my, x1, y1, pixa(0xffffff, a));
     }
     for i in r.rings.len {
         let ring = r.rings[i];
@@ -379,7 +378,7 @@ fn floor_under(world: termcade::Canvas&, spark: termcade::Canvas&, x: i32, y: i3
     let cy = y / spark.px_h;
     for j in world.px_h {
         for i in world.px_w {
-            let p, found = loon::surface_get(world.surface, cx * world.px_w + i, cy * world.px_h + j);
+            let p, found = termcade::surface_get(world.surface, cx * world.px_w + i, cy * world.px_h + j);
             if found && max(p.red, max(p.green, p.blue)) > 110 { return false; }
         }
     }
@@ -418,7 +417,7 @@ fn draw_pops(g: const Game&, c: termcade::Canvas&, cam: Cam) {
         let fade = clamp(p.ttl * 14, 0, 255);
         let tw = termcade::text_width_px(text);
         // A transparent layer would draw the shadow as a solid block, so it goes without one.
-        let shadow = if c.backed { pixa(0x05060f, fade) } else { loon::Pixel { .. } };
+        let shadow = if c.backed { pixa(0x05060f, fade) } else { termcade::Pixel { .. } };
         let ink = termcade::fade(c, pixa(p.color, fade));
         for ch, at in text {
             let rows = termcade::font_rows[termcade::glyph_index(ch)];
@@ -457,11 +456,11 @@ fn vignette(c: termcade::Canvas&, r: const Run&) {
     }
 }
 
-fn label_style(hex: u32, bold: bool = false) -> loon::Style { return termcade::label_color(hex, bold); }
+fn label_style(hex: u32, bold: bool = false) -> termcade::Style { return termcade::label_color(hex, bold); }
 
 // Right aligned label whose right edge is at logical x.
-fn label_right(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], style: loon::Style) {
-    let columns = loon::text_width(text) as i32;
+fn label_right(c: termcade::Canvas&, x: i32, y: i32, text: const u8[:], style: termcade::Style) {
+    let columns = termcade::text_width(text) as i32;
     termcade::label(c, x - (columns + c.scale - 1) / c.scale, y, text, style);
 }
 

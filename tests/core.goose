@@ -119,14 +119,14 @@ fn check_input_codec() {
     assert(termcade::tracker_raw(tracker, false) == (termcade::raw_bit('w') | termcade::raw_bit('.')));
 }
 
-fn new_counter_arcade(keys: loon_terminal::KeyTracker&, surface: loon::Surface&, scratch: termcade::Scratch&) -> termcade::Arcade<Counter> {
+fn new_counter_arcade(keys: loon_terminal::KeyTracker&, surface: termcade::Surface&, scratch: termcade::Scratch&) -> termcade::Arcade<Counter> {
     let info = termcade::GameInfo { name: "Fixture", controls: "Right", width: 10, height: 6, timing: termcade::Timing.Fixed, id: "" };
     return termcade::Arcade<Counter> { info, Counter { .. }, 42, keys, surface, scratch, .. };
 }
 
 fn check_arcade_timing() {
     var keys = loon_terminal::KeyTracker { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     var app = new_counter_arcade(keys, surface, scratch);
     for wake in 125 { termcade::tick(app, (wake + 1) * 8000000, counter_step, counter_result); }
@@ -188,7 +188,7 @@ fn counter_reset(counter: Counter&, _seed: u64, _owner: u64) { counter = Counter
 
 fn check_turn_input() {
     var keys = loon_terminal::KeyTracker { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     let info = termcade::GameInfo { name: "Turns", controls: "", width: 10, height: 6, timing: termcade::Timing.Turn, id: "" };
     var app = termcade::Arcade<Counter> { info, Counter { .. }, 42, keys, surface, scratch, .. };
@@ -220,7 +220,7 @@ fn check_geometry() {
     let info = termcade::GameInfo { name: "Fit", controls: "", width: 70, height: 44, .. };
     let need = termcade::cells_needed(info);
     assert(need.width == 70 && need.height == 24);
-    assert(termcade::fits(info, loon::TerminalSize { 80, 24 }) && !termcade::fits(info, loon::TerminalSize { 69, 24 }));
+    assert(termcade::fits(info, termcade::TerminalSize { 80, 24 }) && !termcade::fits(info, termcade::TerminalSize { 69, 24 }));
     assert(termcade::pick_scale(70, 44, 80, 22) == 1);
     assert(termcade::pick_scale(70, 44, 140, 44) == 2);
     assert(termcade::pick_scale(70, 44, 140, 43) == 1);
@@ -761,7 +761,7 @@ fn check_inferred_terminal() {
 
     // Terminal level: a press, OS repeats from 500 ms every 33 ms, then silence.
     var keys = loon_terminal::KeyTracker { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
     var app = new_counter_arcade(keys, surface, scratch);
     app.keys.timeouts = termcade::held_timeouts();
@@ -802,7 +802,7 @@ fn check_inferred_terminal() {
 
 // ---- Pixel detail and layers ----
 
-fn mode_name(mode: loon::SurfaceMode) -> const u8[:] {
+fn mode_name(mode: termcade::SurfaceMode) -> const u8[:] {
     return match mode {
         FullBlock => "FullBlock",
         HalfBlock => "HalfBlock",
@@ -815,19 +815,19 @@ fn mode_name(mode: loon::SurfaceMode) -> const u8[:] {
 
 // Every setting against every requested mode: finer requests step down, nothing steps up.
 fn check_detail_modes() {
-    let modes = [loon::SurfaceMode.FullBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Sextant,
-        loon::SurfaceMode.Octant, loon::SurfaceMode.Braille];
+    let modes = [termcade::FULL_BLOCK, termcade::HALF_BLOCK, termcade::QUADRANT, termcade::SEXTANT,
+        termcade::OCTANT, termcade::BRAILLE];
     let settings = [termcade::Detail.Exact, termcade::Detail.Quadrant, termcade::Detail.Sextant, termcade::Detail.Octant];
     // expected[setting][mode]
     let expected = [
-        [loon::SurfaceMode.FullBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.HalfBlock,
-            loon::SurfaceMode.HalfBlock, loon::SurfaceMode.HalfBlock],
-        [loon::SurfaceMode.FullBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Quadrant,
-            loon::SurfaceMode.Quadrant, loon::SurfaceMode.Braille],
-        [loon::SurfaceMode.FullBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Sextant,
-            loon::SurfaceMode.Sextant, loon::SurfaceMode.Braille],
-        [loon::SurfaceMode.FullBlock, loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Sextant,
-            loon::SurfaceMode.Octant, loon::SurfaceMode.Braille],
+        [termcade::FULL_BLOCK, termcade::HALF_BLOCK, termcade::HALF_BLOCK, termcade::HALF_BLOCK,
+            termcade::HALF_BLOCK, termcade::HALF_BLOCK],
+        [termcade::FULL_BLOCK, termcade::HALF_BLOCK, termcade::QUADRANT, termcade::QUADRANT,
+            termcade::QUADRANT, termcade::BRAILLE],
+        [termcade::FULL_BLOCK, termcade::HALF_BLOCK, termcade::QUADRANT, termcade::SEXTANT,
+            termcade::SEXTANT, termcade::BRAILLE],
+        [termcade::FULL_BLOCK, termcade::HALF_BLOCK, termcade::QUADRANT, termcade::SEXTANT,
+            termcade::OCTANT, termcade::BRAILLE],
     ];
     for s in 4 {
         for m in 6 {
@@ -913,7 +913,7 @@ fn layer_info(count: i32, a: termcade::LayerSpec, b: termcade::LayerSpec = termc
 // Surfaces are sized by each layer's own mode over its own cell rectangle.
 fn check_layer_sizing() {
     var scratch = termcade::Scratch { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     // No declared layers: one HalfBlock layer over the whole area, drawn as before.
     let plain = termcade::GameInfo { name: "Plain", controls: "", width: 40, height: 20, .. };
     var c = termcade::begin_canvas(plain, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
@@ -923,20 +923,20 @@ fn check_layer_sizing() {
 
     // One layer per mode over the whole area: pixels per cell times cells.
     scratch.detail = termcade::Detail.Octant;
-    let specs = [loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Sextant];
+    let specs = [termcade::HALF_BLOCK, termcade::QUADRANT, termcade::SEXTANT];
     let width = [40, 80, 80];
     let height = [20, 20, 30];
     let info = layer_info(3, termcade::LayerSpec { mode: specs[0], .. }, termcade::LayerSpec { mode: specs[1], z: 1, .. },
         termcade::LayerSpec { mode: specs[2], z: 2, .. });
     var base = termcade::begin_canvas(info, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
-    assert(base.layers.count == 3 && base.mode == loon::SurfaceMode.HalfBlock);
+    assert(base.layers.count == 3 && base.mode == termcade::HALF_BLOCK);
     for i: i32 in 3 {
         let l = termcade::layer(base, i);
         assert(l.surface.width == width[i] && l.surface.height == height[i]);
         assert(l.mode == specs[i] && l.index == i);
         // Logical size is shared; the density is the layer's own.
         assert(l.width == 40 && l.height == 20);
-        let pw, ph = loon::surface_cell_size(specs[i]);
+        let pw, ph = termcade::surface_cell_size(specs[i]);
         assert(l.px_w == pw && l.px_h == ph);
     }
     // Only the bottom layer is opaque.
@@ -946,24 +946,24 @@ fn check_layer_sizing() {
     // The setting changes what a layer gets and its surface follows.
     scratch.detail = termcade::Detail.Exact;
     let exact = termcade::begin_canvas(info, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
-    for i: i32 in 3 { assert(termcade::layer(exact, i).mode == loon::SurfaceMode.HalfBlock && termcade::layer(exact, i).surface.height == 20); }
+    for i: i32 in 3 { assert(termcade::layer(exact, i).mode == termcade::HALF_BLOCK && termcade::layer(exact, i).surface.height == 20); }
     scratch.detail = termcade::Detail.Quadrant;
     let quad = termcade::begin_canvas(info, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
-    assert(termcade::layer(quad, 2).mode == loon::SurfaceMode.Quadrant && termcade::layer(quad, 2).surface.height == 20);
+    assert(termcade::layer(quad, 2).mode == termcade::QUADRANT && termcade::layer(quad, 2).surface.height == 20);
     // Auto follows what was detected.
     scratch.detail = termcade::Detail.Auto;
     scratch.auto_detail = termcade::Detail.Sextant;
     let auto = termcade::begin_canvas(info, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
-    assert(termcade::layer(auto, 2).mode == loon::SurfaceMode.Sextant && termcade::layer(auto, 2).px_h == 3);
+    assert(termcade::layer(auto, 2).mode == termcade::SEXTANT && termcade::layer(auto, 2).px_h == 3);
     scratch.auto_detail = termcade::Detail.Quadrant;
     let auto_q = termcade::begin_canvas(info, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
-    assert(termcade::layer(auto_q, 2).mode == loon::SurfaceMode.Quadrant);
+    assert(termcade::layer(auto_q, 2).mode == termcade::QUADRANT);
 
     // Sub-areas: positive and negative offsets, sizes counting to the far edge, clamped to the area.
     scratch.detail = termcade::Detail.Octant;
     let hud = layer_info(3, termcade::LayerSpec { .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Octant, x: 4, y: -3, w: 10, h: 0, z: 1, .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Braille, x: 30, y: 0, w: -2, h: 99, z: 2, .. });
+        termcade::LayerSpec { mode: termcade::OCTANT, x: 4, y: -3, w: 10, h: 0, z: 1, .. },
+        termcade::LayerSpec { mode: termcade::BRAILLE, x: 30, y: 0, w: -2, h: 99, z: 2, .. });
     let sub = termcade::begin_canvas(hud, scratch, surface, 1, 40, 20, 0, termcade::rgb(0x090b14));
     let strip = termcade::layer(sub, 1);
     // 10 rows of cells: a strip of the last 3 rows, 10 columns, 2x4 pixels per cell.
@@ -982,7 +982,7 @@ fn check_layer_sizing() {
     assert(bare.surface.width == c.surface.width && bare.px_w == 1 && bare.index == 0);
 }
 
-fn rgb_of(color: loon::Color) -> u32 {
+fn rgb_of(color: termcade::Color) -> u32 {
     return match color {
         Rgb v => (v.red as u32) * 65536 + (v.green as u32) * 256 + v.blue,
         _ => 0xffffffff,
@@ -993,14 +993,14 @@ fn rgb_of(color: loon::Color) -> u32 {
 // untouched while any opaque pixel replaces the whole cell.
 fn check_layer_compositing() {
     var scratch = termcade::Scratch { .. };
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     scratch.detail = termcade::Detail.Octant;
-    var frame = loon::Frame { .. };
-    assert(loon::begin(frame, 20, 10));
-    loon::fill(frame, frame.area, loon::Style { fg: loon::Color.Rgb { 255, 255, 255 }, bg: loon::Color.Rgb { 9, 11, 20 }, .. });
+    var frame = termcade::Frame { .. };
+    assert(termcade::frame_begin(frame, 20, 10));
+    loon::fill(frame, frame.area, termcade::Style { fg: termcade::color_rgb(255, 255, 255), bg: termcade::color_rgb(9, 11, 20), .. });
     // Declared in the opposite order to their z: layer 0 is the top one.
-    let info = layer_info(2, termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 5, .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Octant, z: 1, .. });
+    let info = layer_info(2, termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 5, .. },
+        termcade::LayerSpec { mode: termcade::OCTANT, z: 1, .. });
     var c = termcade::begin_canvas(info, scratch, surface, 1, 20, 20, 0, termcade::rgb(0x090b14));
     var top = termcade::layer(c, 0);
     var bottom = termcade::layer(c, 1);
@@ -1025,16 +1025,16 @@ fn check_layer_compositing() {
     assert(rgb_of(far.style.bg) == 0x090b14);
 
     // Equal z keeps declaration order: the second declared layer is drawn on top.
-    var same_surface = loon::Surface { .. };
-    let ties = layer_info(2, termcade::LayerSpec { mode: loon::SurfaceMode.Quadrant, z: 3, .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Octant, z: 3, .. });
+    var same_surface = termcade::Surface { .. };
+    let ties = layer_info(2, termcade::LayerSpec { mode: termcade::QUADRANT, z: 3, .. },
+        termcade::LayerSpec { mode: termcade::OCTANT, z: 3, .. });
     var t = termcade::begin_canvas(ties, scratch, same_surface, 1, 20, 20, 0, termcade::rgb(0x090b14));
     var first = termcade::layer(t, 0);
     var second = termcade::layer(t, 1);
     termcade::fill_rect(first, 0, 0, 2, 2, termcade::rgb(0x0000ff));
     termcade::fill_rect(second, 0, 0, 2, 2, termcade::rgb(0xffff00));
-    var tied = loon::Frame { .. };
-    assert(loon::begin(tied, 20, 10));
+    var tied = termcade::Frame { .. };
+    assert(termcade::frame_begin(tied, 20, 10));
     termcade::render_layers(tied, 0, 0, t);
     let top_cell, _ = loon::cell_at(tied, 0, 0);
     assert(rgb_of(top_cell.style.fg) == 0xffff00 || rgb_of(top_cell.style.bg) == 0xffff00);
@@ -1043,16 +1043,16 @@ fn check_layer_compositing() {
     // Layers that would be identical share one surface (so Exact looks like a single canvas) unless
     // another layer sits between them in z.
     scratch.detail = termcade::Detail.Exact;
-    let merged_info = layer_info(3, termcade::LayerSpec { mode: loon::SurfaceMode.Sextant, z: 0, .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Braille, z: 1, .. }, termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 2, .. });
+    let merged_info = layer_info(3, termcade::LayerSpec { mode: termcade::SEXTANT, z: 0, .. },
+        termcade::LayerSpec { mode: termcade::BRAILLE, z: 1, .. }, termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 2, .. });
     var m = termcade::begin_canvas(merged_info, scratch, same_surface, 1, 20, 20, 0, termcade::rgb(0x090b14));
     for i: i32 in 3 { assert(termcade::layer(m, i).surface.width == m.surface.width && m.layers.slots[i].target == 0); }
     var hud_layer = termcade::layer(m, 2);
     termcade::fill_rect(hud_layer, 1, 1, 1, 1, termcade::rgb(0xff00ff));
     assert(m.surface.pixels[(1 * 20 + 1) as i64].red == 255 && termcade::layer(m, 1).backed);
     scratch.detail = termcade::Detail.Octant;
-    let blocked = layer_info(3, termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 0, .. },
-        termcade::LayerSpec { mode: loon::SurfaceMode.Octant, z: 1, .. }, termcade::LayerSpec { mode: loon::SurfaceMode.HalfBlock, z: 2, .. });
+    let blocked = layer_info(3, termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 0, .. },
+        termcade::LayerSpec { mode: termcade::OCTANT, z: 1, .. }, termcade::LayerSpec { mode: termcade::HALF_BLOCK, z: 2, .. });
     let b = termcade::begin_canvas(blocked, scratch, same_surface, 1, 20, 20, 0, termcade::rgb(0x090b14));
     assert(b.layers.slots[0].target == 0 && b.layers.slots[1].target == 1 && b.layers.slots[2].target == 2);
 }
@@ -1060,13 +1060,13 @@ fn check_layer_compositing() {
 // The drawing helpers work on any layer: the same logical picture lands in the same place at
 // every density, and fractional helpers use the layer's own resolution.
 fn check_layer_drawing() {
-    var surface = loon::Surface { .. };
+    var surface = termcade::Surface { .. };
     var scratch = termcade::Scratch { .. };
-    let modes = [loon::SurfaceMode.HalfBlock, loon::SurfaceMode.Quadrant, loon::SurfaceMode.Sextant, loon::SurfaceMode.Octant,
-        loon::SurfaceMode.Braille];
+    let modes = [termcade::HALF_BLOCK, termcade::QUADRANT, termcade::SEXTANT, termcade::OCTANT,
+        termcade::BRAILLE];
     for mode in modes {
-        let c = termcade::mode_canvas(surface, scratch, mode, 10, 6, 0, loon::Pixel { .. });
-        let pw, ph = loon::surface_cell_size(mode);
+        let c = termcade::mode_canvas(surface, scratch, mode, 10, 6, 0, termcade::Pixel { .. });
+        let pw, ph = termcade::surface_cell_size(mode);
         assert(surface.width == 10 * pw && surface.height == 6 * ph && c.width == 10 && c.height == 12);
         // A rectangle of 4x4 logical pixels covers 4 * px_w columns and 4 * px_h / 2 rows of device pixels.
         termcade::fill_rect(c, 2, 4, 4, 4, termcade::rgb(0xffffff));
@@ -1086,30 +1086,30 @@ fn check_layer_drawing() {
         assert(left == 2 * pw && right == 6 * pw - 1 && top == 4 * ph / 2 && bottom == 8 * ph / 2 - 1);
         assert(count == (right - left + 1) * (bottom - top + 1));
         // Adjacent rectangles meet without a gap or overlap at any density.
-        termcade::clear(c, loon::Pixel { .. });
+        termcade::clear(c, termcade::Pixel { .. });
         for i: i32 in 4 { termcade::fill_rect(c, 0, i * 3, 10, 3, termcade::rgb(0x112233 + i as u32)); }
         var painted = 0;
         for p in surface.pixels { if p.alpha == 255 { painted++; } }
         assert(painted == surface.width * surface.height);
         // A minimum of one device pixel even where a logical pixel is under one.
-        termcade::clear(c, loon::Pixel { .. });
+        termcade::clear(c, termcade::Pixel { .. });
         termcade::plot(c, 3, 3, termcade::rgb(0xffffff));
         var dots = 0;
         for p in surface.pixels { if p.alpha > 0 { dots++; } }
         assert(dots >= 1);
         // Filled circles and lines draw something at the requested place on every layer.
-        termcade::clear(c, loon::Pixel { .. });
+        termcade::clear(c, termcade::Pixel { .. });
         termcade::fill_circle(c, 5.0, 6.0, 2.0, termcade::rgb(0xff8800));
         let cx = termcade::dev_xf(c, 5.0);
         let cy = termcade::dev_yf(c, 6.0);
         assert(surface.pixels[(cy as i64) * surface.width + cx].alpha == 255);
         let edge = surface.pixels[(cy as i64) * surface.width + termcade::dev_xf(c, 8.5)];
         assert(edge.alpha == 0);
-        termcade::clear(c, loon::Pixel { .. });
+        termcade::clear(c, termcade::Pixel { .. });
         termcade::line_f(c, 0.0, 0.0, 9.99, 11.99, termcade::rgb(0x00ffff));
         assert(surface.pixels[0].alpha == 255 && surface.pixels[(surface.height as i64 - 1) * surface.width + surface.width - 1].alpha == 255);
         // Particles use the layer's own resolution and keep to the surface.
-        termcade::clear(c, loon::Pixel { .. });
+        termcade::clear(c, termcade::Pixel { .. });
         var fx = termcade::fx_create(3, 1);
         termcade::fx_emit(fx, 5.0, 6.0, termcade::Burst { count: 20, color: 0xffcc00, speed: 0.4, life: 20, .. });
         termcade::fx_draw_particles(fx, c, 1.0, 1.0, 0.0, 0.5);
@@ -1119,7 +1119,7 @@ fn check_layer_drawing() {
     }
     // Dimming other layers keeps transparency.
     scratch.detail = termcade::Detail.Octant;
-    let info = layer_info(2, termcade::LayerSpec { .. }, termcade::LayerSpec { mode: loon::SurfaceMode.Octant, z: 1, .. });
+    let info = layer_info(2, termcade::LayerSpec { .. }, termcade::LayerSpec { mode: termcade::OCTANT, z: 1, .. });
     let base = termcade::begin_canvas(info, scratch, surface, 1, 10, 10, 0, termcade::rgb(0xffffff));
     let upper = termcade::layer(base, 1);
     termcade::fill_rect(upper, 0, 0, 1, 1, termcade::rgb(0xffffff));
