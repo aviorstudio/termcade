@@ -53,6 +53,25 @@ class Workflows(unittest.TestCase):
             self.assertNotEqual(invalid.returncode, 0)
             self.assertIn('Unrecognized replay input at byte 4', invalid.stderr)
 
+    def test_scaffold_passes_the_whole_game_info(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-info-') as temporary:
+            folder = Path(temporary)
+            self.assertEqual(termcade('dev', 'new', 'info-game', cwd=folder).returncode, 0)
+            project = folder / 'info-game'
+            entry = (project / 'main.goose').read_text(encoding='utf-8')
+            # The entry takes the game's own info and only sets the id, so no GameInfo field is dropped.
+            self.assertIn('var info = starter::info();', entry)
+            self.assertIn('info.id = "info-game";', entry)
+            self.assertNotIn('termcade::GameInfo {', entry)
+            self.assertIn('nicodes/loon@v0.1.0', entry)
+            self.assertIn('aviorstudio/emden@v0.1.0', entry)
+            game = (project / 'game.goose').read_text(encoding='utf-8')
+            for field in ('layers:', 'layer_count:', 'pause_key:'):
+                self.assertIn(field, game)
+            checked = termcade('dev', 'check', project)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertEqual(checked.stdout.strip(), 'Score 6\nComplete yes')
+
     def test_examples(self):
         examples = [('starter', 6, 'yes'), ('downstack', 1890, 'yes'), ('glyphstorm', 17993, 'yes'), ('hollowrun', 586, 'yes'), ('cinderwake', 9800, 'yes'), ('wardline', 2915, 'no'), ('gravwell', 0, 'yes'), ('silt', 3, 'yes')]
         for name, score, complete in examples:
