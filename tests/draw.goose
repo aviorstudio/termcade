@@ -68,7 +68,11 @@ fn colors_and_styles() {
     assert(termcade::label_color(0x010203, true) == loon::Style { fg: rgb, bold: true, .. });
 }
 
+fn image_width(image: const termcade::Image&) -> i32 { return image.width; }
+
 fn rects_and_sizes() {
+    var image = loon::Image { .. };
+    assert(image_width(image) == 0);
     let r = termcade::Rect { 1, 2, 3, 4 };
     let l: loon::Rect = r;
     assert(l.x == 1 && l.y == 2 && l.width == 3 && l.height == 4);

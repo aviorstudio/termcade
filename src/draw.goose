@@ -18,6 +18,7 @@ type Color = loon::Color;
 type Rect = loon::Rect;
 type Surface = loon::Surface;
 type SurfaceMode = loon::SurfaceMode;
+type Image = loon::Image;
 type Frame = loon::Frame;
 type TerminalSize = loon::TerminalSize;
 
