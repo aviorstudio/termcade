@@ -81,7 +81,7 @@ Complete yes</code></pre></figure>
   <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and pins Loon and Emden by release tag:</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
 import loon from &quot;nicodes/loon@v0.1.0&quot;;
-import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
+import emden from &quot;nicodes/emden@v0.1.0&quot;;
 import .game;
 import os;
 
@@ -218,7 +218,7 @@ fn result(game: const Game&amp;) -&gt; termcade::Result {
 }</code></pre></div>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
 import loon from &quot;nicodes/loon@v0.1.0&quot;;
-import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
+import emden from &quot;nicodes/emden@v0.1.0&quot;;
 import .game;
 import os;
 
@@ -363,7 +363,7 @@ Complete yes</code></pre></figure>
   <p>The same replay driver is available in Goose, so a game can assert its rules in a test file next to <code>main.goose</code>: <code>termcade::replay</code> feeds a replay to a game headlessly and stops when the game completes; <code>replay_cues</code> also collects the cues with the absolute step that raised each.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>test.goose</strong><button type="button" class="copy" data-copy aria-label="Copy test.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import termcade from &quot;./.termcade-sdk&quot;;
 import loon from &quot;nicodes/loon@v0.1.0&quot;;
-import emden from &quot;aviorstudio/emden@v0.1.0&quot;;
+import emden from &quot;nicodes/emden@v0.1.0&quot;;
 import .game;
 import os;
 import std;

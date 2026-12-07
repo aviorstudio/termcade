@@ -2,7 +2,7 @@ namespace downstack;
 
 import termcade from "..";
 import loon from "nicodes/loon@v0.1.0";
-import emden from "aviorstudio/emden@v0.1.0";
+import emden from "nicodes/emden@v0.1.0";
 import termcade.examples.downstack.rules;
 import termcade.examples.downstack.autoplay;
 import termcade.examples.downstack.game;
