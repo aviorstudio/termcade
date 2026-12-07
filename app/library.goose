@@ -558,27 +558,30 @@ fn paint_screen(model: Library&, frame: loon::Frame&) {
 }
 
 fn open(splash: bool, mute: bool) -> bool {
-    termcade_platform::start_signals();
-    // The mixer opens after Termcade's signal handling (so SDL's audio threads inherit its mask) and before the
-    // terminal session. If there is no device the arcade simply stays silent.
+    loon_terminal::interrupt_trap();
+    // Loon's interruption trap comes first, so an interruption is recorded from here on whatever threads the
+    // mixer starts. The mixer opens before the terminal session and closes after Loon restores the terminal.
+    // If there is no device the arcade simply stays silent.
     var sound = termcade_sound::open_session(termcade::load_sound_level(), mute || termcade::mute_from_environment());
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
     var game_surface = loon::Surface { .. };
     var scratch = termcade::Scratch { .. };
-    scratch.auto_detail = termcade::detect_auto_detail();
     scratch.detail = termcade::load_detail();
     let ok = loon_terminal::run(termcade::terminal_options()) { session =>
         var model = new_library(session.options.size, keys, surface, game_surface, scratch, sound);
         refresh_sound_note(model);
         var context = loon_terminal::EventLoop { .. };
+        var decoder = loon_terminal::EventDecoder { .. };
+        var display = loon::Frame { .. };
+        termcade::negotiate_terminal(session, decoder, keys, scratch);
         model.splash = splash && termcade_splash::fits(model.size.width, model.size.height);
         loon_terminal::set_timer(context, LIBRARY_TIMER, if model.splash { SPLASH_TIMER_MS } else { 50 }, true);
-        loon_terminal::run_effects<bool>(session, model, context, termcade::poll_shutdown, update, paint_screen)
+        loon_terminal::run_effects<bool>(session, model, context, decoder, display, 500, termcade::poll_shutdown, update, paint_screen)
     };
     termcade_sound::close_session(sound);
-    let stopped = termcade_platform::interrupted();
-    termcade_platform::stop_signals();
+    let stopped = loon_terminal::interrupted();
+    loon_terminal::interrupt_release();
     if !ok && !stopped { write_stderr("Termcade could not open or use this terminal\n"); }
     return ok || stopped;
 }

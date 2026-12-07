@@ -1,7 +1,7 @@
 namespace gravwell;
 
 import termcade from "..";
-import loon from "nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb";
+import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.gravwell.model;
 import termcade.examples.gravwell.sim;
@@ -353,45 +353,68 @@ fn check_input_mapping() {
     assert(acts[0].thrust && acts[0].turn == -1);
 }
 
-fn event_input(keys: u64) -> termcade::Input { return raw_input(0, 0, keys, true); }
+// Without key releases the session's held-key policy decides what is held (see `held_timeouts`); Gravwell only
+// reads the keys it is given. This drives the real tracker at 60 ticks per second.
+const TICK_NS: i64 = 16666667;
+
+var tracked = loon_terminal::KeyTracker { .. };
+
+struct Feed { previous: u64 = 0, now: i64 = 1000000000 }
+
+fn press(feed: Feed&, scalar: i64) {
+    let key = loon_terminal::Key { code: loon_terminal::KeyCode.Character, scalar: scalar, .. };
+    loon_terminal::tracker_event(tracked, loon_terminal::Event.Key { key }, feed.now);
+}
+
+fn tick(feed: Feed&) -> termcade::Input {
+    feed.now += TICK_NS;
+    loon_terminal::tracker_tick(tracked, feed.now);
+    let raw = termcade::tracker_raw(tracked, true);
+    let input = termcade::Input { inferred: true, raw: raw, raw_pressed: raw & ~feed.previous, .. };
+    feed.previous = raw;
+    loon_terminal::tracker_end_frame(tracked);
+    return input;
+}
 
 fn check_inferred_input() {
     var g = create(1, 1);
     let r .= g.run;
     r.mode = M_VERSUS;
-    let w = termcade::raw_bit('w');
-    let up = termcade::RAW_UP;
-    // A tap (one event) holds thrust for a short latch, then lets go.
+    var feed = Feed { .. };
+    tracked.timeouts = termcade::held_timeouts();
+    // A tap holds thrust for a short latch, then lets go.
     var held: i32 = 0;
-    var acts = read_pads(r, event_input(w));
+    press(feed, 'w');
+    var acts = read_pads(r, tick(feed));
     if acts[0].thrust { held++; }
-    for _ in 40 { acts = read_pads(r, event_input(0)); if acts[0].thrust { held++; } }
-    assert(held == latch_first(C_THRUST));
+    for _ in 40 { acts = read_pads(r, tick(feed)); if acts[0].thrust { held++; } }
+    assert(held >= 8 && held <= 11);
     // Repeats keep it held, and once repeating the release is noticed quickly.
-    var t: i32 = 0;
-    for _ in 30 {
-        acts = read_pads(r, event_input(if t % 3 == 0 { w } else { 0 }));
+    for k: i32 in 30 {
+        if k % 2 == 0 { press(feed, 'w'); }
+        acts = read_pads(r, tick(feed));
         assert(acts[0].thrust);
-        t++;
     }
     var after: i32 = 0;
-    for _ in 30 { acts = read_pads(r, event_input(0)); if acts[0].thrust { after++; } }
-    assert(after <= LATCH_REPEAT);
+    for _ in 30 { acts = read_pads(r, tick(feed)); if acts[0].thrust { after++; } }
+    assert(after <= 8);
     // Streams for both players interleave without disturbing each other.
     var p1_ticks: i32 = 0;
     var p2_ticks: i32 = 0;
+    let up = loon_terminal::Key { code: loon_terminal::KeyCode.Up, .. };
     for k: i32 in 120 {
-        let events = (if k % 2 == 0 { w } else { 0 }) | (if k % 3 == 0 { up } else { 0 });
-        acts = read_pads(r, event_input(events));
+        if k % 2 == 0 { press(feed, 'w'); }
+        if k % 3 == 0 { loon_terminal::tracker_event(tracked, loon_terminal::Event.Key { key: up }, feed.now); }
+        acts = read_pads(r, tick(feed));
         if acts[0].thrust { p1_ticks++; }
         if acts[1].thrust { p2_ticks++; }
     }
     assert(p1_ticks >= 110 && p2_ticks >= 110);
-    // A held fire key does not keep dropping mines: the key must be released to press again.
+    // A held mine key does not keep dropping mines: the key must be released to press again.
     var drops: i32 = 0;
-    let gkey = termcade::raw_bit('g');
     for k: i32 in 60 {
-        acts = read_pads(r, event_input(if k % 2 == 0 { gkey } else { 0 }));
+        if k % 2 == 0 { press(feed, 'g'); }
+        acts = read_pads(r, tick(feed));
         if acts[0].mine { drops++; }
     }
     assert(drops == 1);

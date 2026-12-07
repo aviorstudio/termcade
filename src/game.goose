@@ -72,20 +72,6 @@ fn detail_step(detail: Detail, delta: i32) -> Detail {
     return all[(at + all.len as i32 + delta) % all.len as i32];
 }
 
-fn text_has(text: const u8[:], needle: const u8[:]) -> bool {
-    if needle.len == 0 || text.len < needle.len { return false; }
-    for start in text.len - needle.len + 1 {
-        if text[start..start + needle.len] == needle { return true; }
-    }
-    return false;
-}
-
-fn lowercase(text: const u8[:]) -> u8[>..] {
-    var out: u8[>..] = [];
-    for byte in text { out.push(if byte >= 'A' && byte <= 'Z' { byte + 32 } else { byte }); }
-    return out;
-}
-
 // Decimal value of `text`, or 0 when it is not a number.
 fn decimal(text: const u8[:]) -> i64 {
     if text.len == 0 || text.len > 12 { return 0; }
@@ -97,36 +83,31 @@ fn decimal(text: const u8[:]) -> i64 {
     return value;
 }
 
-// What Auto resolves to for a terminal, from its environment. Known modern terminals (Windows
+// What Auto resolves to for a terminal, from what Loon learned about it. Known modern terminals (Windows
 // Terminal, kitty, WezTerm, Ghostty, foot, iTerm2, VTE 0.76 and newer) draw Sextant cleanly. Everything
 // else, including multiplexers and unknown terminals, gets Quadrant. Auto never returns Octant.
-fn auto_detail_for(term_program: const u8[:], term: const u8[:], windows_session: const u8[:],
-    vte_version: const u8[:], kitty_window: const u8[:]) -> Detail {
-    if windows_session.len > 0 || kitty_window.len > 0 { return Detail.Sextant; }
-    let program = lowercase(term_program);
-    for name in ["wezterm", "ghostty", "iterm.app", "kitty", "foot", "windowsterminal"] {
-        if program[..] == name { return Detail.Sextant; }
+fn auto_detail_for(caps: loon_terminal::TerminalCapabilities) -> Detail {
+    if caps.keyboard == loon_terminal::KeyboardProtocol.Console && !caps.multiplexer { return Detail.Sextant; }
+    for name in ["wezterm", "ghostty", "iterm2", "kitty", "foot", "windows-terminal"] {
+        if caps.name[..] == name { return Detail.Sextant; }
     }
-    let kind = lowercase(term);
-    for name in ["xterm-kitty", "xterm-ghostty", "wezterm", "foot"] {
-        if text_has(kind, name) { return Detail.Sextant; }
-    }
-    if decimal(vte_version) >= 7600 { return Detail.Sextant; }
+    if caps.name[..] == "vte" && decimal(caps.version[..]) >= 7600 { return Detail.Sextant; }
     return Detail.Quadrant;
 }
 
-fn detect_auto_detail() -> Detail {
-    var program:         u8[>..] = [];
-    var term:            u8[>..] = [];
-    var windows_session: u8[>..] = [];
-    var vte:             u8[>..] = [];
-    var kitty:           u8[>..] = [];
-    env("TERM_PROGRAM", program);
-    env("TERM", term);
-    env("WT_SESSION", windows_session);
-    env("VTE_VERSION", vte);
-    env("KITTY_WINDOW_ID", kitty);
-    return auto_detail_for(program, term, windows_session, vte, kitty);
+// Ask the terminal what it supports right after the session opens. The answer picks the Auto pixel detail
+// and which keyboard protocol to keep enabled, and tells the key tracker whether releases are real.
+fn negotiate_terminal<Session>(session: Session&, decoder: loon_terminal::EventDecoder&,
+    keys: loon_terminal::KeyTracker&, scratch: Scratch&) {
+    let caps = loon_terminal::probe_capabilities(session, decoder, 150);
+    scratch.auto_detail = auto_detail_for(caps);
+    var modes = session.options.input;
+    if caps.probed && caps.keyboard == loon_terminal::KeyboardProtocol.Legacy {
+        modes.extended_keys = false;
+        modes.all_keys = false;
+        loon_terminal::set_input(session, modes);
+    }
+    loon_terminal::tracker_configure(keys, caps, modes);
 }
 
 // The fineness the setting allows: never Auto (it is replaced by what was detected).

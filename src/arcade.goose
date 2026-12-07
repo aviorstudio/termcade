@@ -1,6 +1,5 @@
 namespace termcade;
 
-import .platform;
 import .input;
 import .font;
 import .canvas;
@@ -274,10 +273,9 @@ fn turn<Game, Step, GameResult>(app: Arcade<Game>&, key: loon_terminal::Key) -> 
     return loon_terminal::LoopAction.Draw;
 }
 
-// Feed a key event to the held-key tracker and count it for the next tick. Any release or repeat
-// action proves the terminal reports releases, so held state is exact from then on.
+// Feed a key event to the held-key tracker and count it for the next tick. The tracker owns the held-key
+// policy (exact with key releases, inferred from repeat timing without them, see `held_timeouts`).
 fn note_key<Game>(app: Arcade<Game>&, event: loon_terminal::Event, key: loon_terminal::Key, now: i64) {
-    if key.action != loon_terminal::KeyAction.Press { app.keys.release_keys = true; app.keys.release_text = true; }
     loon_terminal::tracker_event(app.keys, event, now);
     if key.action == loon_terminal::KeyAction.Release { return; }
     let mask = key_mask(key) & ~bit(Button.Pause);
@@ -469,7 +467,7 @@ fn terminal_options() -> loon::TerminalOptions {
 }
 
 fn poll_shutdown() -> loon_terminal::EffectCompletion<bool> {
-    return if termcade_platform::interrupted() { loon_terminal::EffectCompletion<bool>.Ready { true } }
+    return if loon_terminal::interrupted() { loon_terminal::EffectCompletion<bool>.Ready { true } }
         else { loon_terminal::EffectCompletion<bool>.Pending };
 }
 
@@ -494,11 +492,10 @@ fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64,
         };
     }
     fn paint(app: Arcade<Game>&, frame: loon::Frame&) { paint_arcade(app, frame, Paint, GameResult); }
-    termcade_platform::start_signals();
+    loon_terminal::interrupt_trap();
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
     var scratch = Scratch { .. };
-    scratch.auto_detail = detect_auto_detail();
     scratch.detail = load_detail();
     let recording = record_path.len > 0;
     var target: u8[>..] = [];
@@ -507,13 +504,16 @@ fn play<Game, Create, Reset, Step, Paint, GameResult>(info: GameInfo, seed: u64,
         var app = new_arcade<Game>(info, seed, false, session.options.size, keys, surface, scratch, Create);
         app.recording = recording;
         var context = loon_terminal::EventLoop { .. };
+        var decoder = loon_terminal::EventDecoder { .. };
+        var display = loon::Frame { .. };
+        negotiate_terminal(session, decoder, keys, scratch);
         update_game(app, context, loon_terminal::Event.Idle, Reset, Step, GameResult);
-        let clean = loon_terminal::run_effects<bool>(session, app, context, poll_shutdown, update, paint);
+        let clean = loon_terminal::run_effects<bool>(session, app, context, decoder, display, 500, poll_shutdown, update, paint);
         record_flush(app);
         clean
     };
-    let stopped = termcade_platform::interrupted();
-    termcade_platform::stop_signals();
+    let stopped = loon_terminal::interrupted();
+    loon_terminal::interrupt_release();
     if recording && !write_file_atomic(target, str(scratch.replay, "\n")) {
         write_stderr(str("Could not write replay: ", target, "\n"));
     }

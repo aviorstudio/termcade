@@ -59,6 +59,9 @@ class Arcade:
     def environment(data_dir, splash, extra=None):
         # Sound is muted unless a test asks for it, so the suite never makes noise.
         env = dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=str(data_dir), TERMCADE_MUTE='1')
+        # The host terminal must not leak into what the arcade guesses about the test terminal.
+        for name in ('WT_SESSION', 'TERM_PROGRAM', 'KITTY_WINDOW_ID', 'VTE_VERSION', 'TMUX'):
+            env[name] = ''
         env.update(extra or {})
         if splash:
             env.pop('TERMCADE_NO_SPLASH', None)
@@ -585,6 +588,34 @@ class Journeys(unittest.TestCase):
                 arcade.contains(best)
                 arcade.send(b'\r')
                 arcade.contains(f'Best {best}')
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def answer_probe(self, arcade, reply):
+        end = time.monotonic() + 10
+        while b'\x1b[c' not in arcade.raw and time.monotonic() < end:
+            arcade.pump(.02)
+        self.assertIn(b'\x1b[?u', arcade.raw)
+        self.assertIn(b'\x1b[>0q', arcade.raw)
+        arcade.send(reply)
+
+    def test_terminal_probe_chooses_detail_and_keyboard(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-probe-') as data:
+            # A terminal that names itself and supports the kitty keyboard protocol gets Sextant at once.
+            with Arcade(data_dir=data, columns=120, rows=36) as arcade:
+                self.answer_probe(arcade, b'\x1b[?27u\x1bP>|ghostty 1.0.1\x1b\\\x1b[?62;22c')
+                arcade.contains('Pixel detail: Auto (Sextant)')
+                self.assertNotIn(b'\x1b[<u', bytes(arcade.raw))
+                arcade.send(b'\x03')
+                arcade.restored()
+            # An unnamed terminal without the protocol stays on Quadrant and drops the keyboard modes.
+            with Arcade(data_dir=data, columns=120, rows=36) as arcade:
+                self.answer_probe(arcade, b'\x1b[?62;22c')
+                arcade.contains('Pixel detail: Auto (Quadrant)')
+                end = time.monotonic() + 5
+                while b'\x1b[<u' not in arcade.raw[arcade.raw.find(b'\x1b[c'):] and time.monotonic() < end:
+                    arcade.pump(.02)
+                self.assertIn(b'\x1b[<u', bytes(arcade.raw)[bytes(arcade.raw).find(b'\x1b[c'):])
                 arcade.send(b'\x03')
                 arcade.restored()
 

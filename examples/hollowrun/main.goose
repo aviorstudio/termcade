@@ -1,5 +1,5 @@
 import termcade from "../..";
-import loon from "nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb";
+import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import .game;
 import .draw;
@@ -18,5 +18,5 @@ fn main() {
         termcade::local<hollowrun::Game>(hollowrun::info(), options,
             hollowrun::create_live, hollowrun::reset, hollowrun::step, hollowrun::draw, hollowrun::result)
     };
-    if status != 0 { termcade_platform::exit_code(status); }
+    if status != 0 { exit(status); }
 }

@@ -1,7 +1,7 @@
 namespace downstack;
 
 import termcade from "..";
-import loon from "nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb";
+import loon from "nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631";
 import emden from "aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416";
 import termcade.examples.downstack.rules;
 import termcade.examples.downstack.autoplay;
@@ -826,27 +826,27 @@ fn check_auto_detail() {
     let sextant = termcade::Detail.Sextant;
     let quadrant = termcade::Detail.Quadrant;
     // known modern terminals
-    assert(termcade::auto_detail_for("WezTerm", "xterm-256color", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("ghostty", "xterm-ghostty", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("iTerm.app", "xterm-256color", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("", "xterm-kitty", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("", "xterm-256color", "", "", "3") == sextant);
-    assert(termcade::auto_detail_for("", "foot", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("", "foot-direct", "", "", "") == sextant);
-    assert(termcade::auto_detail_for("", "xterm-256color", "6f8a-guid", "", "") == sextant);
-    assert(termcade::auto_detail_for("", "xterm-256color", "", "7603", "") == sextant);
-    assert(termcade::auto_detail_for("", "xterm-256color", "", "7600", "") == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("WezTerm", "xterm-256color", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("ghostty", "xterm-ghostty", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("iTerm.app", "xterm-256color", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-kitty", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "", "", "3")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "foot", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "foot-direct", "", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "6f8a-guid", "", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "", "7603", "")) == sextant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "", "7600", "")) == sextant);
     // everything else, including old VTE, multiplexers and nothing at all
-    assert(termcade::auto_detail_for("", "xterm-256color", "", "6800", "") == quadrant);
-    assert(termcade::auto_detail_for("", "xterm-256color", "", "garbage", "") == quadrant);
-    assert(termcade::auto_detail_for("Apple_Terminal", "xterm-256color", "", "", "") == quadrant);
-    assert(termcade::auto_detail_for("tmux", "tmux-256color", "", "", "") == quadrant);
-    assert(termcade::auto_detail_for("", "screen", "", "", "") == quadrant);
-    assert(termcade::auto_detail_for("", "linux", "", "", "") == quadrant);
-    assert(termcade::auto_detail_for("", "", "", "", "") == quadrant);
-    assert(termcade::auto_detail_for("vscode", "xterm-256color", "", "", "") == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "", "6800", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "xterm-256color", "", "garbage", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("Apple_Terminal", "xterm-256color", "", "", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("tmux", "tmux-256color", "", "", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "screen", "", "", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "linux", "", "", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("", "", "", "", "")) == quadrant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("vscode", "xterm-256color", "", "", "")) == quadrant);
     // Auto never asks for Octant, whatever the environment says.
-    assert(termcade::auto_detail_for("WezTerm", "wezterm", "x", "9999", "1") != termcade::Detail.Octant);
+    assert(termcade::auto_detail_for(loon_terminal::capabilities_for("WezTerm", "wezterm", "x", "9999", "1")) != termcade::Detail.Octant);
 }
 
 fn check_detail_persistence() {

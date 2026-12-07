@@ -35,9 +35,7 @@ fn reset(g: Game&, seed: u64, owner: u64) {
 // ---- Input ----
 
 // A button press this tick. Terminals that never report key releases only offer key events.
-fn tapped(input: termcade::Input, button: termcade::Button) -> bool {
-    return if input.inferred { termcade::steps(input, button) > 0 } else { termcade::pressed(input, button) };
-}
+fn tapped(input: termcade::Input, button: termcade::Button) -> bool { return termcade::pressed(input, button); }
 
 // Control slots.
 const C_LEFT:   i32 = 0;
@@ -71,35 +69,16 @@ fn key_for(set: i32, slot: i32) -> u64 {
     };
 }
 
-// Ticks a key keeps counting as held after an event when releases are not reported: long for
-// the first press so the gap before auto-repeat starts is bridged (a tap is a short, useful
-// nudge), short once repeats are flowing so letting go is noticed quickly.
-fn latch_first(slot: i32) -> i32 { return match slot { 0 => 9, 1 => 9, 2 => 14, 3 => 15, _ => 30 }; }
-const LATCH_REPEAT: i32 = 6;
-
-// What a key set asks for this tick. With key releases (kitty protocol, Windows) held is exact;
-// otherwise each key is latched from its press and repeat events.
-fn read_set(r: Run&, set: i32, input: termcade::Input) -> Pad {
+// What a key set asks for this tick. Held and pressed keys come straight from the terminal session: exact
+// with key releases, and Loon's latch policy otherwise (a tap holds a key briefly, repeats keep it held,
+// silence lets it go; see `held_timeouts`). Mine and jump fire once per press.
+fn read_set(set: i32, input: termcade::Input) -> Pad {
     var held:    i32 = 0;
     var pressed: i32 = 0;
     for slot: i32 in SLOTS {
         let key = key_for(set, slot);
-        let index = set * SLOTS + slot;
-        if input.inferred {
-            if termcade::raw_event(input, key) {
-                if r.latch[index] > 0 { r.repeating[index] = true; }
-                else { pressed |= 1 << slot; r.repeating[index] = false; }
-                r.latch[index] = if r.repeating[index] { LATCH_REPEAT } else { latch_first(slot) };
-            } else if r.latch[index] > 0 {
-                r.latch[index]--;
-                if r.latch[index] == 0 { r.repeating[index] = false; }
-            }
-            if r.latch[index] > 0 { held |= 1 << slot; }
-        } else {
-            r.latch[index] = 0;
-            if termcade::raw_down(input, key) { held |= 1 << slot; }
-            if termcade::raw_pressed(input, key) { pressed |= 1 << slot; }
-        }
+        if termcade::raw_down(input, key) { held |= 1 << slot; }
+        if termcade::raw_pressed(input, key) { pressed |= 1 << slot; }
     }
     var act = Pad { .. };
     if (held & (1 << C_LEFT)) != 0 { act.turn -= 1; }
@@ -119,8 +98,8 @@ fn merge(a: Pad, b: Pad) -> Pad {
 // Both ships' acts: two people on one keyboard, or one person against the CPU (either key set).
 fn read_pads(r: Run&, input: termcade::Input) -> Pad[2] {
     var acts = [Pad { .. }; 2];
-    let left = read_set(r, 0, input);
-    let right = read_set(r, 1, input);
+    let left = read_set(0, input);
+    let right = read_set(1, input);
     if r.mode == M_VERSUS {
         acts[0] = left;
         acts[1] = right;
@@ -206,7 +185,7 @@ fn brief(g: Game&, input: termcade::Input) {
     let r .= g.run;
     r.phase_t++;
     if r.phase_t > 12 && (tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A)) { begin_match(g); }
-    if termcade::raw_pressed(input, termcade::raw_bit('m')) || (input.inferred && termcade::raw_event(input, termcade::raw_bit('m'))) { to_menu(g); }
+    if termcade::raw_pressed(input, termcade::raw_bit('m')) { to_menu(g); }
 }
 
 fn count_ticks(r: const Run&) -> i32 { return if r.round == 0 { COUNT_TICKS } else { 110 }; }
@@ -247,7 +226,7 @@ fn after_match(g: Game&, input: termcade::Input) {
     r.phase_t++;
     if r.phase_t < 30 { return; }
     let menu_key = termcade::raw_bit('m');
-    if termcade::raw_pressed(input, menu_key) || (input.inferred && termcade::raw_event(input, menu_key)) { to_menu(g); return; }
+    if termcade::raw_pressed(input, menu_key) { to_menu(g); return; }
     if tapped(input, termcade::Button.Start) || tapped(input, termcade::Button.A) {
         // After a lost solo streak start a new one; after a win the streak carries on.
         if r.mode == M_SOLO && r.finished { r.streak = 0; }
@@ -260,14 +239,13 @@ fn step(g: Game&, input: termcade::Input) {
     let r .= g.run;
     r.tap_mode = input.inferred;
     // The keys shown lit on the controls card.
-    r.lamps = if input.inferred { input.raw_events | r.lamps_hold } else { input.raw };
-    r.lamps_hold = if input.inferred { input.raw_events } else { 0 };
+    r.lamps = input.raw;
     match r.phase {
         Menu => { menu(g, input); },
         Brief => { brief(g, input); },
         Countdown => {
             r.phase_t++;
-            // Pads are read during the countdown so latches and lamps are warm when the fight starts.
+            // Pads are read during the countdown so the lamps are warm when the fight starts.
             if r.phase_t >= count_ticks(r) { r.phase = Phase.Fight; r.phase_t = 0; r.banner = 40; termcade::cue(CUE_ROUND_START); }
         },
         Fight => {

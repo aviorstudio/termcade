@@ -1,17 +1,15 @@
 namespace termcade_dev;
 
-import .platform;
 import .version;
 import os;
 import std;
 
 let toolkit_files = [
-    ".termcade-sdk/termcade.goose", ".termcade-sdk/termcade.build", ".termcade-sdk/CMakeLists.txt",
+    ".termcade-sdk/termcade.goose",
     ".termcade-sdk/src/arcade.goose", ".termcade-sdk/src/canvas.goose", ".termcade-sdk/src/font.goose",
     ".termcade-sdk/src/fx.goose", ".termcade-sdk/src/game.goose", ".termcade-sdk/src/input.goose",
-    ".termcade-sdk/src/platform.goose", ".termcade-sdk/src/project.goose", ".termcade-sdk/src/replay.goose",
-    ".termcade-sdk/src/scores.goose", ".termcade-sdk/src/sound.goose", ".termcade-sdk/src/version.goose", ".termcade-sdk/src/native/backend.goose.in",
-    ".termcade-sdk/src/native/posix.goose.in", ".termcade-sdk/src/native/windows.goose",
+    ".termcade-sdk/src/project.goose", ".termcade-sdk/src/replay.goose",
+    ".termcade-sdk/src/scores.goose", ".termcade-sdk/src/sound.goose", ".termcade-sdk/src/version.goose",
     "game.goose", "replay.txt",
 ];
 
@@ -38,8 +36,7 @@ fn project_name(value: const u8[:], slug: u8[>..]&) -> bool {
 }
 
 fn write_toolkit(slug: const u8[:], packed: const u8[:]) -> bool {
-    if !make_dir(str(slug, "/.termcade-sdk")) || !make_dir(str(slug, "/.termcade-sdk/src"))
-        || !make_dir(str(slug, "/.termcade-sdk/src/native")) { return false; }
+    if !make_dir(str(slug, "/.termcade-sdk")) || !make_dir(str(slug, "/.termcade-sdk/src")) { return false; }
     var start = 0;
     var file = 0;
     for byte, end in packed {
@@ -64,9 +61,9 @@ fn scaffold(requested: const u8[:]) -> i32 {
         write_stderr(str("Could not read the Termcade toolkit: ", bundle, "\n"));
         return 1;
     }
-    if !termcade_platform::new_dir(slug) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
+    if !(!is_dir(slug) && make_dir(slug)) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
     let source = str("import termcade from \"./.termcade-sdk\";\n",
-        "import loon from \"nicodes/loon@c5402390922077b4f91aab5625aa92fef202fdfb\";\n",
+        "import loon from \"nicodes/loon@25a305e3e68713dd0c5db98dcc2210e3bec3c631\";\n",
         "import emden from \"aviorstudio/emden@6859fb953a586dfb4bfbe0f5d14ab847a2bee416\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
@@ -75,13 +72,12 @@ fn scaffold(requested: const u8[:]) -> i32 {
         "        width: base.width, height: base.height, timing: base.timing, fit: base.fit, max_zoom: base.max_zoom, id: \"", slug, "\" };\n",
         "    let status = termcade::local<starter::Game>(info, args()[1..],\n",
         "        starter::create, starter::reset, starter::step, starter::draw, starter::result);\n",
-        "    if status != 0 { termcade_platform::exit_code(status); }\n",
+        "    if status != 0 { exit(status); }\n",
         "}\n");
     let entry = str(slug, "/main.goose");
     if !write_toolkit(slug, packed) || !write_file_atomic(entry, source) {
         delete_file(entry);
         for name in toolkit_files { delete_file(str(slug, "/", name)); }
-        delete_dir(str(slug, "/.termcade-sdk/src/native"));
         delete_dir(str(slug, "/.termcade-sdk/src"));
         delete_dir(str(slug, "/.termcade-sdk"));
         delete_dir(slug);
@@ -101,8 +97,8 @@ fn run_project(path: const u8[:], check: bool) -> i32 {
     if check && !file_exists(replay) { write_stderr(str("Missing replay: ", replay, "\n")); return 1; }
     var compiler: u8[>..] = [];
     if !env("TERMCADE_GOOSE", compiler) || compiler.len == 0 { compiler.append("goose"); }
-    let status = if check { termcade_platform::run(compiler, ["run", "--offline", main, "--", "--replay", replay]) }
-        else { termcade_platform::run(compiler, ["run", "--offline", main], true) };
+    let status = if check { loon_terminal::run_attached(compiler, ["run", "--offline", main, "--", "--replay", replay]) }
+        else { loon_terminal::run_attached(compiler, ["run", "--offline", main], true) };
     if status == 127 { write_stderr("Could not start Goose. Install the pinned compiler and prepare the toolkit dependencies.\n"); }
     else if status != 0 && !check { write_stderr(str("The local game exited with status ", status, "\n")); }
     return status;
