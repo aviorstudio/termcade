@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Settings & CLI · Termcade">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
+
+  <title>Settings & CLI · Termcade</title>
+  <link rel="canonical" href="https://www.termca.de/settings/">
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/" aria-current="page">Settings & CLI</a><a href="../make/">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>Command line</summary><div class="on-page-subsections" role="group" aria-label="Command line topics"><a href="#cli">Commands</a>
+<a href="#exit-status">Exit status and errors</a>
+<a href="#game-options">Options of a local game</a></div></details>
+      <details open><summary>Environment variables</summary><div class="on-page-subsections" role="group" aria-label="Environment variables topics"><a href="#environment">Variables Termcade reads</a></div></details>
+      <details open><summary>Settings</summary><div class="on-page-subsections" role="group" aria-label="Settings topics"><a href="#settings">Pixel detail</a>
+<a href="#sound">Sound</a>
+<a href="#mute">Mute</a></div></details>
+      <details open><summary>Data and files</summary><div class="on-page-subsections" role="group" aria-label="Data and files topics"><a href="#data">The data directory</a>
+<a href="#files">Files</a></div></details>
+      <details open><summary>Terminals</summary><div class="on-page-subsections" role="group" aria-label="Terminals topics"><a href="#terminals">What Termcade asks your terminal</a>
+<a href="#key-releases">Key releases</a>
+<a href="#sizes">Terminal sizes</a></div></details>
+      <details open><summary>Contributor tasks</summary><div class="on-page-subsections" role="group" aria-label="Contributor tasks topics"><a href="#contributing">Mise tasks</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Settings & CLI</h1>
+<section>
+  <h2 id="cli">Command line</h2>
+  <h3 id="commands">Commands</h3>
+  <p>Termcade has no account, registry or network commands: it is a local arcade and a toolkit. Run <code>termcade --help</code> for the list.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>termcade</code></td><td>Open the Library (with the start-up splash when the terminal is at least 78 by 22).</td></tr><tr><td><code>termcade --no-splash</code></td><td>Open the Library without the start-up splash.</td></tr><tr><td><code>termcade --mute</code></td><td>Open the Library with sound off for this run.</td></tr><tr><td><code>termcade --no-splash --mute</code></td><td>Both flags, in either order.</td></tr><tr><td><code>termcade dev new GAME</code></td><td>Create a playable Goose starter in a new folder <code>GAME</code>. Also accepts <code>studio/game</code>; only the last part names the folder.</td></tr><tr><td><code>termcade dev play [PROJECT]</code></td><td>Run a local Goose project in the arcade (default: the current folder).</td></tr><tr><td><code>termcade dev check [PROJECT]</code></td><td>Replay the project's <code>replay.txt</code> headlessly and print the score.</td></tr><tr><td><code>termcade --version</code></td><td>Print <code>termcade X.Y.Z</code>. <code>version</code> works too.</td></tr><tr><td><code>termcade --help</code></td><td>Print the command list. <code>help</code> and <code>-h</code> work too.</td></tr></tbody></table></div>
+  <figure class="output"><figcaption>termcade --help</figcaption><pre><code>Termcade · Local Goose arcade
+
+  termcade                         Open the Library of bundled games
+  termcade --no-splash             Open the Library without the start-up splash
+  termcade --mute                  Open the Library with sound off (also TERMCADE_MUTE=1)
+  termcade dev new &lt;game&gt;          Create a playable Goose starter
+  termcade dev play [project]      Demo a local Goose project
+  termcade dev check [project]     Replay the project headlessly
+  termcade --version               Show the arcade version
+
+Use the pinned Goose compiler to develop games.</code></pre></figure>
+  <h3 id="exit-status">Exit status and errors</h3>
+  <p>Commands exit 0 on success. Unknown commands and wrong arguments exit 2 with a one-line message on stderr; failures exit 1.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Situation</th><th>Message</th><th>Exit</th></tr></thead><tbody><tr><td>Unknown command</td><td><code>Unknown command. See termcade --help.</code></td><td>2</td></tr><tr><td>Bad <code>dev</code> usage</td><td><code>Use termcade dev new &lt;game&gt;, dev play [project], or dev check [project]</code></td><td>2</td></tr><tr><td>Invalid game name</td><td><code>Use a lowercase game name with letters, digits, and dashes</code></td><td>2</td></tr><tr><td>Folder exists</td><td><code>Could not create new project directory: NAME</code></td><td>1</td></tr><tr><td>No <code>main.goose</code></td><td><code>Missing game entry point: DIR/main.goose</code></td><td>1</td></tr><tr><td>No <code>replay.txt</code> for <code>dev check</code></td><td><code>Missing replay: DIR/replay.txt</code></td><td>1</td></tr><tr><td>Goose not installed</td><td><code>Could not start Goose. Install the pinned compiler and prepare the toolkit dependencies.</code></td><td>127</td></tr><tr><td>Terminal unusable</td><td><code>Termcade could not open or use this terminal</code></td><td>1</td></tr></tbody></table></div>
+  <p>Game names are 1 to 32 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>, not starting or ending with a dash, and not a Windows device name such as <code>con</code> or <code>com1</code>.</p>
+  <h3 id="game-options">Options of a local game</h3>
+  <p>A scaffolded project's <code>main.goose</code> accepts three options after <code>--</code> when run directly with Goose. <code>dev play</code> and <code>dev check</code> use them for you.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--seed N</code></td><td>Seed for the game's random numbers (default 42; any <code>u64</code>).</td></tr><tr><td><code>--replay FILE</code></td><td>Replay an input file headlessly and print <code>Score N</code> and <code>Complete yes|no</code> instead of opening a terminal.</td></tr><tr><td><code>--record FILE</code></td><td>Play in the terminal and write the inputs to FILE when you leave, in the <a href='../make/#replays'>replay format</a>.</td></tr></tbody></table></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Examples</strong><button type="button" class="copy" data-copy aria-label="Copy examples commands" title="Copy" hidden></button></div><pre tabindex="0"><code>goose run --offline main.goose -- --seed 7
+goose run --offline main.goose -- --record out.txt
+goose run --offline main.goose -- --replay out.txt --seed 7</code></pre></div>
+  <p>Every option needs a value; a bad seed prints <code>Invalid seed</code> and an unknown option <code>Unknown game option: NAME</code> (both exit 2). A replay with a bad token prints <code>Unrecognized replay input at byte N</code> (exit 1).</p>
+</section>
+<section>
+  <h2 id="environment">Environment variables</h2>
+  <h3 id="env-table">Variables Termcade reads</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Variable</th><th>Effect</th></tr></thead><tbody><tr><td><code>TERMCADE_NO_SPLASH</code></td><td>Skip the start-up splash when set to anything except empty or <code>0</code>.</td></tr><tr><td><code>TERMCADE_MUTE</code></td><td>Start muted when set to anything except empty or <code>0</code>. <kbd>F2</kbd> still unmutes.</td></tr><tr><td><code>TERMCADE_GOOSE</code></td><td>The Goose executable <code>dev play</code> and <code>dev check</code> run (default <code>goose</code>).</td></tr><tr><td><code>XDG_DATA_HOME</code></td><td>The data directory for settings, scores and saves (see <a href='#data'>Data and files</a>).</td></tr><tr><td><code>LOCALAPPDATA</code></td><td>The data directory on Windows when <code>XDG_DATA_HOME</code> is not set.</td></tr><tr><td><code>HOME</code></td><td>Used for the default data directory on Linux and macOS.</td></tr></tbody></table></div>
+  <p>Termcade also reads standard terminal variables (such as <code>TERM</code>, <code>COLORTERM</code> and <code>TERM_PROGRAM</code>) through its terminal library to recognise your terminal. The installer reads <code>INSTALL_DIR</code>.</p>
+</section>
+<section>
+  <h2 id="settings">Settings</h2>
+  <p>Two settings live in the Library and are saved the moment you change them. Open them from the Library with <kbd>P</kbd> and <kbd>S</kbd>; <kbd>←</kbd> <kbd>→</kbd> (or <kbd>↑</kbd> <kbd>↓</kbd>) change the value and <kbd>Esc</kbd>, <kbd>Enter</kbd> or the same letter go back.</p>
+  <h3 id="pixel-detail">Pixel detail</h3>
+  <p>Games draw pixels using block characters. Pixel detail says how fine those blocks may be. Games ask for the finest mode that suits each layer; a layer that asks for more than the setting allows steps down (Octant, Sextant, Quadrant, HalfBlock). The Pixel detail screen previews each mode so you can pick the finest one that looks clean in your terminal and font.</p>
+  <figure class="screenshot"><img src="../assets/pixel-detail.webp" width="1010" height="666" alt="The Pixel detail screen showing the same test pattern drawn in Exact, Quadrant, Sextant, Octant and Braille" loading="lazy"><figcaption>Pixel detail with Sextant selected. Octant steps down to Sextant under this setting.</figcaption></figure>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Setting</th><th>Pixels per cell</th><th>Behaviour</th></tr></thead><tbody><tr><td>Auto (default)</td><td>2x3 or 2x2</td><td>Resolves from your terminal: Sextant on Windows Terminal, kitty, WezTerm, Ghostty, foot, iTerm2 and VTE 0.76 or newer, Quadrant on everything else, including multiplexers. Auto never picks Octant.</td></tr><tr><td>Exact</td><td>1x2</td><td>Half blocks everywhere, one exact colour per pixel. Braille layers become half blocks too. The safest choice for fonts with poor block coverage.</td></tr><tr><td>Quadrant</td><td>2x2</td><td>Layers may use quadrant blocks (up to four pixels per cell).</td></tr><tr><td>Sextant</td><td>2x3</td><td>Layers may use the sextants of the Symbols for Legacy Computing block.</td></tr><tr><td>Octant</td><td>2x4</td><td>Layers may use octants. Needs a recent font with the Unicode 16 octant glyphs.</td></tr></tbody></table></div>
+  <p>Braille layers (dots) stay Braille under every setting except Exact. A mode a layer asks for outright, such as full blocks, is kept. The choice is stored as a name in <code>termcade/pixel-detail</code>; a missing or unrecognised file means Auto. Games read the result through <code>Canvas.mode</code>, <code>px_w</code> and <code>px_h</code>; see <a href="../make/#layers">layers</a>.</p>
+  <h3 id="sound">Sound</h3>
+  <p>Termcade makes sound: short synthesized cues for the Library, the splash and every game. Nothing is shipped as audio files; each sound is rendered by Riffle the first time it is needed. The Sound screen offers Off, Low, Medium (the default) and High, saved in <code>termcade/sound</code>, and plays the new level as you change it.</p>
+  <figure class="screenshot"><img src="../assets/sound.webp" width="1010" height="666" alt="The Sound screen with the levels Off, Low, Medium and High and Medium selected" loading="lazy"><figcaption>The Sound screen.</figcaption></figure>
+  <p>If no audio output is available, Termcade stays silent and works as before; it never prints an audio error.</p>
+  <h3 id="mute">Mute</h3>
+  <p>Press <kbd>F2</kbd> at any time, in the Library or inside a game, to mute or unmute everything without changing the saved level; a muted game shows <em>Muted · F2</em> on its controls row. To start muted use <code>termcade --mute</code> or set <code>TERMCADE_MUTE=1</code>. Local games run with <code>dev play</code> have no sound host, so they stay silent whatever the setting.</p>
+</section>
+<section>
+  <h2 id="data">Data and files</h2>
+  <h3 id="data-directory">The data directory</h3>
+  <p>Termcade keeps everything in a <code>termcade</code> folder inside one data directory, chosen in this order: <code>XDG_DATA_HOME</code>, then <code>LOCALAPPDATA</code> (Windows), then <code>~/Library/Application Support</code> if that folder exists (macOS), then <code>~/.local/share</code>.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>System</th><th>Default data directory</th></tr></thead><tbody><tr><td>Linux</td><td><code>~/.local/share</code> (or <code>$XDG_DATA_HOME</code>)</td></tr><tr><td>macOS</td><td><code>~/Library/Application Support</code> (or <code>$XDG_DATA_HOME</code>)</td></tr><tr><td>Windows</td><td><code>%LOCALAPPDATA%</code></td></tr></tbody></table></div>
+  <h3 id="files">Files</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Path under <code>termcade/</code></th><th>Contents</th></tr></thead><tbody><tr><td><code>pixel-detail</code></td><td>The Pixel detail setting: <code>Auto</code>, <code>Exact</code>, <code>Quadrant</code>, <code>Sextant</code> or <code>Octant</code>.</td></tr><tr><td><code>sound</code></td><td>The Sound level: <code>Off</code>, <code>Low</code>, <code>Medium</code> or <code>High</code>.</td></tr><tr><td><code>goose-scores/game-ID/</code></td><td>Best scores of a game, one small file per record named by the score (category 0).</td></tr><tr><td><code>goose-scores/game-ID-modeN/</code></td><td>The same for score categories 1 to 3 (a game's modes).</td></tr><tr><td><code>goose-scores/game-hollowrun-mode1/ghost</code></td><td>Hollowrun's Daily ghost (the best run of the day, as an input stream).</td></tr><tr><td><code>silt-progress</code></td><td>Silt's cleared challenges and stars.</td></tr></tbody></table></div>
+  <p>Game ids are <code>downstack</code>, <code>glyphstorm</code>, <code>hollowrun</code>, <code>cinderwake</code>, <code>wardline</code>, <code>gravwell</code> and <code>silt</code>. A game you scaffold with <code>dev new</code> saves its scores under its own id the same way. Copy the folder to move your saves to another machine and delete it to start over.</p>
+</section>
+<section>
+  <h2 id="terminals">Terminals</h2>
+  <h3 id="detection">What Termcade asks your terminal</h3>
+  <p>When it starts, Termcade asks the terminal what it supports (the kitty keyboard protocol, its name and version) and waits up to 150 milliseconds; if the terminal does not answer it falls back to environment hints. The answer picks the Auto Pixel detail and decides whether key releases are real. It also turns on mouse motion, focus and extended-key reporting where supported, and restores the terminal on exit, on Ctrl+C and on SIGTERM.</p>
+  <h3 id="key-releases">Key releases</h3>
+  <p>Terminals that report key releases (the kitty protocol, Windows) give exact held keys. Others infer releases from key repeat: a key with no repeat is treated as held for about 216 ms, and once it repeats the release is noticed after about 116 ms of silence. Games use the engine's <code>holding</code> and <code>repeat</code> so a tap is one step and a hold repeats at the game's own rate on every terminal; only the delay before the first repeat follows the system's key repeat. Gravwell, which needs two players' keys held at once, shows a tap-mode card on terminals without releases.</p>
+  <h3 id="sizes">Terminal sizes</h3>
+  <p>A game needs <code>width</code> columns and <code>ceil(height / 2) + 2</code> rows (one status row and one controls row). Every bundled game fits in 80 by 24. Bigger terminals show more of the world or finer detail; the drawable area stops at 320 by 200 logical pixels and is centred beyond that.</p>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Game</th><th>Minimum size</th><th>Larger terminals</th></tr></thead><tbody><tr><td>Downstack</td><td>70 by 24</td><td>The board zooms by whole numbers up to 2x and stays centred (a Board game).</td></tr><tr><td>Glyphstorm</td><td>80 by 24</td><td>Fills the whole terminal (a Viewport game).</td></tr><tr><td>Hollowrun</td><td>80 by 24</td><td>Shows more of the cave.</td></tr><tr><td>Cinderwake</td><td>80 by 24</td><td>Shows more of the 240 by 144 arena around you.</td></tr><tr><td>Wardline</td><td>80 by 24</td><td>Tiles grow from 2 to 5 pixels, and bigger tiles add barrels, level pips and health bars.</td></tr><tr><td>Gravwell</td><td>78 by 24</td><td>Fills the whole terminal (a Viewport game).</td></tr><tr><td>Silt</td><td>80 by 24</td><td>Shows the same puzzle with more pixels; resizing restarts the level.</td></tr></tbody></table></div>
+</section>
+<section>
+  <h2 id="contributing">Contributor tasks</h2>
+  <h3 id="mise-tasks">Mise tasks</h3>
+  <p>In a checkout of the repository, Mise pins the Goose compiler and Python. <code>mise run help</code> works offline before setup. <code>mise run test</code> runs every implemented group against the current build; it installs nothing and builds nothing, so run <code>mise run build</code> again after changing source.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>mise run help</code></pre></div>
+  <figure class="output"><figcaption>mise run help</figcaption><pre><code>build             Build and verify the native arcade and toolkit bundle
+fmt               Format the Goose sources
+help              List the implemented commands
+setup             Prepare the locked compiler, library packages and PTY test dependency
+test              Run the checks against the current build
+test:e2e          Drive the built arcade and a generated game in a POSIX terminal
+test:integration  Verify the built CLI, scaffolded project and example replays
+test:lint         Check Goose formatting and type-check the app and examples
+test:security     Check local project path and overwrite boundaries
+test:unit         Check input, timing, effects, sound cues and every game&#x27;s rules headlessly</code></pre></figure>
+  <p>Long balance runs are manual commands in the repository (for example <code>goose run --offline tests/wardline.goose -- --bot 42 x 0 1</code> plays a full Wardline run with the build bot, and <code>goose run --offline --debug tests/cinderwake.goose -- --bench</code> prints entity counts against milliseconds per tick). The README of each example folder and the tests directory show the rest.</p>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>

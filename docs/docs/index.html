@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play and create Goose games in the Termcade terminal arcade.">
+  <meta name="description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
   <meta name="theme-color" content="#101419">
   <meta property="og:title" content="Docs · Termcade">
-  <meta property="og:description" content="Play and create Goose games in the Termcade terminal arcade.">
+  <meta property="og:description" content="A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.">
 
   <title>Docs · Termcade</title>
   <link rel="canonical" href="https://www.termca.de/docs/">
@@ -20,60 +20,35 @@
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="../" aria-label="Termcade home"><img src="../assets/favicon.svg" width="31" height="31" alt="">Termcade</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../docs/" aria-current="page">Docs</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Install</a><a href="../play/">Play</a><a href="../settings/">Settings & CLI</a><a href="../make/">Make a game</a><a href="../api/">API</a><a href="https://github.com/aviorstudio/termcade">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
 <div class="docs-layout wrap">
   <aside class="on-page">
     <nav aria-label="On this page">
-      <details open><summary>Setup</summary><div class="on-page-subsections" role="group" aria-label="Setup topics"><a href="#setup">Developer tools</a></div></details>
-      <details open><summary>Make a game</summary><div class="on-page-subsections" role="group" aria-label="Make a game topics"><a href="#develop">Create and demo a game</a></div></details>
-      <details open><summary>Testing</summary><div class="on-page-subsections" role="group" aria-label="Testing topics"><a href="#testing">Replay and verify</a></div></details>
-      <details open><summary>Examples</summary><div class="on-page-subsections" role="group" aria-label="Examples topics"><a href="#examples">Built-in games</a>
-<a href="#starter-projects">Starter projects</a>
-<a href="#spark-run">Spark Run</a>
-<a href="#signal-relay">Signal Relay</a></div></details>
+      <a href="#guides">Guides</a>
+      <a href="#project">Project</a>
     </nav>
   </aside>
   <article class="article">
     <h1 class="visually-hidden">Docs</h1>
 <section>
-  <h2 id="setup">Setup</h2>
-  <h3 id="tools">Developer tools</h3>
-  <p>Install <a href="https://github.com/aardappel/goose/releases/tag/v2026.4">Goose 2026.4</a>, a native C compiler, CMake, and Git. See <a href="../start/">Get started</a> for arcade installation and play controls.</p>
+  <h2 id="guides">Guides</h2>
+  <h3 id="all-guides">Every page</h3>
+  <dl class="api-map">
+    <div><dt><a href="../start/">Install</a></dt><dd>The shell installer, the Windows ZIP, building from source, updating and troubleshooting.</dd></div>
+    <div><dt><a href="../play/">Play</a></dt><dd>The Library, shared controls and each of the seven games: rules, keys, mouse, two players, modes, scoring and saves.</dd></div>
+    <div><dt><a href="../settings/">Settings and command line</a></dt><dd>Every command and flag, environment variables, Pixel detail, Sound and mute, data paths, terminals and contributor tasks.</dd></div>
+    <div><dt><a href="../make/">Make a game</a></dt><dd>The <code>dev new</code> walkthrough, game structure, layers and surface modes, input, effects, the pixel font, sound cues, scores, replays and sharing.</dd></div>
+    <div><dt><a href="../api/">Engine API reference</a></dt><dd>Every public declaration of the toolkit with its signature and a link to its source line.</dd></div>
+  </dl>
 </section>
 <section>
-  <h2 id="develop">Make a game</h2>
-  <h3 id="local-game">Create and demo a game</h3>
-  <div class="listing"><div class="listing-bar"><strong>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy game commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade dev new my-game
-goose fetch my-game/main.goose
-termcade dev play my-game</code></pre></div>
-  <p>Edit <code>game.goose</code> for the rules, drawing, and game result. The generated <code>main.goose</code> declares dependencies and connects the callbacks to the arcade. Play runs your local Goose project with your permissions.</p>
-</section>
-<section>
-  <h2 id="testing">Testing</h2>
-  <h3 id="replay">Replay and verify</h3>
-  <p>Write space-separated actions in <code>replay.txt</code>. Use <code>left</code>, <code>right</code>, <code>up</code>, <code>down</code>, <code>a</code>, <code>b</code>, <code>start</code>, or <code>tick</code>. <code>termcade dev check my-game</code> reports the final score and completion.</p>
-  <p>From a Termcade checkout, run <code>mise run setup</code>, <code>mise run build</code>, and <code>mise run test</code> to verify the arcade, toolkit, and examples.</p>
-</section>
-<section>
-  <h2 id="examples">Examples</h2>
-  <h3 id="built-in-games">Built-in games</h3>
-  <p>Each game has editable Goose source and a deterministic replay. Run <code>termcade dev play examples/coil</code> from a Termcade checkout to demo Coil Run from source.</p>
-  <ul>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/paddle">Paddle Rally</a>. A two-paddle duel against the CPU. Aim returns with the edge of your paddle.</li>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/downstack">Downstack</a>. Rotate and drop falling pieces to clear eight rows.</li>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/coil">Coil Run</a>. Collect sparks while steering around your growing trail.</li>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/brick">Brick Circuit</a>. Bank shots to break a wall of single- and double-hit bricks.</li>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/drift">Drift Field</a>. Thrust, brake, and fire to clear a drifting rock field.</li>
-    <li><a href="https://github.com/aviorstudio/termcade/tree/main/examples/siege">Signal Siege</a>. Strafe and dodge return fire through three waves of drones.</li>
-  </ul>
-  <h3 id="starter-projects">Starter projects</h3>
-  <div class="docs-sections">
-    <section><h3 id="spark-run">Spark Run</h3><p>A turn-based starter. Move to the spark to finish. <a href="https://github.com/aviorstudio/termcade/tree/main/examples/spark">Browse Spark Run</a>.</p></section>
-    <section><h3 id="signal-relay">Signal Relay</h3><p>A fixed-step game. Intercept a moving beacon and catch three signals before time runs out. <a href="https://github.com/aviorstudio/termcade/tree/main/examples/signal-relay">Browse Signal Relay</a>.</p></section>
-  </div>
+  <h2 id="project">Project</h2>
+  <h3 id="links">Source and related projects</h3>
+  <p>Termcade is open source at <a href="https://github.com/aviorstudio/termcade">aviorstudio/termcade</a>; releases and prebuilt archives are on <a href="https://github.com/aviorstudio/termcade/releases">GitHub Releases</a>. The arcade is built on three Goose packages: <a href="https://github.com/nicodes/loon">Loon</a> (terminal UI and pixel surfaces), <a href="https://github.com/aviorstudio/emden">Emden</a> (entity storage for particles and game worlds) and <a href="https://github.com/nicodes/riffle">Riffle</a> (the synthesizer behind the sounds), all written for <a href="https://github.com/aardappel/goose">Goose</a>.</p>
+  <p>These pages describe Termcade at <a href="https://github.com/aviorstudio/termcade/tree/c1bdd269fbb95a386e17f23f02d8257d966bfdce"><code>c1bdd26</code></a> on <code>main</code>. The latest published release, <code>v0.2.0</code>, predates the pixel engine and the seven-game Library; see <a href="../start/#release-status">Release status</a>.</p>
 </section>
 
   </article>
