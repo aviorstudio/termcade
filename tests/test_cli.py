@@ -76,7 +76,7 @@ class Workflows(unittest.TestCase):
             self.assertIn('var info = starter::info();', entry)
             self.assertIn('info.id = "info-game";', entry)
             self.assertNotIn('termcade::GameInfo {', entry)
-            self.assertIn('nicodes/loon@v0.1.0', entry)
+            self.assertIn('nicodes/loon@v0.2.0', entry)
             self.assertIn('nicodes/emden@v0.1.0', entry)
             game = (project / 'game.goose').read_text(encoding='utf-8')
             for field in ('layers:', 'layer_count:', 'pause_key:'):
@@ -221,7 +221,7 @@ class Packaging(unittest.TestCase):
         for target in ('Linux-x86_64', 'Linux-arm64', 'Darwin-arm64', 'Darwin-x86_64', 'Windows-x86_64'):
             self.assertIn(f'target: {target}', workflow)
         self.assertIn('gh release create', workflow)
-        self.assertEqual((self.project / '.gitignore').read_text(encoding='utf-8'), 'dist/\n')
+        self.assertEqual((self.project / '.gitignore').read_text(encoding='utf-8'), 'dist/\nplatform/\n')
         # Every action is pinned by commit.
         for use in re.findall(r'uses: (\S+)', workflow):
             self.assertRegex(use, r'@[0-9a-f]{40}$')

@@ -59,6 +59,10 @@ jobs:
           cache: false
       - name: Build and package the game
         run: |
+          # Loon picks its operating-system backend through this generated, git-ignored file.
+          mkdir -p platform
+          if [[ "$RUNNER_OS" == Windows ]]; then backend=windows; else backend=posix; fi
+          echo "import loon.terminal.$backend;" > platform/loon.goose
           mise exec $TOOLS -- goose fetch main.goose
           mise exec $TOOLS -- termcade dev build
           mv dist/checksums.txt "dist/checksums-${{ matrix.target }}.txt"

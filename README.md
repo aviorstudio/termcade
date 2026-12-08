@@ -43,7 +43,7 @@ mise exec -- .artifacts/build/termcade dev play my-game
 mise exec -- .artifacts/build/termcade dev check my-game
 ```
 
-With an installed Termcade and Goose 2026.4, run `termcade dev new my-game` and `goose fetch my-game/main.goose` before `termcade dev play my-game`.
+With an installed Termcade and Goose 2026.4, run `termcade dev new my-game` and `goose fetch my-game/main.goose` (the scaffold's git-ignored `platform/loon.goose` selects Loon's operating-system backend; every `termcade dev` command rewrites it) before `termcade dev play my-game`.
 
 The starter is a sprite moved with held keys that collects orbs with a particle burst, in under 120 lines. Edit `game.goose`. The generated `main.goose` wires the callbacks to the arcade and declares the pinned imports.
 

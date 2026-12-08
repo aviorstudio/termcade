@@ -2,6 +2,7 @@ namespace termcade_library;
 
 import termcade;
 import loon;
+import loon.terminal;
 import std;
 import termcade.examples.downstack.game;
 import termcade.examples.glyphstorm.game;

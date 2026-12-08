@@ -71,6 +71,15 @@ fn write_toolkit(slug: const u8[:], packed: const u8[:]) -> bool {
     return file == toolkit_files.len && start == packed.len;
 }
 
+// Loon selects its operating-system backend through the project's generated `platform/loon.goose`, which the
+// entry file imports first. It is git-ignored, so every command that compiles a project writes it again.
+fn write_platform(directory: const u8[:]) -> bool {
+    var family: u8[>..] = [];
+    let backend = if env("OS", family) && family[..] == "Windows_NT" { "windows" } else { "posix" };
+    return termcade::ensure_directory(str(directory, "/platform"))
+        && write_file_atomic(str(directory, "/platform/loon.goose"), str("import loon.terminal.", backend, ";\n"));
+}
+
 fn scaffold(requested: const u8[:]) -> i32 {
     var slug: u8[>..] = [];
     if !project_name(requested, slug) {
@@ -84,8 +93,9 @@ fn scaffold(requested: const u8[:]) -> i32 {
         return 1;
     }
     if !(!is_dir(slug) && make_dir(slug)) { write_stderr(str("Could not create new project directory: ", slug, "\n")); return 1; }
-    let source = str("import termcade from \"./.termcade-sdk\";\n",
-        "import loon from \"nicodes/loon@v0.1.0\";\n",
+    let source = str("import platform.loon;\n",
+        "import termcade from \"./.termcade-sdk\";\n",
+        "import loon from \"nicodes/loon@v0.2.0\";\n",
         "import emden from \"nicodes/emden@v0.1.0\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
@@ -96,7 +106,7 @@ fn scaffold(requested: const u8[:]) -> i32 {
         "    if status != 0 { exit(status); }\n",
         "}\n");
     let entry = str(slug, "/main.goose");
-    if !write_toolkit(slug, packed) || !write_file_atomic(entry, source) || !write_file_atomic(str(slug, "/.gitignore"), "dist/\n") {
+    if !write_toolkit(slug, packed) || !write_platform(slug) || !write_file_atomic(entry, source) || !write_file_atomic(str(slug, "/.gitignore"), "dist/\nplatform/\n") {
         // The folder was created here a moment ago and holds only what was written, so it can all go.
         termcade_pack::remove_tree(slug);
         write_stderr(str("Could not write starter files in ", slug, "\n"));
@@ -113,6 +123,7 @@ fn run_project(path: const u8[:], check: bool) -> i32 {
     let replay = str(directory, "/replay.txt");
     if !file_exists(main) { write_stderr(str("Missing game entry point: ", main, "\n")); return 1; }
     if check && !file_exists(replay) { write_stderr(str("Missing replay: ", replay, "\n")); return 1; }
+    if !write_platform(directory) { write_stderr(str("Could not write ", directory, "/platform/loon.goose\n")); return 1; }
     var compiler: u8[>..] = [];
     if !env("TERMCADE_GOOSE", compiler) || compiler.len == 0 { compiler.append("goose"); }
     let status = if check { loon_terminal::run_attached(compiler, ["run", "--offline", main, "--", "--replay", replay]) }
@@ -130,6 +141,7 @@ fn build_project(path: const u8[:]) -> i32 {
     let directory: u8[>..] = if path[0] == '-' { str("./", path) } else { path };
     let main = str(directory, "/main.goose");
     if !file_exists(main) { write_stderr(str("Missing game entry point: ", main, "\n")); return 1; }
+    if !write_platform(directory) { write_stderr(str("Could not write ", directory, "/platform/loon.goose\n")); return 1; }
     let platform = termcade_pack::current_platform();
     if !termcade_pack::supported(platform) {
         write_stderr("Could not tell which system and CPU this Termcade was built for, so the archive cannot be named. Run an installed release of Termcade.\n");

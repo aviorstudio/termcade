@@ -2,3 +2,7 @@
 /dist/
 __pycache__/
 .playwright-cli/
+/platform/
+/app/platform/
+/tests/platform/
+/examples/*/platform/
