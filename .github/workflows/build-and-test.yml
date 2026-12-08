@@ -46,7 +46,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          release_goose="$(cd "$RUNNER_TEMP" && mise exec github:aardappel/goose@2026.4 -- which goose)"
+          cd "$RUNNER_TEMP" && mise install github:aardappel/goose@2026.4 && release_goose="$(mise where github:aardappel/goose@2026.4)/goose"
+          cd "$GITHUB_WORKSPACE"
           TERMCADE_RELEASE_GOOSE="$release_goose" mise exec -- python tests/test_release_goose.py
       - name: Package and verify the archive
         run: mise exec -- python tools/release.py package
