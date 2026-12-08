@@ -1,8 +1,9 @@
-This build includes the Goose runtime (aardappel/goose v2026.4) under the
-Apache License 2.0, and Loon v0.0.1, Emden v0.0.1 and Riffle v0.3.0 under the
-MIT License. Sound output uses Goose's audio package, which links SDL3 under
-the zlib license (below); the sounds themselves are synthesized at run time by
-Riffle and Termcade ships no recorded audio.
+This build includes the Goose runtime (aardappel/goose, built from the commit
+named in goose.pin) under the Apache License 2.0, and Aukio v0.1.0, Loon v0.3.0,
+Emden v0.1.0 and Riffle v0.3.0 under the MIT License. Sound output uses Goose's
+audio package, which links SDL3 under the zlib license (below); the sounds
+themselves are synthesized at run time by Riffle and Termcade ships no recorded
+audio.
 
 Apache License
                            Version 2.0, January 2004

@@ -2,30 +2,75 @@
 
 lockfile_version = 2
 
-[[tools."github:aardappel/goose"]]
-version = "2026.4"
-backend = "github:aardappel/goose"
-specifiers = ["2026.4"]
+[[tools.cmake]]
+version = "4.1.2"
+backend = "aqua:Kitware/CMake"
+specifiers = ["4.1.2"]
 
-[tools."github:aardappel/goose"."platforms.linux-x64"]
-checksum = "sha256:559ad7572df89fcd1273512d8679528bcdf876c252ec1f31608d3808b24125b3"
-url = "https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/aardappel/goose/releases/assets/718918559"
+[tools.cmake."platforms.linux-arm64"]
+checksum = "sha256:0634996f918b3bab11f45522899c81c987b09c9a64d15f6a0d2bb51c42099534"
+checksum_source = "mise-versions"
+url = "https://github.com/Kitware/CMake/releases/download/v4.1.2/cmake-4.1.2-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/298954804"
 
-[tools."github:aardappel/goose"."platforms.macos-arm64"]
-checksum = "sha256:8ef0b5a864a719bd095b8376bed069d0edc77a0ce8f3cb9d59fdf87291a3a922"
-url = "https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/aardappel/goose/releases/assets/718918569"
+[tools.cmake."platforms.linux-x64"]
+checksum = "sha256:773cc679c3a7395413bd096523f8e5d6c39f8718af4e12eb4e4195f72f35e4ab"
+checksum_source = "mise-versions"
+url = "https://github.com/Kitware/CMake/releases/download/v4.1.2/cmake-4.1.2-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/298954823"
 
-[tools."github:aardappel/goose"."platforms.macos-x64"]
-checksum = "sha256:471beefd5787ff96b68c1a059ac4de0973a86a540efda9f2b084b540b5d73db0"
-url = "https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-macos-x64.tar.gz"
-url_api = "https://api.github.com/repos/aardappel/goose/releases/assets/718918558"
+[tools.cmake."platforms.macos-arm64"]
+checksum = "sha256:3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367"
+checksum_source = "mise-versions"
+url = "https://github.com/Kitware/CMake/releases/download/v4.1.2/cmake-4.1.2-macos-universal.tar.gz"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/298954851"
 
-[tools."github:aardappel/goose"."platforms.windows-x64"]
-checksum = "sha256:87ceb0ff2394e0ac4154b6c6b865c084cadbf236558cc956b114f37d6e619cdb"
-url = "https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-windows-x64.zip"
-url_api = "https://api.github.com/repos/aardappel/goose/releases/assets/718918557"
+[tools.cmake."platforms.macos-x64"]
+checksum = "sha256:3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367"
+checksum_source = "mise-versions"
+url = "https://github.com/Kitware/CMake/releases/download/v4.1.2/cmake-4.1.2-macos-universal.tar.gz"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/298954851"
+
+[tools.cmake."platforms.windows-x64"]
+checksum = "sha256:82730741149681597510a4bc7095da1460b472dac24eaf9c23ad7440f47753ab"
+checksum_source = "mise-versions"
+url = "https://github.com/Kitware/CMake/releases/download/v4.1.2/cmake-4.1.2-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/298954995"
+
+[[tools.ninja]]
+version = "1.13.1"
+backend = "aqua:ninja-build/ninja"
+specifiers = ["1.13.1"]
+
+[tools.ninja."platforms.linux-arm64"]
+checksum = "sha256:740f1b9f9d8ae68438240a6a2f3f7a27fc8b1946d2024a6a6b25857ee877987b"
+checksum_source = "mise-versions"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux-aarch64.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/271797959"
+
+[tools.ninja."platforms.linux-x64"]
+checksum = "sha256:0830252db77884957a1a4b87b05a1e2d9b5f658b8367f82999a941884cbe0238"
+checksum_source = "mise-versions"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/271798308"
+
+[tools.ninja."platforms.macos-arm64"]
+checksum = "sha256:da7797794153629aca5570ef7c813342d0be214ba84632af886856e8f0063dd9"
+checksum_source = "mise-versions"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-mac.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/271797816"
+
+[tools.ninja."platforms.macos-x64"]
+checksum = "sha256:da7797794153629aca5570ef7c813342d0be214ba84632af886856e8f0063dd9"
+checksum_source = "mise-versions"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-mac.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/271797816"
+
+[tools.ninja."platforms.windows-x64"]
+checksum = "sha256:26a40fa8595694dec2fad4911e62d29e10525d2133c9a4230b66397774ae25bf"
+checksum_source = "mise-versions"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-win.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/271797607"
 
 [[tools.python]]
 version = "3.13.11"

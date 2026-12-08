@@ -1,8 +1,8 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 665008c20f2d59a2f5615a823e6aae0fe9bbb61596af82227c0bf387cfe0d05c -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: d32075982dda10e09c5084e3d74141d2cb1487d55553f2688513c8d33a2297ec -->
 
 # Termcade
 
-Termcade is a Goose terminal arcade and game toolkit. The arcade uses Loon, and the toolkit uses Loon for drawing and Emden for game state.
+Termcade is a Goose terminal arcade and game toolkit. The arcade uses Loon, and the toolkit uses Loon for drawing and Emden for game state. The arcade's Library waits for input, resizes, signals and its 60 Hz timer on [Aukio](https://github.com/nicodes/aukio); the games and their replays never touch it.
 
 ## Install and play
 
@@ -23,7 +23,9 @@ Termcade has sound: short synthesized cues for the Library, the start-up splash 
 
 ## Build from source
 
-Install Mise, a native C compiler, CMake, and Git. On Linux also install the SDL3 build dependencies that Goose's audio package needs when it builds: the X11 or Wayland development packages and the ALSA, PulseAudio and PipeWire development packages, for example `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libasound2-dev libpulse-dev libpipewire-0.3-dev`. Without the audio headers the build still works but has no sound output. The build pins the Goose compiler and its package dependencies.
+Install Mise, Git and a native C compiler (clang or gcc, or Visual Studio with the C++ tools on Windows). On Linux also install the SDL3 build dependencies that Goose's audio package needs: the X11 or Wayland development packages and the ALSA, PulseAudio and PipeWire development packages, for example `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libasound2-dev libpulse-dev libpipewire-0.3-dev`. Without the X11 or Wayland headers the build stops when it compiles Goose's graphics package; without only the audio headers it works but has no sound output.
+
+The arcade runs on Aukio's coroutines, which exist only on Goose `main`, so `mise run setup` builds the Goose commit named in `goose.pin` from source into `.artifacts/goose-build` (a few minutes the first time; Mise provides CMake, Ninja and Python) and fetches Loon v0.3.0, Emden v0.1.0, Riffle v0.3.0 and Aukio v0.1.0. Games, the toolkit and `termcade dev` stay on the released Goose 2026.4; only building the arcade needs the pinned compiler.
 
 ```sh
 mise run setup
@@ -43,7 +45,7 @@ mise exec -- .artifacts/build/termcade dev play my-game
 mise exec -- .artifacts/build/termcade dev check my-game
 ```
 
-With an installed Termcade and Goose 2026.4, run `termcade dev new my-game` and `goose fetch my-game/main.goose` (the scaffold's git-ignored `platform/loon.goose` selects Loon's operating-system backend; every `termcade dev` command rewrites it) before `termcade dev play my-game`.
+With an installed Termcade and the released Goose 2026.4 (not the pinned build), run `termcade dev new my-game` and `goose fetch my-game/main.goose` before `termcade dev play my-game`.
 
 The starter is a sprite moved with held keys that collects orbs with a particle burst, in under 120 lines. Edit `game.goose`. The generated `main.goose` wires the callbacks to the arcade and declares the pinned imports.
 
@@ -143,7 +145,7 @@ mise run build
 mise run test
 ```
 
-The tests cover input, timing, effects, every bundled game's rules, the scaffold and example replays, and real terminal behavior on Linux and macOS, including opening each game from the Library. `mise run fmt` formats the Goose sources.
+The tests cover input, timing, timer pacing, effects, every bundled game's rules, the scaffold, the example replays and replays recorded before the move to Aukio, and real terminal behavior on Linux and macOS (a pseudo-terminal) and Windows (ConPTY), including opening each game from the Library and ending it with a signal. `mise run fmt` formats the Goose sources.
 
 ### Wardline
 

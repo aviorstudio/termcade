@@ -1,0 +1,100 @@
+name: Verify release
+
+# Installs a published release the way a user does and drives the installed arcade in a real terminal. The Release
+# workflow calls this after it publishes; run it by hand with a tag to check an existing release again.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The published release tag, such as v0.6.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release tag, such as v0.6.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: "Install and smoke test (${{ matrix.target }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: Linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: Linux-arm64
+          - runner: macos-15
+            target: Darwin-arm64
+          - runner: macos-15-intel
+            target: Darwin-x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Require a release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Install from the published release with the shipped installer
+        env:
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          sh install.sh --version "$TAG" --install-dir "$RUNNER_TEMP/bin"
+          [[ "$("$RUNNER_TEMP/bin/termcade" --version)" == "termcade ${TAG#v}" ]]
+          "$RUNNER_TEMP/bin/termcade" --help | grep -q 'dev play'
+      - name: Drive the installed arcade in a pseudo-terminal
+        shell: bash
+        run: |
+          python3 -m pip install --require-hashes --target .artifacts/pty-python -r tests/requirements.txt
+          TERMCADE_BINARY="$RUNNER_TEMP/bin/termcade" python3 tests/test_tui.py \
+            Journeys.test_bundled_library Journeys.test_every_game_opens_and_returns \
+            Journeys.test_resize_stops_gameplay Journeys.test_signals_end_the_library_cleanly \
+            Journeys.test_idle_library_sleeps_in_the_wait
+
+  windows:
+    name: "Install and smoke test (Windows-x86_64)"
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Require a release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Download, verify and unpack the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'release'
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir $dir --pattern 'termcade_Windows_x86_64.zip' --pattern 'checksums.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'download failed' }
+          $line = Select-String -Path (Join-Path $dir 'checksums.txt') -Pattern 'termcade_Windows_x86_64.zip' | Select-Object -First 1
+          $expected = ($line.Line -split '\s+')[0]
+          $actual = (Get-FileHash (Join-Path $dir 'termcade_Windows_x86_64.zip') -Algorithm SHA256).Hash.ToLower()
+          if ($expected -ne $actual) { throw "checksum mismatch: $expected $actual" }
+          Expand-Archive (Join-Path $dir 'termcade_Windows_x86_64.zip') -DestinationPath (Join-Path $dir 'unpacked')
+          $version = & (Join-Path $dir 'unpacked/termcade.exe') --version
+          if ($version -ne "termcade $($env:TAG.TrimStart('v'))") { throw "unexpected version: $version" }
+      - name: Drive the installed arcade through a pseudoconsole
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --target .artifacts/pty-python -r tests/requirements.txt
+          TERMCADE_BINARY="$RUNNER_TEMP/release/unpacked/termcade.exe" python tests/test_conpty.py
