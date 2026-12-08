@@ -16,7 +16,8 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / '.artifacts/build' / ('termcade.exe' if os.name == 'nt' else 'termcade')
+# TERMCADE_BINARY points the journeys at another build, such as the one installed from a published release.
+BINARY = Path(os.environ.get('TERMCADE_BINARY') or ROOT / '.artifacts/build' / ('termcade.exe' if os.name == 'nt' else 'termcade'))
 VERSION = re.search(r'^const VERSION = "(\d+\.\d+\.\d+)";$',
                     (ROOT / 'src/version.goose').read_text(), re.MULTILINE)[1]
 
@@ -76,7 +77,7 @@ class Workflows(unittest.TestCase):
             self.assertIn('var info = starter::info();', entry)
             self.assertIn('info.id = "info-game";', entry)
             self.assertNotIn('termcade::GameInfo {', entry)
-            self.assertIn('nicodes/loon@v0.2.0', entry)
+            self.assertIn('nicodes/loon@v0.3.0', entry)
             self.assertIn('nicodes/emden@v0.1.0', entry)
             game = (project / 'game.goose').read_text(encoding='utf-8')
             for field in ('layers:', 'layer_count:', 'pause_key:'):
@@ -92,6 +93,22 @@ class Workflows(unittest.TestCase):
                 checked = termcade('dev', 'check', ROOT / 'examples' / name)
                 self.assertEqual(checked.returncode, 0, checked.stderr)
                 self.assertEqual(checked.stdout.strip(), f'Score {score}\nComplete {complete}')
+
+
+    def test_replays_recorded_before_aukio_give_the_same_results(self):
+        # Played live with Termcade v0.5.0 (Goose 2026.4, the arcade's own wait loop) before the Library moved to Aukio,
+        # and recorded with --record. The simulation never touches Aukio or a clock, so a replay gives what it gave then.
+        recorded = {'starter': (1, 'no'), 'downstack': (418, 'no'), 'glyphstorm': (0, 'no'), 'hollowrun': (137, 'yes'),
+                    'cinderwake': (376, 'no'), 'wardline': (800, 'no'), 'gravwell': (0, 'no'), 'silt': (3, 'no')}
+        goose = shutil.which('goose')
+        self.assertIsNotNone(goose, 'goose is not on the PATH: run through Mise')
+        for name, (score, complete) in recorded.items():
+            with self.subTest(name=name):
+                done = subprocess.run([goose, 'run', '--offline', str(ROOT / 'examples' / name / 'main.goose'), '--',
+                                       '--replay', str(ROOT / 'tests/recorded' / f'{name}.txt')],
+                                      cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=300)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.strip(), f'Score {score}\nComplete {complete}')
 
 
 class GitHubFixture:

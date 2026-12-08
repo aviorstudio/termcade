@@ -810,6 +810,46 @@ class Journeys(unittest.TestCase):
             arcade.send(b'\x03')
             arcade.restored()
 
+    def test_signals_end_the_library_cleanly(self):
+        # Aukio owns the process's signals: each one is held, reported to the loop and ends it with the terminal restored.
+        for name in ('SIGINT', 'SIGTERM', 'SIGHUP'):
+            with self.subTest(signal=name), tempfile.TemporaryDirectory(prefix='termcade-signal-') as data:
+                with Arcade(data_dir=data) as arcade:
+                    arcade.contains('› Downstack')
+                    os.kill(arcade.game_pid, getattr(signal, name))
+                    arcade.restored()
+
+    def test_signal_while_a_game_runs(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-signal-game-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('› Downstack')
+            arcade.send(b'\r')
+            arcade.contains('MARATHON')
+            arcade.send(b'\r')
+            arcade.contains('NEXT')
+            os.kill(arcade.game_pid, signal.SIGTERM)
+            arcade.restored()
+
+    @unittest.skipUnless(os.path.exists('/proc/self/stat'), 'CPU time is read from /proc')
+    def test_idle_library_sleeps_in_the_wait(self):
+        def cpu_seconds(pid):
+            fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+            return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK')
+
+        with tempfile.TemporaryDirectory(prefix='termcade-idle-') as data, Arcade(data_dir=data) as arcade:
+            arcade.contains('› Downstack')
+            # Let the start-up probe and the first frames finish, then watch what an idle Library costs.
+            end = time.monotonic() + 1
+            while time.monotonic() < end:
+                arcade.pump()
+            before, started = cpu_seconds(arcade.game_pid), time.monotonic()
+            while time.monotonic() - started < 3:
+                arcade.pump()
+            used = cpu_seconds(arcade.game_pid) - before
+            # The Library redraws on a 50 ms timer; waiting in the operating system between wakes costs a few percent.
+            self.assertLess(used / (time.monotonic() - started), 0.25, f'{used:.2f}s of CPU in 3s')
+            arcade.send(b'\x03')
+            arcade.restored()
+
     def test_generated_game_and_signal_cleanup(self):
         with tempfile.TemporaryDirectory(prefix='termcade-pty-') as temporary:
             folder = Path(temporary)

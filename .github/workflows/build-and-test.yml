@@ -31,45 +31,12 @@ jobs:
           - runner: windows-2025
             target: Windows-x86_64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    env:
-      MISE_DISABLE_TOOLS: ${{ matrix.target == 'Linux-arm64' && 'github:aardappel/goose' || '' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      # Goose's audio package builds SDL3 from source. SDL needs its X11 or Wayland headers at configure time and
-      # only builds the ALSA, PulseAudio and PipeWire backends (loaded at run time) when their headers are present,
-      # so without them the released Linux binaries would have no real audio output.
-      - name: Install the Linux packages SDL3 needs for video and audio backends
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxext-dev libxcursor-dev libxi-dev \
-            libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev
-      - name: Check out the pinned Goose toolchain source on Linux arm64
-        if: matrix.target == 'Linux-arm64'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: aardappel/goose
-          ref: 6c1fbc788f6eb1f17db4cab998353d7540ed825d
-          path: .artifacts/goose-source
-          submodules: recursive
-          persist-credentials: false
-      - name: Build Goose on Linux arm64
-        if: matrix.target == 'Linux-arm64'
-        shell: bash
-        run: |
-          cmake -S .artifacts/goose-source -B .artifacts/goose-compiler -DCMAKE_BUILD_TYPE=Release
-          cmake --build .artifacts/goose-compiler --parallel 3
-          echo "$GITHUB_WORKSPACE/.artifacts/goose-compiler" >> "$GITHUB_PATH"
-          echo "GOOSE_STDLIB=$GITHUB_WORKSPACE/.artifacts/goose-source/stdlib" >> "$GITHUB_ENV"
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
-        with:
-          version: "2026.9.12"
-          cache: false
-      - run: mise run setup
+      - uses: ./.github/actions/toolchain
       - run: mise run build
       - run: mise run test
       - if: runner.os != 'Windows'

@@ -126,18 +126,18 @@ goose run --offline main.goose -- --replay out.txt --seed 7</code></pre></div>
 <section>
   <h2 id="contributing">Contributor tasks</h2>
   <h3 id="mise-tasks">Mise tasks</h3>
-  <p>In a checkout of the repository, Mise pins the Goose compiler and Python. <code>mise run help</code> works offline before setup. <code>mise run test</code> runs every implemented group against the current build; it installs nothing and builds nothing, so run <code>mise run build</code> again after changing source.</p>
+  <p>In a checkout of the repository, Mise pins CMake, Ninja and Python, and <code>mise run setup</code> builds the Goose compiler named in <code>goose.pin</code>. <code>mise run help</code> works offline before setup. <code>mise run test</code> runs every implemented group against the current build; it installs nothing and builds nothing, so run <code>mise run build</code> again after changing source.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>mise run help</code></pre></div>
   <figure class="output"><figcaption>mise run help</figcaption><pre><code>build             Build and verify the native arcade and toolkit bundle
 fmt               Format the Goose sources
 help              List the implemented commands
-setup             Prepare the locked compiler, library packages and PTY test dependency
+setup             Build the pinned Goose compiler and prepare packages, platform files and the PTY test dependency
 test              Run the checks against the current build
-test:e2e          Drive the built arcade and a generated game in a POSIX terminal
-test:integration  Verify the built CLI, scaffolded project and example replays
-test:lint         Check Goose formatting and type-check the app and examples
+test:e2e          Drive the built arcade and a generated game in a terminal: a pseudo-terminal on POSIX, ConPTY on Windows
+test:integration  Verify the built CLI, scaffolded project, example replays and replays recorded before Aukio
+test:lint         Check Goose formatting, where Aukio may appear, and that the app, examples and tests type-check
 test:security     Check local project path and overwrite boundaries
-test:unit         Check input, timing, effects, sound cues and every game&#x27;s rules headlessly</code></pre></figure>
+test:unit         Check input, timing, timer pacing, effects, sound cues and every game&#x27;s rules headlessly</code></pre></figure>
   <p>Long balance runs are manual commands in the repository (for example <code>goose run --offline tests/wardline.goose -- --bot 42 x 0 1</code> plays a full Wardline run with the build bot, and <code>goose run --offline --debug tests/cinderwake.goose -- --bench</code> prints entity counts against milliseconds per tick). The README of each example folder and the tests directory show the rest.</p>
 </section>
 

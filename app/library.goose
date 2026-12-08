@@ -6,6 +6,7 @@ import loon.terminal;
 import math;
 import std;
 import .games;
+import .runtime;
 import .splash;
 import termcade.sound.session;
 import termcade.src.install;
@@ -250,13 +251,7 @@ fn update_splash(model: Library&, context: loon_terminal::EventLoop&, event: loo
     return loon_terminal::LoopAction.Wait;
 }
 
-fn update(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::AppEvent<bool>,
-    _text: const u8[:]) -> loon_terminal::LoopAction {
-    var terminal = loon_terminal::Event.Idle;
-    match event {
-        Effect _ => { return loon_terminal::LoopAction.Quit; },
-        Terminal input => { terminal = input.event; },
-    }
+fn update(model: Library&, context: loon_terminal::EventLoop&, terminal: loon_terminal::Event) -> loon_terminal::LoopAction {
     match terminal {
         Resize resize => { model.size = resize.size; },
         Key input => {
@@ -656,10 +651,10 @@ fn paint_screen(model: Library&, frame: loon::Frame&) {
 }
 
 fn open(splash: bool, mute: bool) -> bool {
-    loon_terminal::interrupt_trap();
-    // Loon's interruption trap comes first, so an interruption is recorded from here on whatever threads the
-    // mixer starts. The mixer opens before the terminal session and closes after Loon restores the terminal.
-    // If there is no device the arcade simply stays silent.
+    // Aukio takes the signals first, so an interruption is recorded from here on whatever threads the mixer starts.
+    // The mixer opens before the terminal session and closes after Loon restores the terminal. If there is no device
+    // the arcade simply stays silent.
+    termcade_runtime::begin();
     var sound = termcade_sound::open_session(termcade::load_sound_level(), mute || termcade::mute_from_environment());
     var keys = loon_terminal::KeyTracker { .. };
     var surface = loon::Surface { .. };
@@ -677,9 +672,11 @@ fn open(splash: bool, mute: bool) -> bool {
         termcade::negotiate_terminal(session, decoder, keys, scratch);
         model.splash = splash && termcade_splash::fits(model.size.width, model.size.height);
         loon_terminal::set_timer(context, LIBRARY_TIMER, if model.splash { SPLASH_TIMER_MS } else { 50 }, true);
+        let source = termcade_runtime::attach();
+        defer { termcade_runtime::detach(source); }
         var result = true;
         while true {
-            result = loon_terminal::run_effects<bool>(session, model, context, decoder, display, 500, termcade::poll_shutdown, update, paint_screen);
+            result = termcade_runtime::drive(session, model, context, decoder, display, update, paint_screen);
             if !result || model.launch < 0 { break; }
             // An installed game runs as its own program in this terminal. The session is suspended for it and
             // resumed afterwards, with the next frame repainted in full.
@@ -697,8 +694,9 @@ fn open(splash: bool, mute: bool) -> bool {
         result
     };
     termcade_sound::close_session(sound);
+    // The signals stay with Aukio until the terminal is restored and the mixer is closed.
+    termcade_runtime::finish();
     let stopped = loon_terminal::interrupted();
-    loon_terminal::interrupt_release();
     if !ok && !stopped { write_stderr("Termcade could not open or use this terminal\n"); }
     return ok || stopped;
 }
