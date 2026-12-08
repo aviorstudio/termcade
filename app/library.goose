@@ -2,6 +2,7 @@ namespace termcade_library;
 
 import termcade;
 import loon;
+import loon.terminal;
 import math;
 import std;
 import .games;

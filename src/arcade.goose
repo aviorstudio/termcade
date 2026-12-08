@@ -7,6 +7,7 @@ import .game;
 import .scores;
 import .sound;
 import loon;
+import loon.terminal;
 import os;
 import std;
 

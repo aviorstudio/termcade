@@ -1,5 +1,6 @@
+import platform.loon;
 import termcade from "..";
-import loon from "nicodes/loon@v0.1.0";
+import loon from "nicodes/loon@v0.2.0";
 import emden from "nicodes/emden@v0.1.0";
 import riffle from "nicodes/riffle@v0.3.0";
 import .library;

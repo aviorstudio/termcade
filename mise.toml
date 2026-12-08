@@ -22,6 +22,16 @@ run = "mise tasks ls"
 description = "Prepare the locked compiler, library packages and PTY test dependency"
 run = [
   "mise install --locked",
+  "goose run --offline tools/gen_platform.goose -- app loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- tests loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/cinderwake loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/downstack loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/glyphstorm loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/gravwell loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/hollowrun loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/silt loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/starter loon loon.terminal",
+  "goose run --offline tools/gen_platform.goose -- examples/wardline loon loon.terminal",
   "goose fetch app/main.goose",
   "python -m pip install --require-hashes --target .artifacts/pty-python -r tests/requirements.txt",
 ]

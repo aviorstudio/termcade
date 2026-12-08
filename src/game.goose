@@ -1,6 +1,7 @@
 namespace termcade;
 
 import loon;
+import loon.terminal;
 import os;
 import std;
 

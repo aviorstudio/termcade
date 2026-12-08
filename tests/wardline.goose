@@ -1,7 +1,8 @@
+import platform.loon;
 namespace wardline;
 
 import termcade from "..";
-import loon from "nicodes/loon@v0.1.0";
+import loon from "nicodes/loon@v0.2.0";
 import emden from "nicodes/emden@v0.1.0";
 import termcade.examples.wardline.model;
 import termcade.examples.wardline.field;
