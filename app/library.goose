@@ -57,10 +57,17 @@ struct Library {
     board:   i32                  = 0,
     pending: i32                  = 0,
     view:    termcade_board::View = termcade_board::View { .. },
-    // Submitting: 0 asking for a name, 1 confirming, 2 sending, 3 the answer.
+    // Submitting: 0 asking the player to sign in, 1 confirming, 2 sending, 3 the answer.
     stage:   i32                     = 0,
-    entry:   u8[..24]                = [],
     receipt: termcade_board::Receipt = termcade_board::Receipt { .. },
+    // The account: the Clerk client, and the account screen (a stage, what is being typed and the last answer). `acct_from_submit`
+    // returns to the submit screen after a sign-in.
+    account:          termcade_board::Account = termcade_board::Account { .. },
+    acct_stage:       i32                     = 0,
+    acct_entry:       u8[..128]               = [],
+    acct_op:          i32                     = 0,
+    acct_from_submit: bool                    = false,
+    acct_reply:       termcade_board::Reply   = termcade_board::Reply { .. },
     // What to tell the player about the last installed game they ran (shown until the next key). Last: it is resizable.
     notice: u8[>..] = [],
 }
@@ -136,6 +143,10 @@ fn update_menu(model: Library&, context: loon_terminal::EventLoop&, event: loon_
             }
             if key.code == loon_terminal::KeyCode.Character && (key.scalar == 'l' || key.scalar == 'L') {
                 open_board(model, context, false);
+                return loon_terminal::LoopAction.Draw;
+            }
+            if key.code == loon_terminal::KeyCode.Character && (key.scalar == 'a' || key.scalar == 'A') {
+                open_account(model, context, false);
                 return loon_terminal::LoopAction.Draw;
             }
             let mask = termcade::key_mask(key);
@@ -302,7 +313,8 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, terminal: loon_te
 
 const OVERLAY_BOARD = 3;
 const OVERLAY_SUBMIT = 4;
-const STAGE_NAME = 0;
+const OVERLAY_ACCOUNT = 5;
+const STAGE_SIGNIN = 0;
 const STAGE_CONFIRM = 1;
 const STAGE_SENDING = 2;
 const STAGE_RESULT = 3;
@@ -371,22 +383,13 @@ fn open_board(model: Library&, context: loon_terminal::EventLoop&, from_game: bo
     start_overlay(model, context, OVERLAY_BOARD);
 }
 
-// Puts the saved name, if any, in the name entry.
-fn load_entry(model: Library&) {
-    model.entry.clear();
-    let saved = termcade_board::saved_name();
-    for c in saved[..] { if model.entry.len < 24 { model.entry.push(c); } }
-}
-
 fn open_submit(model: Library&, context: loon_terminal::EventLoop&) {
     let index = finished_board(model);
     if index < 0 { return; }
     model.board = index;
     model.from_game = true;
     model.receipt = termcade_board::Receipt { .. };
-    model.entry.clear();
-    load_entry(model);
-    model.stage = if termcade_board::valid_name(model.entry[..]) { STAGE_CONFIRM } else { STAGE_NAME };
+    model.stage = if termcade_board::has_account(model.account) { STAGE_CONFIRM } else { STAGE_SIGNIN };
     start_overlay(model, context, OVERLAY_SUBMIT);
 }
 
@@ -401,9 +404,12 @@ fn update_overlay(model: Library&, context: loon_terminal::EventLoop&, event: lo
             } else if model.pending == 2 {
                 model.pending = 0;
                 let replay = model.scratch.replay[..];
-                termcade_board::submit(model.board, replay, model.entry[..], model.receipt);
+                termcade_board::submit(model.board, replay, model.account, model.receipt);
                 model.stage = STAGE_RESULT;
                 if model.receipt.ok { ui_sound(model, termcade_sound::UI_START); }
+            } else if model.pending == 3 {
+                model.pending = 0;
+                run_account_step(model);
             }
             return loon_terminal::LoopAction.Draw;
         },
@@ -414,6 +420,7 @@ fn update_overlay(model: Library&, context: loon_terminal::EventLoop&, event: lo
             }
             if key.modifiers.control && termcade::quit_key(key) { return loon_terminal::LoopAction.Quit; }
             if model.overlay == OVERLAY_BOARD { return update_board(model, context, event, key); }
+            if model.overlay == OVERLAY_ACCOUNT { return update_account(model, context, event, key); }
             return update_submit(model, context, event, key);
         },
         Resize resize => { return loon_terminal::LoopAction.Draw; },
@@ -443,9 +450,7 @@ fn update_board(model: Library&, context: loon_terminal::EventLoop&, event: loon
     if model.from_game && key_of(event, 's', 's') != 0 {
         model.overlay = OVERLAY_SUBMIT;
         model.receipt = termcade_board::Receipt { .. };
-        model.entry.clear();
-        load_entry(model);
-        model.stage = if termcade_board::valid_name(model.entry[..]) { STAGE_CONFIRM } else { STAGE_NAME };
+        model.stage = if termcade_board::has_account(model.account) { STAGE_CONFIRM } else { STAGE_SIGNIN };
         return loon_terminal::LoopAction.Draw;
     }
     return loon_terminal::LoopAction.Wait;
@@ -465,21 +470,13 @@ fn update_submit(model: Library&, context: loon_terminal::EventLoop&, event: loo
         close_overlay(model, context);
         return loon_terminal::LoopAction.Draw;
     }
-    if model.stage == STAGE_NAME {
-        if enter && termcade_board::valid_name(model.entry[..]) {
-            if !termcade_board::save_name(model.entry[..]) {
-                model.receipt = termcade_board::Receipt { .. };
-                model.receipt.message.append("The name could not be saved on this computer.");
-                model.stage = STAGE_RESULT;
-            } else { model.stage = STAGE_CONFIRM; }
-        } else if key.code == loon_terminal::KeyCode.Backspace && model.entry.len > 0 { model.entry.pop(); }
-        else if name_char(key) && model.entry.len < termcade_board::NAME_MAX { model.entry.push(key.scalar as! u8); }
-        else { return loon_terminal::LoopAction.Wait; }
-        return loon_terminal::LoopAction.Draw;
+    if model.stage == STAGE_SIGNIN {
+        if enter || key_of(event, 'a', 'a') != 0 { open_account(model, context, true); return loon_terminal::LoopAction.Draw; }
+        return loon_terminal::LoopAction.Wait;
     }
     if model.stage == STAGE_CONFIRM {
         if enter { model.stage = STAGE_SENDING; model.pending = 2; return loon_terminal::LoopAction.Draw; }
-        if key_of(event, 'n', 'n') != 0 { model.stage = STAGE_NAME; return loon_terminal::LoopAction.Draw; }
+        if key_of(event, 'a', 'a') != 0 { open_account(model, context, true); return loon_terminal::LoopAction.Draw; }
         return loon_terminal::LoopAction.Wait;
     }
     // The answer.
@@ -488,12 +485,177 @@ fn update_submit(model: Library&, context: loon_terminal::EventLoop&, event: loo
         if key_of(event, 'l', 'l') != 0 { model.overlay = OVERLAY_BOARD; model.pending = 1; model.view = termcade_board::View { .. }; return loon_terminal::LoopAction.Draw; }
         return loon_terminal::LoopAction.Wait;
     }
-    if enter || key_of(event, 't', 't') != 0 {
-        if model.receipt.name_problem { model.stage = STAGE_NAME; } else { model.stage = STAGE_SENDING; model.pending = 2; }
+    if model.receipt.signin_problem {
+        if enter || key_of(event, 'a', 'a') != 0 { open_account(model, context, true); return loon_terminal::LoopAction.Draw; }
+        return loon_terminal::LoopAction.Wait;
+    }
+    if enter || key_of(event, 't', 't') != 0 { model.stage = STAGE_SENDING; model.pending = 2; return loon_terminal::LoopAction.Draw; }
+    if key_of(event, 'a', 'a') != 0 { open_account(model, context, true); return loon_terminal::LoopAction.Draw; }
+    return loon_terminal::LoopAction.Wait;
+}
+
+// ---- The account screen ----
+
+const AC_HOME = 0;
+const AC_IDENT = 1;
+const AC_EMAIL = 2;
+const AC_CODE = 3;
+const AC_NAME = 4;
+const AC_WORK = 5;
+const AC_DONE = 6;
+
+const OP_SIGN_IN = 1;
+const OP_SIGN_UP = 2;
+const OP_CODE = 3;
+const OP_USERNAME = 4;
+const OP_RESEND = 5;
+const OP_SIGN_OUT = 6;
+
+fn open_account(model: Library&, context: loon_terminal::EventLoop&, from_submit: bool) {
+    model.acct_from_submit = from_submit;
+    model.acct_stage = AC_HOME;
+    model.acct_entry.clear();
+    model.acct_reply = termcade_board::Reply { .. };
+    termcade_board::account_load(model.account);
+    if model.overlay == 0 { start_overlay(model, context, OVERLAY_ACCOUNT); } else { model.overlay = OVERLAY_ACCOUNT; ui_sound(model, termcade_sound::UI_OPEN); }
+}
+
+// Leaves the account screen: back to the submit screen it came from (now signed in, ready to send), or out.
+fn leave_account(model: Library&, context: loon_terminal::EventLoop&) {
+    if model.acct_from_submit {
+        model.overlay = OVERLAY_SUBMIT;
+        model.stage = if termcade_board::has_account(model.account) { STAGE_CONFIRM } else { STAGE_SIGNIN };
+        model.receipt = termcade_board::Receipt { .. };
+        return;
+    }
+    close_overlay(model, context);
+}
+
+fn begin_work(model: Library&, op: i32) {
+    model.acct_op = op;
+    model.acct_stage = AC_WORK;
+    model.pending = 3;
+}
+
+// Runs the network step the player asked for, on the tick after "Working" was drawn.
+fn run_account_step(model: Library&) {
+    var reply = termcade_board::Reply { .. };
+    let entry = str(model.acct_entry[..]);
+    let op = model.acct_op;
+    if op == OP_SIGN_IN { termcade_board::sign_in_begin(model.account, entry[..], reply); }
+    else if op == OP_SIGN_UP { termcade_board::sign_up_begin(model.account, entry[..], reply); }
+    else if op == OP_CODE { termcade_board::code_submit(model.account, entry[..], reply); }
+    else if op == OP_USERNAME { termcade_board::username_submit(model.account, entry[..], reply); }
+    else if op == OP_RESEND { termcade_board::code_resend(model.account, reply); }
+    else { termcade_board::sign_out(model.account, reply); }
+    model.acct_reply = reply;
+    let answer = reply.answer;
+    if answer == termcade_board::Answer.CodeSent {
+        model.acct_stage = AC_CODE;
+        if op != OP_RESEND { model.acct_entry.clear(); }
+        model.acct_reply.message.clear();
+        model.acct_reply.message.append(if op == OP_RESEND { "A new code is on its way." } else { "A code was sent to your email address." });
+    } else if answer == termcade_board::Answer.NeedsUsername {
+        model.acct_stage = AC_NAME;
+        model.acct_entry.clear();
+    } else if answer == termcade_board::Answer.SignedIn || answer == termcade_board::Answer.SignedOut {
+        model.acct_stage = AC_DONE;
+        ui_sound(model, termcade_sound::UI_START);
+    } else if op == OP_SIGN_IN || op == OP_SIGN_UP {
+        model.acct_stage = AC_DONE;
+    } else {
+        // A wrong code or a taken username can be retried where it was typed.
+        model.acct_stage = if op == OP_USERNAME { AC_NAME } else if op == OP_SIGN_OUT { AC_DONE } else { AC_CODE };
+    }
+}
+
+// Whether the key is a character for the field being typed.
+fn entry_char(model: Library&, key: loon_terminal::Key) -> bool {
+    if key.code != loon_terminal::KeyCode.Character { return false; }
+    let c = key.scalar;
+    if model.acct_stage == AC_CODE { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+    if model.acct_stage == AC_NAME { return name_char(key); }
+    return c > 32 && c < 127;
+}
+
+fn update_account(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event, key: loon_terminal::Key) -> loon_terminal::LoopAction {
+    let stage = model.acct_stage;
+    if stage == AC_WORK { return loon_terminal::LoopAction.Wait; }
+    let escape = key.code == loon_terminal::KeyCode.Escape;
+    let enter = key.code == loon_terminal::KeyCode.Enter;
+    if stage == AC_HOME || stage == AC_DONE {
+        if escape || (stage == AC_DONE && enter) {
+            if stage == AC_DONE && !escape { model.acct_stage = AC_HOME; model.acct_reply = termcade_board::Reply { .. }; if model.acct_from_submit && termcade_board::has_account(model.account) { leave_account(model, context); } return loon_terminal::LoopAction.Draw; }
+            leave_account(model, context);
+            return loon_terminal::LoopAction.Draw;
+        }
+        if key_of(event, 'i', 'i') != 0 { model.acct_stage = AC_IDENT; model.acct_entry.clear(); model.acct_reply = termcade_board::Reply { .. }; return loon_terminal::LoopAction.Draw; }
+        if key_of(event, 'u', 'u') != 0 { model.acct_stage = AC_EMAIL; model.acct_entry.clear(); model.acct_reply = termcade_board::Reply { .. }; return loon_terminal::LoopAction.Draw; }
+        if key_of(event, 'o', 'o') != 0 && termcade_board::has_account(model.account) { begin_work(model, OP_SIGN_OUT); return loon_terminal::LoopAction.Draw; }
+        return loon_terminal::LoopAction.Wait;
+    }
+    if escape {
+        termcade_board::flow_cancel(model.account);
+        model.acct_stage = AC_HOME;
+        model.acct_entry.clear();
+        model.acct_reply = termcade_board::Reply { .. };
         return loon_terminal::LoopAction.Draw;
     }
-    if key_of(event, 'n', 'n') != 0 { model.stage = STAGE_NAME; return loon_terminal::LoopAction.Draw; }
+    if enter && model.acct_entry.len > 0 {
+        begin_work(model, if stage == AC_IDENT { OP_SIGN_IN } else if stage == AC_EMAIL { OP_SIGN_UP } else if stage == AC_CODE { OP_CODE } else { OP_USERNAME });
+        return loon_terminal::LoopAction.Draw;
+    }
+    // The code can be asked for again with Tab (letters are part of a code).
+    if stage == AC_CODE && key.code == loon_terminal::KeyCode.Tab { begin_work(model, OP_RESEND); return loon_terminal::LoopAction.Draw; }
+    if key.code == loon_terminal::KeyCode.Backspace && model.acct_entry.len > 0 { model.acct_entry.pop(); return loon_terminal::LoopAction.Draw; }
+    if entry_char(model, key) && model.acct_entry.len < 120 { model.acct_entry.push(key.scalar as! u8); return loon_terminal::LoopAction.Draw; }
     return loon_terminal::LoopAction.Wait;
+}
+
+fn paint_account(model: Library&, frame: loon::Frame&) {
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, style(BRIGHT));
+    let left: i32 = 2;
+    loon::text(frame, frame.area, left, 1, "Account", row_style(0x7ce8ff, true));
+    let who = termcade_board::account_label(model.account);
+    let signed = termcade_board::has_account(model.account);
+    let as_who = if who.len > 0 { str(" as ", who[..]) } else { str("") };
+    let status = if signed { str("Signed in", as_who[..]) } else { str("Not signed in") };
+    loon::text(frame, frame.area, left, 2, status[..], row_style(if signed { 0x6dffb0 } else { MUTED }, signed));
+    var controls = "";
+    let stage = model.acct_stage;
+    if stage == AC_HOME {
+        loon::text(frame, frame.area, left, 4, "An account puts your verified scores on the leaderboard under your username.", row_style(MUTED));
+        loon::text(frame, frame.area, left, 5, "You sign in with an email code: no password is kept. Your scores stay on this computer either way.", row_style(MUTED));
+        controls = if signed { "  I Sign in as someone else   U Sign up   O Sign out   Esc Back" } else { "  I Sign in   U Sign up   Esc Back" };
+    } else if stage == AC_IDENT || stage == AC_EMAIL {
+        loon::text(frame, frame.area, left, 4, if stage == AC_IDENT { "Your email address or username:" } else { "Your email address:" }, row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, str(model.acct_entry[..], "_")[..], row_style(0xffd166, true));
+        loon::text(frame, frame.area, left, 8, "Clerk emails you a code. Nothing else is asked.", row_style(MUTED));
+        controls = "  Type   Enter Send a code   Esc Cancel";
+    } else if stage == AC_CODE {
+        loon::text(frame, frame.area, left, 4, "Enter the code from the email:", row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, str("Code: ", model.acct_entry[..], "_")[..], row_style(0xffd166, true));
+        controls = "  Type   Enter Submit   Tab Send a new code   Esc Cancel";
+    } else if stage == AC_NAME {
+        loon::text(frame, frame.area, left, 4, "Choose a username for the leaderboard: letters, digits, _ or -.", row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, str("Username: ", model.acct_entry[..], "_")[..], row_style(0xffd166, true));
+        controls = "  Type   Enter Continue   Esc Cancel";
+    } else if stage == AC_WORK {
+        loon::text(frame, frame.area, left, 4, "Working…", row_style(MUTED));
+    } else {
+        let ok = model.acct_reply.answer == termcade_board::Answer.SignedIn || model.acct_reply.answer == termcade_board::Answer.SignedOut;
+        let text = if model.acct_reply.answer == termcade_board::Answer.SignedIn { str("You are signed in", as_who[..], ".") }
+            else if model.acct_reply.answer == termcade_board::Answer.SignedOut { str("You are signed out.") }
+            else { str(model.acct_reply.message[..]) };
+        loon::text(frame, frame.area, left, 4, text[..], row_style(if ok { 0x6dffb0 } else { 0xffd166 }, true));
+        controls = "  Enter Continue   Esc Back";
+    }
+    let notice_row: i32 = if stage == AC_CODE || stage == AC_NAME { 8 } else { 10 };
+    if stage != AC_DONE && stage != AC_HOME && stage != AC_WORK && model.acct_reply.message.len > 0 {
+        loon::text(frame, frame.area, left, notice_row, model.acct_reply.message[..], row_style(0xffd166));
+    }
+    loon::text(frame, frame.area, 0, frame.area.height - 1, controls, row_style(MUTED));
 }
 
 fn board_title(model: Library&) -> u8[>..] {
@@ -541,15 +703,17 @@ fn paint_submit(model: Library&, frame: loon::Frame&) {
     loon::text(frame, frame.area, left, 1, str("Submit score · ", board_title(model)[..])[..], row_style(0x7ce8ff, true));
     loon::text(frame, frame.area, left, 2, str("This run: ", termcade_board::score_text(model.board, result.score)[..])[..], row_style(BRIGHT));
     var controls = "  Esc Cancel";
-    if model.stage == STAGE_NAME {
-        loon::text(frame, frame.area, left, 4, "Choose a display name: 3 to 20 letters, digits, _ or -.", row_style(MUTED));
-        loon::text(frame, frame.area, left, 6, str("Name: ", model.entry[..], "_")[..], row_style(0xffd166, true));
-        controls = "  Type a name   Enter Continue   Esc Cancel";
+    if model.stage == STAGE_SIGNIN {
+        loon::text(frame, frame.area, left, 4, "Sign in to put this score on the leaderboard.", row_style(BRIGHT));
+        loon::text(frame, frame.area, left, 5, "Your score is already saved on this computer. An account only adds it to the shared board.", row_style(MUTED));
+        controls = "  A Sign in or sign up   Esc Cancel";
     } else if model.stage == STAGE_CONFIRM {
-        loon::text(frame, frame.area, left, 4, str("Send this run as ", model.entry[..], " to ", termcade_board::base_url()[..], "?")[..], row_style(BRIGHT));
-        loon::text(frame, frame.area, left, 5, "The score is checked by replaying the run, so the replay of this run is uploaded with your name.", row_style(MUTED));
-        loon::text(frame, frame.area, left, 6, "A random key saved on this computer proves later runs are yours; nothing else is sent.", row_style(MUTED));
-        controls = "  Enter Submit   N Change name   Esc Cancel";
+        let who = termcade_board::account_label(model.account);
+        let as_name = if who.len > 0 { str(who[..]) } else { str("your account") };
+        loon::text(frame, frame.area, left, 4, str("Send this run as ", as_name[..], " to ", termcade_board::base_url()[..], "?")[..], row_style(BRIGHT));
+        loon::text(frame, frame.area, left, 5, "The score is checked by replaying the run, so the replay of this run is uploaded with your account name.", row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, "A short-lived session token proves it is you; nothing else is sent.", row_style(MUTED));
+        controls = "  Enter Submit   A Account   Esc Cancel";
     } else if model.stage == STAGE_SENDING {
         loon::text(frame, frame.area, left, 4, "Sending…", row_style(MUTED));
         controls = "";
@@ -559,7 +723,7 @@ fn paint_submit(model: Library&, frame: loon::Frame&) {
         controls = "  Enter Done   L Leaderboard";
     } else {
         loon::text(frame, frame.area, left, 4, model.receipt.message[..], row_style(0xffd166, true));
-        controls = if model.receipt.name_problem { "  Enter Change name   Esc Cancel" } else { "  Enter Try again   N Change name   Esc Cancel" };
+        controls = if model.receipt.signin_problem { "  Enter Sign in   Esc Cancel" } else { "  Enter Try again   A Account   Esc Cancel" };
     }
     loon::text(frame, frame.area, 0, frame.area.height - 1, controls, row_style(MUTED));
 }
@@ -587,7 +751,7 @@ fn compact(model: Library&, frame: loon::Frame&) {
                 if selected { accent } else { loon::Style { .. } });
         }
     }
-    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   L Board   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
+    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   L Board   A Account   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
 }
 
 // The card of an installed game, which has no preview of its own: its name in the pixel font and where it came from.
@@ -784,7 +948,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         loon::text(frame, frame.area, 0, height - 2, str("  ", model.notice[..min(model.notice.len, width - 4)]), row_style(0xffb347));
     }
     loon::text(frame, frame.area, 0, height - 1,
-        str("  ↑↓ Move  Enter Play  L Board  P Pixel detail: ", detail_summary(model), "  S Sound: ", sound_summary(model), "  Esc Quit"), row_style(MUTED));
+        str("  ↑↓ Move  Enter Play  L Board  A Account  P Pixel detail: ", detail_summary(model), "  S Sound: ", sound_summary(model), "  Esc Quit"), row_style(MUTED));
 }
 
 // "Auto (Sextant)" or the chosen name, for the footer.
@@ -933,6 +1097,7 @@ fn paint_screen(model: Library&, frame: loon::Frame&) {
     }
     if model.overlay == 3 { paint_board(model, frame); return; }
     if model.overlay == 4 { paint_submit(model, frame); return; }
+    if model.overlay == 5 { paint_account(model, frame); return; }
     if !model.playing && model.screen == 1 { paint_detail(model, frame); return; }
     if !model.playing && model.screen == 2 { paint_sound(model, frame); return; }
     if !model.playing { paint_library(model, frame); return; }
