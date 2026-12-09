@@ -713,7 +713,7 @@ class Journeys(unittest.TestCase):
         clerk.new_user('ada@example.com', 'ada_lovelace')
         with tempfile.TemporaryDirectory(prefix='termcade-account-') as data:
             with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
-                arcade.contains('A Account')
+                arcade.contains('L Board')
                 for identifier in ('ada@example.com', 'ada_lovelace'):
                     arcade.send(b'a')
                     arcade.contains('Not signed in')

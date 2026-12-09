@@ -948,7 +948,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         loon::text(frame, frame.area, 0, height - 2, str("  ", model.notice[..min(model.notice.len, width - 4)]), row_style(0xffb347));
     }
     loon::text(frame, frame.area, 0, height - 1,
-        str("  ↑↓ Move  Enter Play  L Board  A Account  P Pixel detail: ", detail_summary(model), "  S Sound: ", sound_summary(model), "  Esc Quit"), row_style(MUTED));
+        str("  ↑↓ Move  Enter Play  L Board  P Pixel detail: ", detail_summary(model), "  S Sound: ", sound_summary(model), "  Esc Quit"), row_style(MUTED));
 }
 
 // "Auto (Sextant)" or the chosen name, for the footer.
