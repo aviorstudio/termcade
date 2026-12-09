@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: ac11f90887db6fdd5fec472629e5133c142e454bba1234d018d7ef960dbb1a6f -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: ebb5ead0e8482e3e90935c1a4b0efff112c03543a7efad7168248f85ff9b2f4c -->
 
 # Termcade
 
@@ -135,6 +135,8 @@ Cinderwake draws one pixel per terminal column, so a bigger terminal shows more 
 A bundled game is registered in `app/games.goose`: one row in the catalog (name, summary, description, best-score labels), one field and constructor in the shelf, and one line each for running, painting and previewing it. The Library layout works from that list.
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
+
+Five games have online leaderboards, and you need an account only to put a score on one. Press A in the Library for the account screen: sign up with an email address, then the code Clerk emails you, then a username; or sign in with an email address or a username and an emailed code. No password is kept. Termcade keeps only Clerk's client token in its data folder (mode 0600, passed to `curl` in a private file, never on a command line) and mints a short-lived session token for each submission. Scores are always saved on your computer, signed in or not, and a run is sent only when you press S and confirm. The leaderboard is `https://api.termca.de`; `TERMCADE_API_BASE` names another server. `TERMCADE_CLERK_KEY` names another Clerk instance by its publishable key, for testing.
 
 ## Verify changes
 

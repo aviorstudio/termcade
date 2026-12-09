@@ -3,26 +3,34 @@ namespace termcade_board;
 import termcade;
 import verify.verify;
 import loon.terminal;
+import clerk;
 import json;
 import os;
 import std;
 
-// The leaderboard client. Everything that talks to the leaderboard backend (termcade-be) goes through here:
+// The leaderboard client. Everything that talks to the leaderboard backend (termcade-be) and to the player's Clerk account goes
+// through here:
 //
-//   * Identity is a display name and a per-install key. The key is 32 random bytes as 64 hex digits, made on the first
-//     submission and kept in `<data>/termcade/leaderboard/install-key` with mode 0600. The server stores only its hash.
-//   * The network is the system `curl`, as for `termcade install`. The key never appears in a command line: it goes to curl
-//     in a header file.
+//   * Identity is a Clerk account. The player signs up or signs in from the terminal with an email code (goose-clerk, a sans-IO
+//     client), and a run is sent with `Authorization: Bearer <session token>`, a token minted for that one submission. The server
+//     verifies it and takes the display name from the account's `username`.
+//   * The only secret kept on disk is Clerk's client token, in `<data>/termcade/leaderboard/client-token` with mode 0600 (the file
+//     is created empty, restricted, then filled atomically). The display name of the account is remembered beside it in
+//     `account-name`, which is not secret.
+//   * The network is the system `curl`, as for `termcade install`. No token ever appears in a command line: request headers go to
+//     curl in a private header file, and the response headers (where Clerk rotates the client token) are read from a private
+//     `--dump-header` file.
 //   * A run is replayed locally with the same simulation the server uses before anything is sent, so a run that would be
 //     refused is explained here and nothing is uploaded.
 //   * Nothing is sent unless the player confirms it, and every failure leaves the game, the local scores and the Library
-//     working.
+//     working. Signed out or offline, the score is still saved locally.
 //
 // The API base is `https://api.termca.de`, or TERMCADE_API_BASE (https only, unless it is set, which also allows http for a
-// backend on this machine).
+// backend on this machine). The Clerk instance is the production one, or the one named by the publishable key in
+// TERMCADE_CLERK_KEY (for the development instance); TERMCADE_CLERK_ORIGIN names a Frontend API on this machine for tests.
 
 const DEFAULT_BASE = "https://api.termca.de";
-const KEY_BYTES = 32;
+const PRODUCTION_KEY = "pk_live_Y2xlcmsudGVybWNhLmRlJA";
 const NAME_MIN = 3;
 const NAME_MAX = 20;
 // Rows kept from a board response.
@@ -49,13 +57,13 @@ struct View {
 // What a submission found.
 struct Receipt {
     ok: bool = false,
-    // The server refused the name (taken, or the install already uses another one).
-    name_problem: bool      = false,
-    message:      u8[..200] = [],
-    score:        i64       = 0,
-    best:         i64       = 0,
-    rank:         i64       = 0,
-    new_best:     bool      = false,
+    // The server did not accept the session (sign in again): the account screen is the way forward.
+    signin_problem: bool      = false,
+    message:        u8[..200] = [],
+    score:          i64       = 0,
+    best:           i64       = 0,
+    rank:           i64       = 0,
+    new_best:       bool      = false,
 }
 
 // ---- Configuration and identity ----
@@ -76,12 +84,6 @@ fn base_is_overridden() -> bool {
 fn directory() -> u8[>..] {
     let home = termcade::data_home();
     return if home.len == 0 { [] } else { str(home, "/termcade/leaderboard") };
-}
-
-fn is_hex_key(text: const u8[:]) -> bool {
-    if text.len != KEY_BYTES * 2 { return false; }
-    for c in text { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false; } }
-    return true;
 }
 
 fn chmod_private(path: const u8[:]) {
@@ -106,44 +108,281 @@ fn make_directory() -> bool {
     return dir.len > 0 && termcade::ensure_directory(dir);
 }
 
-// The install key, made and saved on first use. Empty when it cannot be made or saved (nothing is then sent).
-fn install_key() -> u8[>..] {
-    let dir = directory();
-    if dir.len == 0 { return []; }
-    let path = str(dir, "/install-key");
-    var text: u8[>..] = [];
-    if read_file(path, text) {
-        while text.len > 0 && (text[text.len - 1] == '\n' || text[text.len - 1] == '\r') { text.pop(); }
-        if is_hex_key(text[..]) { return text; }
-    }
-    var raw: u8[32] = [0; 32];
-    if !random_bytes(raw[..]) || !make_directory() { return []; }
-    var key: u8[>..] = [];
-    for b in raw {
-        key.push("0123456789abcdef"[(b >> 4) as i64]);
-        key.push("0123456789abcdef"[(b & 15) as i64]);
-    }
-    if !write_private(path, str(key[..], "\n")) { return []; }
-    return key;
-}
-
 fn valid_name(name: const u8[:]) -> bool {
     if name.len < NAME_MIN || name.len > NAME_MAX { return false; }
     for c in name { if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') { return false; } }
     return true;
 }
 
-// The saved display name, or empty.
-fn saved_name() -> u8[>..] {
-    let dir = directory();
-    var text: u8[>..] = [];
-    if dir.len == 0 || !read_file(str(dir, "/player-name"), text) { return []; }
-    while text.len > 0 && (text[text.len - 1] == '\n' || text[text.len - 1] == '\r') { text.pop(); }
-    return if valid_name(text[..]) { text } else { [] };
+// ---- The account ----
+
+/// What an account step found.
+enum Answer {
+    /// A code was emailed: ask for it.
+    CodeSent,
+    /// The email is verified and the instance needs a username: ask for it.
+    NeedsUsername,
+    SignedIn,
+    SignedOut,
+    /// There is no session to use (never signed in, or Clerk no longer accepts it).
+    NotSignedIn,
+    /// The step failed; `message` says why in words for the terminal.
+    Failed,
 }
 
-fn save_name(name: const u8[:]) -> bool {
-    return valid_name(name) && make_directory() && write_file_atomic(str(directory(), "/player-name"), str(name, "\n"));
+struct Reply {
+    answer:  Answer    = Answer.Failed,
+    message: u8[..160] = [],
+}
+
+/// The player's account on this computer: the goose-clerk client (which holds the client token) and the display name.
+struct Account {
+    client: clerk::Client = clerk::Client { .. },
+    // False when no usable Clerk configuration exists (a bad TERMCADE_CLERK_KEY); then every step explains it.
+    usable:   bool = false,
+    loaded:   bool = false,
+    loopback: bool = false,
+    // The display name shown for the account, from the session's `username` claim; remembered in `account-name`.
+    name: u8[..64] = [],
+    // What the player typed to start the flow, used as a display name until a session token names the account.
+    typed: u8[..64] = [],
+}
+
+fn clerk_config(config: clerk::Config&, loopback: bool&) -> bool {
+    var origin: u8[>..] = [];
+    if env("TERMCADE_CLERK_ORIGIN", origin) && origin.len > 0 {
+        loopback = true;
+        return clerk::config_with_origin(origin[..], config);
+    }
+    var key: u8[>..] = [];
+    if env("TERMCADE_CLERK_KEY", key) && key.len > 0 { return clerk::config_from_key(key[..], config); }
+    return clerk::config_from_key(PRODUCTION_KEY, config);
+}
+
+fn trim_line(text: u8[>..]&) {
+    while text.len > 0 && (text[text.len - 1] == '\n' || text[text.len - 1] == '\r') { text.pop(); }
+}
+
+fn token_path() -> u8[>..] { return str(directory(), "/client-token"); }
+fn name_path() -> u8[>..] { return str(directory(), "/account-name"); }
+
+/// The remembered display name of the account, or empty.
+fn account_name() -> u8[>..] {
+    let dir = directory();
+    var text: u8[>..] = [];
+    if dir.len == 0 || !read_file(name_path()[..], text) { return []; }
+    trim_line(text);
+    return if text.len <= 64 { text } else { [] };
+}
+
+/// Loads the Clerk configuration, the saved client token and the display name, once.
+fn account_load(a: Account&) {
+    if a.loaded { return; }
+    a.loaded = true;
+    var config = clerk::Config { .. };
+    a.usable = clerk_config(config, a.loopback);
+    if !a.usable { return; }
+    a.client = clerk::client_new(config);
+    let dir = directory();
+    if dir.len == 0 { return; }
+    var text: u8[>..] = [];
+    if read_file(token_path()[..], text) { clerk::client_set_token(a.client, text[..]); }
+    let name = account_name();
+    a.name.clear();
+    for c in name[..] { a.name.push(c); }
+}
+
+/// True when a client token is saved, so a session can be restored. It says nothing about whether Clerk still accepts it.
+fn has_account(a: Account&) -> bool {
+    account_load(a);
+    return a.usable && clerk::client_token(a.client).len > 0;
+}
+
+/// The name to show for the account: the `username` of its session, or what the player typed, or empty.
+fn account_label(a: Account&) -> u8[>..] {
+    account_load(a);
+    return if a.name.len > 0 { str(a.name[..]) } else { [] };
+}
+
+// Persists the client token when it changed (and removes the file when it is gone).
+fn save_token(a: Account&) {
+    if !clerk::token_changed(a.client) { return; }
+    let token = clerk::client_token(a.client);
+    if token.len == 0 { delete_file(token_path()[..]); delete_file(name_path()[..]); a.name.clear(); clerk::token_saved(a.client); return; }
+    if make_directory() && write_private(token_path()[..], str(token, "\n")[..]) { clerk::token_saved(a.client); }
+}
+
+fn set_reply(r: Reply&, answer: Answer, text: const u8[:]) {
+    r.answer = answer;
+    r.message.clear();
+    for c in text { if r.message.len < 160 { r.message.push(c); } }
+}
+
+// Sends the request of `first` and every follow-up it leads to, through curl, until the step is final.
+fn drive(a: Account&, first: clerk::Outcome) -> clerk::Outcome {
+    var outcome = first;
+    var steps = 0;
+    while outcome.kind == clerk::Kind.Send && steps < 6 {
+        var head: u8[>..] = [];
+        var body: u8[>..] = [];
+        let req = outcome.request;
+        let status = curl_call(req.method[..], req.url[..], req.headers[..], req.body[..], a.loopback, head, body);
+        if status <= 0 {
+            outcome = clerk::transport_failed(a.client, false);
+            if status == -1 { outcome.message.clear(); outcome.message.append("curl is not installed, so accounts cannot be reached."); }
+        } else {
+            outcome = clerk::receive(a.client, clerk::Response { status: status, headers: head[..], body: body[..] }, now_seconds());
+        }
+        save_token(a);
+        steps++;
+    }
+    return outcome;
+}
+
+fn now_seconds() -> i64 { return time_ns() / 1000000000; }
+
+fn from_outcome(o: clerk::Outcome, r: Reply&) {
+    if o.kind == clerk::Kind.Failed {
+        let text = if o.error == clerk::ErrorKey.Network { "The account service could not be reached (offline?). Your score is saved on this computer." } else { o.message[..] };
+        set_reply(r, Answer.Failed, text);
+        return;
+    }
+    set_reply(r, if o.kind == clerk::Kind.CodeSent { Answer.CodeSent }
+        else if o.kind == clerk::Kind.NeedsUsername { Answer.NeedsUsername }
+        else if o.kind == clerk::Kind.Authenticated || o.kind == clerk::Kind.Restored || o.kind == clerk::Kind.Token { Answer.SignedIn }
+        else if o.kind == clerk::Kind.SignedOut { Answer.SignedOut }
+        else { Answer.NotSignedIn }, "");
+}
+
+fn remember(text: u8[..64]&, value: const u8[:]) {
+    text.clear();
+    for c in value { if text.len < 64 { text.push(c); } }
+}
+
+/// The `username` claim of a session token, read without verifying it (the server verifies; this is only for display).
+fn claim_username(token: const u8[:], out: u8[..64]&) -> bool {
+    var d1 = -1;
+    var d2 = -1;
+    for i in token.len { if token[i] == '.' { if d1 < 0 { d1 = i; } else if d2 < 0 { d2 = i; } } }
+    if d1 < 0 || d2 < 0 { return false; }
+    var payload: u8[>..] = [];
+    if !clerk::base64url_decode(payload, token[d1 + 1..d2]) { return false; }
+    var doc:     json::Node[>..] = [];
+    var decoded: u8[>..]         = [];
+    let root, error = json::parse(payload[..], doc, decoded);
+    let name, ok = json::as_string(json::member(root, "username"));
+    if !ok || name.len == 0 || name.len > 64 { return false; }
+    remember(out, name);
+    return true;
+}
+
+// Mints a session token for the account (restoring the session from the saved client token first when needed). On success
+// `token` holds it; otherwise `r` says why. The display name follows the token's `username` claim.
+fn session_token(a: Account&, token: u8[>..]&, r: Reply&) -> bool {
+    account_load(a);
+    if !a.usable { set_reply(r, Answer.Failed, "The Clerk key is not valid (TERMCADE_CLERK_KEY), so accounts are unavailable."); return false; }
+    if !clerk::is_signed_in(a.client) {
+        if clerk::client_token(a.client).len == 0 { set_reply(r, Answer.NotSignedIn, "Sign in to submit scores: press A for the account screen."); return false; }
+        let restored = drive(a, clerk::session_restore(a.client));
+        if restored.kind != clerk::Kind.Restored {
+            from_outcome(restored, r);
+            if r.answer == Answer.NotSignedIn { set_reply(r, Answer.NotSignedIn, "Your session has ended. Sign in again from the account screen (A)."); }
+            return false;
+        }
+    }
+    let minted = drive(a, clerk::session_token_request(a.client, now_seconds(), 10));
+    if minted.kind != clerk::Kind.Token {
+        from_outcome(minted, r);
+        if minted.error == clerk::ErrorKey.SessionExpired { set_reply(r, Answer.NotSignedIn, "Your session has ended. Sign in again from the account screen (A)."); }
+        return false;
+    }
+    token.append(clerk::session_token(a.client));
+    var claimed: u8[..64] = [];
+    if claim_username(token[..], claimed) && claimed[..] != a.name[..] {
+        a.name.clear();
+        a.name.append(claimed[..]);
+        if make_directory() { write_file_atomic(name_path()[..], str(claimed[..], "\n")[..]); }
+    }
+    return true;
+}
+
+// After a sign-in or sign-up: name the account from a fresh session token, or from what the player typed.
+fn finish_sign_in(a: Account&, r: Reply&) {
+    var token: u8[>..] = [];
+    var probe = Reply { .. };
+    session_token(a, token, probe);
+    if a.name.len == 0 && a.typed.len > 0 {
+        a.name.append(a.typed[..]);
+        if make_directory() { write_file_atomic(name_path()[..], str(a.name[..], "\n")[..]); }
+    }
+    set_reply(r, Answer.SignedIn, "");
+}
+
+fn run_step(a: Account&, first: clerk::Outcome, r: Reply&) {
+    let outcome = drive(a, first);
+    if outcome.kind == clerk::Kind.Authenticated { finish_sign_in(a, r); return; }
+    from_outcome(outcome, r);
+}
+
+fn account_ready(a: Account&, r: Reply&) -> bool {
+    account_load(a);
+    if a.usable { return true; }
+    set_reply(r, Answer.Failed, "The Clerk key is not valid (TERMCADE_CLERK_KEY), so accounts are unavailable.");
+    return false;
+}
+
+/// Starts a sign-in with an email address or a username; Clerk emails a code.
+fn sign_in_begin(a: Account&, identifier: const u8[:], r: Reply&) {
+    if !account_ready(a, r) { return; }
+    remember(a.typed, identifier);
+    run_step(a, clerk::sign_in_begin(a.client, identifier), r);
+}
+
+/// Starts a sign-up with an email address; Clerk emails a code. A username is asked for afterwards when the instance needs one.
+fn sign_up_begin(a: Account&, email: const u8[:], r: Reply&) {
+    if !account_ready(a, r) { return; }
+    a.typed.clear();
+    run_step(a, clerk::sign_up_begin(a.client, email, ""), r);
+}
+
+/// Submits the emailed code.
+fn code_submit(a: Account&, code: const u8[:], r: Reply&) {
+    if !account_ready(a, r) { return; }
+    run_step(a, clerk::code_submit(a.client, code), r);
+}
+
+/// Asks for the code again (after a cooldown the library enforces).
+fn code_resend(a: Account&, r: Reply&) {
+    if !account_ready(a, r) { return; }
+    run_step(a, clerk::code_resend(a.client, now_seconds()), r);
+}
+
+/// Finishes a sign-up with the username the instance asked for.
+fn username_submit(a: Account&, username: const u8[:], r: Reply&) {
+    if !account_ready(a, r) { return; }
+    remember(a.typed, username);
+    run_step(a, clerk::username_submit(a.client, username), r);
+}
+
+/// Abandons the sign-in or sign-up in progress.
+fn flow_cancel(a: Account&) {
+    account_load(a);
+    if a.usable { clerk::flow_cancel(a.client); }
+}
+
+/// Signs out: the session is removed at Clerk and the saved client token and name are deleted. When Clerk cannot be reached
+/// the local session is kept and the answer says so.
+fn sign_out(a: Account&, r: Reply&) {
+    if !account_ready(a, r) { return; }
+    if !clerk::is_signed_in(a.client) && clerk::client_token(a.client).len > 0 {
+        // Restore first, so the session to end is known.
+        let restored = drive(a, clerk::session_restore(a.client));
+        if restored.kind == clerk::Kind.Failed { from_outcome(restored, r); return; }
+    }
+    let outcome = drive(a, clerk::sign_out(a.client));
+    save_token(a);
+    if outcome.kind == clerk::Kind.SignedOut { a.name.clear(); delete_file(name_path()[..]); }
+    from_outcome(outcome, r);
 }
 
 // ---- Boards ----
@@ -165,52 +404,70 @@ fn score_text(index: i32, score: i64) -> u8[>..] {
 
 // ---- The network ----
 
-// Runs curl against `path` of the API. `body_path` (a replay file) makes it a POST with the key header file `header_path`.
-// Returns the HTTP status, 0 when no HTTP answer came (offline, a timeout, a refused or invalid URL) and -1 when curl is not
-// installed. The response body is appended to `body`.
-fn request(path: const u8[:], post_from: const u8[:], header_path: const u8[:], body: u8[>..]&) -> i64 {
+// Runs curl: `method` on `url`, with `headers` (lines of "Name: value", given to curl in a private file, never on the command
+// line) and `data` as the body for any method but GET. `loopback_ok` allows plain http. Returns the HTTP status, 0 when no HTTP
+// answer came (offline, a timeout, a refused or invalid URL) and -1 when curl is not installed. The response headers (as
+// `--dump-header` writes them) are appended to `head` and the body to `body`. Every file holding a credential is created empty,
+// restricted to the owner and only then filled, and all are removed afterwards.
+fn curl_call(method: const u8[:], url: const u8[:], headers: const u8[:], data: const u8[:], loopback_ok: bool, head: u8[>..]&, body: u8[>..]&) -> i64 {
     if !make_directory() { return 0; }
     let dir = directory();
-    let head = str(dir, "/response-head");
-    let out = str(dir, "/response-body");
-    delete_file(head);
-    delete_file(out);
+    let head_path = str(dir, "/response-head");
+    let out_path = str(dir, "/response-body");
+    let header_path = str(dir, "/request-headers");
+    let data_path = str(dir, "/request-body");
+    delete_file(head_path[..]);
+    delete_file(out_path[..]);
+    var status: i64 = 0;
+    let ready = write_private(head_path[..], "") && write_private(out_path[..], "") && write_private(header_path[..], headers)
+        && (method == "GET" || write_private(data_path[..], data));
+    if ready {
+        let protocols = if loopback_ok { "=https,http" } else { "=https" };
+        var args: const u8[:][>..] = [];
+        for a in ["--silent", "--show-error", "--connect-timeout", "8", "--max-time", "20", "--proto", protocols,
+            "--max-filesize", "1048576", "--dump-header", head_path[..], "--output", out_path[..], "--request", method] { args.push(a); }
+        let header_file = str("@", header_path[..]);
+        let data_file = str("@", data_path[..]);
+        if headers.len > 0 { for a in ["--header", header_file[..]] { args.push(a); } }
+        if method != "GET" { for a in ["--data-binary", data_file[..]] { args.push(a); } }
+        args.push(url);
+        let run = loon_terminal::run_attached("curl", args[..]);
+        if run == 127 { status = -1; }
+        else if run == 0 && read_file(head_path[..], head) {
+            // The status line of the last response: "HTTP/1.1 201 Created".
+            var i = 0;
+            while i + 12 <= head.len {
+                if head[i] == 'H' && head[i + 1] == 'T' && head[i + 2] == 'T' && head[i + 3] == 'P' {
+                    var j = i;
+                    while j < head.len && head[j] != ' ' && head[j] != '\n' { j++; }
+                    var n: i64 = 0;
+                    var digits = 0;
+                    j++;
+                    while j < head.len && head[j] >= '0' && head[j] <= '9' && digits < 3 { n = n * 10 + (head[j] - 48); j++; digits++; }
+                    if digits == 3 { status = n; }
+                }
+                while i < head.len && head[i] != '\n' { i++; }
+                i++;
+            }
+            read_file(out_path[..], body);
+        }
+    }
+    delete_file(head_path[..]);
+    delete_file(out_path[..]);
+    delete_file(header_path[..]);
+    delete_file(data_path[..]);
+    return status;
+}
+
+// A request to the leaderboard API. `path` follows the base; `bearer` (a session token) is sent as the Authorization header.
+fn request(method: const u8[:], path: const u8[:], post_from: const u8[:], bearer: const u8[:], body: u8[>..]&) -> i64 {
     let base = base_url();
     let url = str(base[..], path);
-    let protocols = if base_is_overridden() { "=https,http" } else { "=https" };
-    var args: const u8[:][>..] = [];
-    for a in ["--silent", "--show-error", "--connect-timeout", "8", "--max-time", "20", "--proto", protocols,
-        "--dump-header", head, "--output", out] { args.push(a); }
-    let key_header = str("@", header_path);
-    let data = str("@", post_from);
-    if post_from.len > 0 {
-        for a in ["--request", "POST", "--header", "Content-Type: text/plain", "--header", key_header[..], "--data-binary", data[..]] { args.push(a); }
-    }
-    args.push(url[..]);
-    let status = loon_terminal::run_attached("curl", args[..]);
-    if status == 127 { return -1; }
     var headers: u8[>..] = [];
-    if status != 0 || !read_file(head, headers) { return 0; }
-    // The status line of the last response: "HTTP/1.1 201 Created".
-    var code: i64 = 0;
-    var i = 0;
-    while i + 12 <= headers.len {
-        if headers[i] == 'H' && headers[i + 1] == 'T' && headers[i + 2] == 'T' && headers[i + 3] == 'P' {
-            var j = i;
-            while j < headers.len && headers[j] != ' ' && headers[j] != '\n' { j++; }
-            var n: i64 = 0;
-            var digits = 0;
-            j++;
-            while j < headers.len && headers[j] >= '0' && headers[j] <= '9' && digits < 3 { n = n * 10 + (headers[j] - 48); j++; digits++; }
-            if digits == 3 { code = n; }
-        }
-        while i < headers.len && headers[i] != '\n' { i++; }
-        i++;
-    }
-    read_file(out, body);
-    delete_file(head);
-    delete_file(out);
-    return code;
+    if post_from.len > 0 { headers.append("Content-Type: text/plain\n"); }
+    if bearer.len > 0 { headers.append("Authorization: Bearer "); headers.append(bearer); headers.append("\n"); }
+    var head: u8[>..] = [];
+    return curl_call(method, url[..], headers[..], post_from, base_is_overridden(), head, body);
 }
 
 fn unreachable(status: i64) -> u8[>..] {
@@ -272,9 +529,9 @@ fn load_board(index: i32, view: View&) {
     view.message.clear();
     let game = board_game(index);
     let mode = board_mode(index);
-    let me = saved_name();
+    let me = account_name();
     var body: u8[>..] = [];
-    let status = request(str("/v1/boards/", game, "/", mode, "?limit=", TOP, "&sim=", termcade::SIM_VERSION)[..], "", "", body);
+    let status = request("GET", str("/v1/boards/", game, "/", mode, "?limit=", TOP, "&sim=", termcade::SIM_VERSION)[..], "", "", body);
     if status != 200 {
         let text = if status <= 0 { unreachable(status) } else { problem(status, body[..]) };
         for c in text[..] { if view.message.len < 160 { view.message.push(c); } }
@@ -282,10 +539,10 @@ fn load_board(index: i32, view: View&) {
     }
     if !read_entries(body[..], me[..], view) { for c in "The leaderboard sent something unexpected." { view.message.push(c); } return; }
     view.ok = true;
-    if me.len == 0 { return; }
+    if me.len == 0 || !valid_name(me[..]) { return; }
     for row in view.rows[..] { if row.me { return; } }
     var near: u8[>..] = [];
-    let around = request(str("/v1/boards/", game, "/", mode, "/around/", me[..], "?span=2&sim=", termcade::SIM_VERSION)[..], "", "", near);
+    let around = request("GET", str("/v1/boards/", game, "/", mode, "/around/", me[..], "?span=2&sim=", termcade::SIM_VERSION)[..], "", "", near);
     if around == 200 {
         view.gap_at = view.rows.len as i32;
         if !read_entries(near[..], me[..], view) { view.gap_at = -1; }
@@ -299,10 +556,11 @@ fn finish_receipt(r: Receipt&, text: const u8[:]) {
     for c in text { if r.message.len < 200 { r.message.push(c); } }
 }
 
-// Replays are verified here first, then sent. `replay` is the text the arcade recorded for the run.
-fn submit(index: i32, replay: const u8[:], name: const u8[:], r: Receipt&) {
+// Replays are verified here first, then sent with a session token minted for this submission. `replay` is the text the arcade
+// recorded for the run. The display name is the account's: the server takes it from the session.
+fn submit(index: i32, replay: const u8[:], account: Account&, r: Receipt&) {
     r.ok = false;
-    r.name_problem = false;
+    r.signin_problem = false;
     if replay.len == 0 { finish_receipt(r, "This run was not recorded, so it cannot be submitted."); return; }
     if replay.len > termcade_verify::MAX_REPLAY_BYTES { finish_receipt(r, "This run is too long to submit."); return; }
     let checked = termcade_verify::verify(index, replay);
@@ -311,26 +569,20 @@ fn submit(index: i32, replay: const u8[:], name: const u8[:], r: Receipt&) {
             else { "This run cannot be verified, so it is not submitted." });
         return;
     }
-    if !valid_name(name) { r.name_problem = true; finish_receipt(r, "A name is 3 to 20 letters, digits, _ or -."); return; }
-    let key = install_key();
-    if key.len == 0 { finish_receipt(r, "The install key could not be saved, so nothing was sent."); return; }
-    if !make_directory() { finish_receipt(r, "The leaderboard folder could not be created."); return; }
-    let dir = directory();
-    let replay_path = str(dir, "/request-replay");
-    let header_path = str(dir, "/request-headers");
-    if !write_file(replay_path, replay) || !write_private(header_path, str("X-Termcade-Key: ", key[..], "\n")) {
-        finish_receipt(r, "The leaderboard folder is not writable.");
+    var token: u8[>..] = [];
+    var reply = Reply { .. };
+    if !session_token(account, token, reply) {
+        r.signin_problem = reply.answer == Answer.NotSignedIn;
+        finish_receipt(r, reply.message[..]);
         return;
     }
     var body: u8[>..] = [];
-    let path = str("/v1/runs?game=", board_game(index), "&mode=", board_mode(index), "&name=", name, "&sim=", termcade::SIM_VERSION,
+    let path = str("/v1/runs?game=", board_game(index), "&mode=", board_mode(index), "&sim=", termcade::SIM_VERSION,
         "&version=", termcade::VERSION);
-    let status = request(path[..], replay_path, header_path, body);
-    delete_file(replay_path);
-    delete_file(header_path);
+    let status = request("POST", path[..], replay, token[..], body);
     if status <= 0 { finish_receipt(r, unreachable(status)[..]); return; }
     if status != 201 {
-        r.name_problem = status == 403;
+        r.signin_problem = status == 401;
         finish_receipt(r, problem(status, body[..])[..]);
         return;
     }

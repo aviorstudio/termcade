@@ -648,33 +648,51 @@ class Journeys(unittest.TestCase):
                 break
         arcade.contains('Run complete')
 
-    def test_a_finished_run_can_be_submitted(self):
-        from test_leaderboard import Backend
-        backend = Backend()
+    def clerk_env(self, backend, clerk):
+        return {'TERMCADE_API_BASE': backend.base, 'TERMCADE_CLERK_ORIGIN': clerk.origin}
+
+    def sign_up_in_the_account_screen(self, arcade, email='ada@example.com', username='ada_lovelace'):
+        arcade.contains('Account')
+        arcade.send(b'u')
+        arcade.contains('Your email address:')
+        arcade.send(email.encode())
+        arcade.contains(f'{email}_')
+        arcade.send(b'\r')
+        arcade.contains('Enter the code from the email')
+        arcade.send(b'424242\r')
+        arcade.contains('Choose a username')
+        arcade.send(username.encode() + b'\r')
+        arcade.contains(f'You are signed in as {username}')
+
+    def test_a_finished_run_can_be_submitted_after_signing_up(self):
+        from test_leaderboard import Backend, Clerk
+        backend, clerk = Backend(), Clerk()
         self.addCleanup(backend.shutdown)
+        self.addCleanup(clerk.shutdown)
         backend.run_answer = (201, {'score': 1, 'best_score': 1, 'rank': 2, 'new_best': True})
         backend.top = [{'rank': 1, 'name': 'Zed', 'score': 99999, 'me': False}]
         with tempfile.TemporaryDirectory(prefix='termcade-submit-') as data:
-            with Arcade(data_dir=data, env={'TERMCADE_API_BASE': backend.base}) as arcade:
+            with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
                 self.finish_downstack(arcade)
                 arcade.contains('S Submit score')
                 arcade.contains('L Leaderboard')
-                # Nothing is sent until the player agrees.
-                self.assertEqual(backend.requests, [])
+                # Signed out, the submit screen asks for an account and nothing is sent.
                 arcade.send(b's')
-                arcade.contains('Choose a display name')
-                arcade.send(b'Ada')
-                arcade.contains('Name: Ada_')
+                arcade.contains('Sign in to put this score on the leaderboard')
+                self.assertEqual(backend.requests, [])
+                arcade.send(b'a')
+                self.sign_up_in_the_account_screen(arcade)
+                # Back at the submit screen, ready to send as the account.
                 arcade.send(b'\r')
-                arcade.contains('Send this run as Ada')
+                arcade.contains('Send this run as ada_lovelace')
                 self.assertEqual(backend.requests, [])
                 arcade.send(b'\r')
                 arcade.contains('Accepted: rank #2')
                 sent, = backend.requests
                 self.assertEqual(sent['path'], '/v1/runs')
                 self.assertEqual(sent['query']['mode'], ['marathon'])
-                self.assertEqual(sent['query']['name'], ['Ada'])
-                self.assertRegex(sent['key'], r'^[0-9a-f]{64}$')
+                self.assertNotIn('name', sent['query'])
+                self.assertTrue(sent['auth'].startswith('Bearer '))
                 self.assertTrue(sent['body'].strip())
                 arcade.send(b'l')
                 arcade.contains('Leaderboard · Downstack · marathon')
@@ -683,20 +701,57 @@ class Journeys(unittest.TestCase):
                 arcade.contains('Run complete')
                 arcade.send(b'\x03')
                 arcade.restored()
-            self.assertEqual((Path(data) / 'termcade/leaderboard/player-name').read_text().strip(), 'Ada')
-            self.assertEqual(oct((Path(data) / 'termcade/leaderboard/install-key').stat().st_mode & 0o777), '0o600')
+            token = Path(data) / 'termcade/leaderboard/client-token'
+            self.assertEqual((Path(data) / 'termcade/leaderboard/account-name').read_text().strip(), 'ada_lovelace')
+            self.assertEqual(oct(token.stat().st_mode & 0o777), '0o600')
+
+    def test_the_account_screen_signs_in_by_email_and_by_username_and_out(self):
+        from test_leaderboard import Backend, Clerk
+        backend, clerk = Backend(), Clerk()
+        self.addCleanup(backend.shutdown)
+        self.addCleanup(clerk.shutdown)
+        clerk.new_user('ada@example.com', 'ada_lovelace')
+        with tempfile.TemporaryDirectory(prefix='termcade-account-') as data:
+            with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
+                arcade.contains('L Board')
+                for identifier in ('ada@example.com', 'ada_lovelace'):
+                    arcade.send(b'a')
+                    arcade.contains('Not signed in')
+                    arcade.send(b'i')
+                    arcade.contains('Your email address or username:')
+                    arcade.send(identifier.encode() + b'\r')
+                    arcade.contains('Enter the code from the email')
+                    arcade.send(b'000000\r')
+                    arcade.contains('The verification code is invalid')
+                    arcade.send(b'\x7f' * 6 + b'424242\r')
+                    arcade.contains('You are signed in as ada_lovelace')
+                    arcade.send(b'\r')
+                    arcade.contains('Signed in as ada_lovelace')
+                    arcade.send(b'o')
+                    arcade.contains('You are signed out')
+                    arcade.send(b'\x1b')
+                    arcade.contains('L Board')
+                arcade.send(b'\x03')
+                arcade.restored()
+            self.assertFalse((Path(data) / 'termcade/leaderboard/client-token').exists())
 
     def test_a_submission_survives_being_offline(self):
+        from test_leaderboard import Clerk
+        clerk = Clerk()
+        self.addCleanup(clerk.shutdown)
+        clerk.new_user('ada@example.com', 'ada_lovelace')
         with tempfile.TemporaryDirectory(prefix='termcade-offline-') as data:
-            with Arcade(data_dir=data, env={'TERMCADE_API_BASE': 'http://127.0.0.1:9'}) as arcade:
+            env = {'TERMCADE_API_BASE': 'http://127.0.0.1:9', 'TERMCADE_CLERK_ORIGIN': clerk.origin}
+            with Arcade(data_dir=data, env=env) as arcade:
                 self.finish_downstack(arcade)
                 arcade.send(b's')
-                arcade.send(b'Ada\r')
-                arcade.contains('Send this run as Ada')
-                arcade.send(b'\r')
-                arcade.contains('could not be reached')
+                arcade.contains('Sign in to put this score on the leaderboard')
                 arcade.send(b'\x1b')
+                end = time.monotonic() + 15
+                while 'Sign in to put this score' in '\n'.join(arcade.screen.display) and time.monotonic() < end:
+                    arcade.pump()
                 arcade.contains('Run complete')
+                self.assertNotIn('Sign in to put this score', '\n'.join(arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
             scores = list((Path(data) / 'termcade/goose-scores/game-downstack').iterdir())
