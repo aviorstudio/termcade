@@ -587,7 +587,7 @@ fn compact(model: Library&, frame: loon::Frame&) {
                 if selected { accent } else { loon::Style { .. } });
         }
     }
-    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   P Pixels   S Sound   L Leaderboard   Esc Quit", loon::Style { dim: true, .. });
+    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   L Board   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
 }
 
 // The card of an installed game, which has no preview of its own: its name in the pixel font and where it came from.
@@ -784,7 +784,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         loon::text(frame, frame.area, 0, height - 2, str("  ", model.notice[..min(model.notice.len, width - 4)]), row_style(0xffb347));
     }
     loon::text(frame, frame.area, 0, height - 1,
-        str("  ↑ ↓ Select   Enter Play   P Pixel detail: ", detail_summary(model), "   S Sound: ", sound_summary(model), "   L Leaderboard   Esc Quit"), row_style(MUTED));
+        str("  ↑ ↓ Select   Enter Play   L Leaderboard   P Pixel detail: ", detail_summary(model), "   S Sound: ", sound_summary(model), "   Esc Quit"), row_style(MUTED));
 }
 
 // "Auto (Sextant)" or the chosen name, for the footer.
