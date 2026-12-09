@@ -46,8 +46,8 @@ fn main() {
 
     // A run that has not finished, and a finished run of a game with no ranked score of this kind.
     check(marathon, "5- A A - A -", termcade_verify::Status.Incomplete, 0);
-    check(glyph, "5- S 200000-", termcade_verify::Status.Ok, 0);
-    check(ward, "5- S 200000-", termcade_verify::Status.Ok, 500);
+    check(glyph, "5- S 100000-", termcade_verify::Status.Ok, 0);
+    check(ward, "5- S 100000-", termcade_verify::Status.Ok, 500);
     check(cinder, "5- S 20000-", termcade_verify::Status.Incomplete, 992);
 
     // The replays shipped with the examples (Downstack plays a cleared Sprint): the same results `termcade dev check` gives. Cinderwake has no ranked
@@ -63,7 +63,8 @@ fn main() {
     check(marathon, "14L invalid", termcade_verify::Status.BadReplay, 0);
     check(marathon, "0L", termcade_verify::Status.BadReplay, 0);
     check(marathon, "1000000- 1000000-", termcade_verify::Status.BadReplay, 0);
-    check(marathon, "216000- 1-", termcade_verify::Status.BadReplay, 0);
+    check(marathon, "108000- 1-", termcade_verify::Status.BadReplay, 0);
+    check(cinder, "40000- 1-", termcade_verify::Status.BadReplay, 0);
     check(marathon, "# only a comment", termcade_verify::Status.Incomplete, 0);
     var long: u8[>..] = [];
     for _ in termcade_verify::MAX_REPLAY_BYTES / 2 + 1 { long.append("- "); }

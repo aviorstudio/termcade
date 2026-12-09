@@ -17,12 +17,10 @@ import examples.wardline.game;
 
 const SEED: u64 = 42;
 
-// The longest replay accepted, in bytes, and the most simulated steps it may expand to (60 per second of play:
-// 216000 steps are one hour).
-const MAX_REPLAY_BYTES = 131072;
-const MAX_STEPS: i64 = 216000;
+// The longest replay accepted, in bytes. Each board also has its own most simulated steps (60 per second of play).
+const MAX_REPLAY_BYTES: i64 = 131072;
 
-const BOARDS = 5;
+const BOARDS: i64 = 5;
 
 struct Board {
     game:     const u8[:],
@@ -30,16 +28,19 @@ struct Board {
     category: i32,
     // The score is elapsed 1/60 s ticks and a lower score ranks higher.
     timed: bool,
+    // The most steps a replay of this board may expand to: half an hour of play (108000), or ten minutes and a little
+    // more (40000) for Cinderwake, whose run ends at ten minutes and whose steps cost the most.
+    max_steps: i64,
 }
 
 // The boards, in display order. Names are lowercase letters, digits and `-`.
 fn boards() -> Board[BOARDS] {
     return [
-        Board { "downstack", "marathon", 0, false },
-        Board { "downstack", "sprint", 1, true },
-        Board { "glyphstorm", "score", 0, false },
-        Board { "cinderwake", "survive", 0, false },
-        Board { "wardline", "score", 0, false },
+        Board { "downstack", "marathon", 0, false, 108000 },
+        Board { "downstack", "sprint", 1, true, 108000 },
+        Board { "glyphstorm", "score", 0, false, 108000 },
+        Board { "cinderwake", "survive", 0, false, 40000 },
+        Board { "wardline", "score", 0, false, 108000 },
     ];
 }
 
@@ -67,7 +68,7 @@ enum Status {
 struct Verified {
     status: Status = Status.NoBoard,
     score:  i64    = 0,
-    // Simulated steps, at most MAX_STEPS.
+    // Simulated steps, at most the board's `max_steps`.
     steps: i64 = 0,
 }
 
@@ -108,7 +109,7 @@ fn verify(index: i32, text: const u8[:]) -> Verified {
     if index < 0 || index >= BOARDS { return out; }
     let board = all[index];
     if text.len == 0 || text.len > MAX_REPLAY_BYTES { out.status = Status.BadReplay; return out; }
-    out.steps = count_steps(text, MAX_STEPS);
+    out.steps = count_steps(text, board.max_steps);
     if out.steps < 0 { out.steps = 0; out.status = Status.BadReplay; return out; }
     var result = termcade::Result { .. };
     if board.game == "downstack" {
