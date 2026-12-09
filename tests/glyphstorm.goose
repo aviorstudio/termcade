@@ -1,7 +1,7 @@
 import platform.loon;
 import termcade from "..";
 import loon from "nicodes/loon@v0.3.0";
-import emden from "nicodes/emden@v0.1.0";
+import emden from "nicodes/emden@v0.2.0";
 import termcade.examples.glyphstorm.autoplay;
 import termcade.examples.glyphstorm.game;
 import termcade.examples.glyphstorm.rules;

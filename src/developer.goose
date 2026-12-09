@@ -96,7 +96,7 @@ fn scaffold(requested: const u8[:]) -> i32 {
     let source = str("import platform.loon;\n",
         "import termcade from \"./.termcade-sdk\";\n",
         "import loon from \"nicodes/loon@v0.3.0\";\n",
-        "import emden from \"nicodes/emden@v0.1.0\";\n",
+        "import emden from \"nicodes/emden@v0.2.0\";\n",
         "import .game;\nimport os;\n\n",
         "fn main() {\n",
         "    var info = starter::info();\n",
