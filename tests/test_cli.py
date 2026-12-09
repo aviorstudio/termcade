@@ -77,8 +77,8 @@ class Workflows(unittest.TestCase):
             self.assertIn('var info = starter::info();', entry)
             self.assertIn('info.id = "info-game";', entry)
             self.assertNotIn('termcade::GameInfo {', entry)
-            self.assertIn('nicodes/loon@v0.3.1', entry)
-            self.assertIn('nicodes/emden@v0.2.0', entry)
+            self.assertIn('nicodes/loon@v0.4.0', entry)
+            self.assertIn('nicodes/emden@v0.3.0', entry)
             game = (project / 'game.goose').read_text(encoding='utf-8')
             for field in ('layers:', 'layer_count:', 'pause_key:'):
                 self.assertIn(field, game)
