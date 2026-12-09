@@ -747,7 +747,11 @@ class Journeys(unittest.TestCase):
                 arcade.send(b's')
                 arcade.contains('Sign in to put this score on the leaderboard')
                 arcade.send(b'\x1b')
+                end = time.monotonic() + 15
+                while 'Sign in to put this score' in '\n'.join(arcade.screen.display) and time.monotonic() < end:
+                    arcade.pump()
                 arcade.contains('Run complete')
+                self.assertNotIn('Sign in to put this score', '\n'.join(arcade.screen.display))
                 arcade.send(b'\x03')
                 arcade.restored()
             scores = list((Path(data) / 'termcade/goose-scores/game-downstack').iterdir())
