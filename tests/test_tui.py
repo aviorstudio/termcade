@@ -709,7 +709,7 @@ class Journeys(unittest.TestCase):
         backend.top = [{'rank': 1, 'name': 'Zed', 'score': 4242, 'me': False}]
         with tempfile.TemporaryDirectory(prefix='termcade-board-') as data:
             with Arcade(data_dir=data, env={'TERMCADE_API_BASE': backend.base}) as arcade:
-                arcade.contains('L Leaderboard')
+                arcade.contains('L Board')
                 arcade.send(b'l')
                 arcade.contains('Leaderboard · Downstack · marathon')
                 arcade.contains('#1  Zed  4242')
