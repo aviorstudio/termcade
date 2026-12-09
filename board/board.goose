@@ -25,11 +25,11 @@ import std;
 //   * Nothing is sent unless the player confirms it, and every failure leaves the game, the local scores and the Library
 //     working. Signed out or offline, the score is still saved locally.
 //
-// The API base is `https://api.termca.de`, or TERMCADE_API_BASE (https only, unless it is set, which also allows http for a
+// The API base is `https://api.termcade.avior.studio`, or TERMCADE_API_BASE (https only, unless it is set, which also allows http for a
 // backend on this machine). The Clerk instance is the production one, or the one named by the publishable key in
 // TERMCADE_CLERK_KEY (for the development instance); TERMCADE_CLERK_ORIGIN names a Frontend API on this machine for tests.
 
-const DEFAULT_BASE = "https://api.termca.de";
+const DEFAULT_BASE = "https://api.termcade.avior.studio";
 const PRODUCTION_KEY = "pk_live_Y2xlcmsudGVybWNhLmRlJA";
 const NAME_MIN = 3;
 const NAME_MAX = 20;

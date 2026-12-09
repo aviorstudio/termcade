@@ -278,7 +278,7 @@ class Client(unittest.TestCase):
                            origin=self.clerk.origin)
 
     def test_default_base_and_override(self):
-        self.assertEqual(leaderboard('base', data=self.data, base=''), 'https://api.termca.de')
+        self.assertEqual(leaderboard('base', data=self.data, base=''), 'https://api.termcade.avior.studio')
         self.assertEqual(leaderboard('base', data=self.data, base='http://127.0.0.1:9/'), 'http://127.0.0.1:9')
 
     def test_sign_up_with_a_username_after_the_code(self):
