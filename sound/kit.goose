@@ -1,11 +1,11 @@
 namespace termcade_sound;
 
-import riffle;
-import riffle.synth;
+import gabble;
+import gabble.synth;
 import math;
 import std;
 
-// The arcade's shared sound palette. Every sound is synthesized with Riffle at start-up (lazily, the first time
+// The arcade's shared sound palette. Every sound is synthesized with Gabble at start-up (lazily, the first time
 // it is needed), so Termcade ships no audio files. Cohesion rules the per-game files follow:
 //   * Pitch comes from one A minor pentatonic scale (`pent`), so any two sounds are consonant.
 //   * Short and soft: most sounds are 30 to 250 ms, peak well under full scale, with a quick release.
@@ -47,11 +47,11 @@ fn pent(degree: i32) -> f64 {
 }
 
 // One tone as a clip. `to` above 0 glides to that frequency over `seconds`.
-fn tone(wave: riffle::Wave, hz: f64, to: f64, seconds: f64, volume: f64 = 0.5, release: f64 = 0.03,
-    duty: f64 = 0.5, lowpass: f64 = 0.0, attack: f64 = 0.002) -> riffle::Clip {
-    let clip, error = riffle::synth_tone(riffle::Tone {
+fn tone(wave: gabble::Wave, hz: f64, to: f64, seconds: f64, volume: f64 = 0.5, release: f64 = 0.03,
+    duty: f64 = 0.5, lowpass: f64 = 0.0, attack: f64 = 0.002) -> gabble::Clip {
+    let clip, error = gabble::synth_tone(gabble::Tone {
         wave:     wave, frequency: hz, end_frequency: to, duration: seconds, duty: duty, lowpass: lowpass, volume: volume, sample_rate: RATE,
-        envelope: riffle::Envelope { attack: attack, decay: seconds * 0.5, sustain: 0.6, release: release }, ..
+        envelope: gabble::Envelope { attack: attack, decay: seconds * 0.5, sustain: 0.6, release: release }, ..
     });
     return clip;
 }
@@ -59,28 +59,28 @@ fn tone(wave: riffle::Wave, hz: f64, to: f64, seconds: f64, volume: f64 = 0.5, r
 // Filtered noise: `rate` is how often a new random value is picked (lower is rougher), `to` above 0 sweeps the
 // low-pass cutoff from `lowpass` by the end.
 fn noise(rate: f64, seconds: f64, volume: f64 = 0.4, lowpass: f64 = 4000.0, to: f64 = 0.0, release: f64 = 0.05,
-    seed: u64 = 1) -> riffle::Clip {
-    let clip, error = riffle::synth_tone(riffle::Tone {
-        wave:     riffle::Wave.Noise, frequency: rate, duration: seconds, lowpass: lowpass, lowpass_end: to, volume: volume, sample_rate: RATE,
-        envelope: riffle::Envelope { attack: 0.001, decay: seconds * 0.7, sustain: 0.15, release: release }, seed: seed, ..
+    seed: u64 = 1) -> gabble::Clip {
+    let clip, error = gabble::synth_tone(gabble::Tone {
+        wave:     gabble::Wave.Noise, frequency: rate, duration: seconds, lowpass: lowpass, lowpass_end: to, volume: volume, sample_rate: RATE,
+        envelope: gabble::Envelope { attack: 0.001, decay: seconds * 0.7, sustain: 0.15, release: release }, seed: seed, ..
     });
     return clip;
 }
 
 // A silent clip to layer parts into.
-fn canvas(seconds: f64) -> riffle::Clip {
-    let clip, error = riffle::silence(seconds, RATE);
+fn canvas(seconds: f64) -> gabble::Clip {
+    let clip, error = gabble::silence(seconds, RATE);
     return clip;
 }
 
 // Mix `part` into `into` `at` seconds in, scaled by `gain`.
-fn layer(into: riffle::Clip&, part: riffle::Clip, at: f64 = 0.0, gain: f64 = 1.0) {
+fn layer(into: gabble::Clip&, part: gabble::Clip, at: f64 = 0.0, gain: f64 = 1.0) {
     if part.samples.len == 0 { return; }
-    let error = riffle::mix_into(into, part, at, gain);
+    let error = gabble::mix_into(into, part, at, gain);
 }
 
 // Notes of `seconds` each in a row, as an arpeggio or melody; `degrees` are pentatonic steps.
-fn melody(wave: riffle::Wave, degrees: const i32[:], seconds: f64, volume: f64 = 0.45, duty: f64 = 0.5, gap: f64 = 0.0) -> riffle::Clip {
+fn melody(wave: gabble::Wave, degrees: const i32[:], seconds: f64, volume: f64 = 0.45, duty: f64 = 0.5, gap: f64 = 0.0) -> gabble::Clip {
     var out = canvas(seconds * degrees.len + gap * degrees.len + 0.06);
     for degree, index in degrees {
         layer(out, tone(wave, pent(degree), 0.0, seconds, volume, 0.025, duty), (seconds + gap) * index);

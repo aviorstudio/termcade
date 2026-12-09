@@ -1,7 +1,7 @@
 namespace termcade_sound;
 
 import examples.glyphstorm.game;
-import riffle;
+import gabble;
 import .kit;
 
 // Glyphstorm: typing is a quiet pulse tick, kills are short rising runs (longer words climb higher), the world
@@ -26,79 +26,79 @@ fn glyphstorm_patch(cue: i32, arg: i32) -> Patch {
     };
 }
 
-fn glyphstorm_render(bank: i32) -> riffle::Clip {
-    if bank == 201 { return tone(riffle::Wave.Square, pent(10), 0.0, 0.018, 0.22, 0.012, 0.25); }
-    if bank == 202 { return tone(riffle::Wave.Triangle, pent(2), pent(0), 0.08, 0.55, 0.04); }
-    if bank == 203 { return tone(riffle::Wave.Triangle, pent(5), pent(7), 0.04, 0.4, 0.02); }
+fn glyphstorm_render(bank: i32) -> gabble::Clip {
+    if bank == 201 { return tone(gabble::Wave.Square, pent(10), 0.0, 0.018, 0.22, 0.012, 0.25); }
+    if bank == 202 { return tone(gabble::Wave.Triangle, pent(2), pent(0), 0.08, 0.55, 0.04); }
+    if bank == 203 { return tone(gabble::Wave.Triangle, pent(5), pent(7), 0.04, 0.4, 0.02); }
     // Kills: 204 for short words, 205 medium, 206 long.
-    if bank == 204 { return melody(riffle::Wave.Square, [5, 8], 0.04, 0.3, 0.25); }
-    if bank == 205 { return melody(riffle::Wave.Square, [5, 7, 8], 0.04, 0.3, 0.25); }
-    if bank == 206 { return melody(riffle::Wave.Square, [5, 7, 8, 10], 0.04, 0.3, 0.25); }
+    if bank == 204 { return melody(gabble::Wave.Square, [5, 8], 0.04, 0.3, 0.25); }
+    if bank == 205 { return melody(gabble::Wave.Square, [5, 7, 8], 0.04, 0.3, 0.25); }
+    if bank == 206 { return melody(gabble::Wave.Square, [5, 7, 8, 10], 0.04, 0.3, 0.25); }
     if bank == 207 {
         var out = canvas(0.5);
         layer(out, noise(5000.0, 0.14, 0.35, 4000.0, 600.0, 0.08, 4));
-        layer(out, melody(riffle::Wave.Square, [5, 8, 10, 12], 0.05, 0.3, 0.25));
-        layer(out, tone(riffle::Wave.Triangle, pent(0), 0.0, 0.25, 0.4, 0.15), 0.05);
+        layer(out, melody(gabble::Wave.Square, [5, 8, 10, 12], 0.05, 0.3, 0.25));
+        layer(out, tone(gabble::Wave.Triangle, pent(0), 0.0, 0.25, 0.4, 0.15), 0.05);
         return out;
     }
     if bank == 208 {
         var out = canvas(0.2);
         layer(out, noise(7000.0, 0.08, 0.3, 6000.0, 1500.0, 0.05, 6));
-        layer(out, tone(riffle::Wave.Sine, pent(8), pent(5), 0.1, 0.4, 0.06));
+        layer(out, tone(gabble::Wave.Sine, pent(8), pent(5), 0.1, 0.4, 0.06));
         return out;
     }
     if bank == 209 {
         var out = canvas(0.45);
-        layer(out, tone(riffle::Wave.Sine, 130.0, 50.0, 0.3, 0.7, 0.12));
+        layer(out, tone(gabble::Wave.Sine, 130.0, 50.0, 0.3, 0.7, 0.12));
         layer(out, noise(3000.0, 0.2, 0.45, 2500.0, 300.0, 0.1, 8));
         return out;
     }
     if bank == 210 {
         var out = canvas(0.45);
-        layer(out, melody(riffle::Wave.Triangle, [3, 5, 8], 0.08, 0.45));
-        layer(out, tone(riffle::Wave.Sine, pent(0), 0.0, 0.3, 0.3, 0.15), 0.0);
+        layer(out, melody(gabble::Wave.Triangle, [3, 5, 8], 0.08, 0.45));
+        layer(out, tone(gabble::Wave.Sine, pent(0), 0.0, 0.3, 0.3, 0.15), 0.0);
         return out;
     }
     if bank == 211 {
         var out = canvas(0.9);
-        layer(out, tone(riffle::Wave.Triangle, pent(0), pent(-3), 0.7, 0.5, 0.2, 0.5, 700.0));
+        layer(out, tone(gabble::Wave.Triangle, pent(0), pent(-3), 0.7, 0.5, 0.2, 0.5, 700.0));
         layer(out, noise(1500.0, 0.5, 0.25, 500.0, 200.0, 0.2, 9));
-        layer(out, melody(riffle::Wave.Square, [2, 2, 0], 0.15, 0.2, 0.5, 0.05), 0.1);
+        layer(out, melody(gabble::Wave.Square, [2, 2, 0], 0.15, 0.2, 0.5, 0.05), 0.1);
         return out;
     }
     if bank == 212 {
-        var out = melody(riffle::Wave.Triangle, [5, 7, 8, 10], 0.08, 0.45);
-        layer(out, melody(riffle::Wave.Sine, [10, 12, 13, 15], 0.08, 0.28), 0.0);
+        var out = melody(gabble::Wave.Triangle, [5, 7, 8, 10], 0.08, 0.45);
+        layer(out, melody(gabble::Wave.Sine, [10, 12, 13, 15], 0.08, 0.28), 0.0);
         return out;
     }
     if bank == 213 {
         // Stasis: a cool downward-then-hold sweep.
         var out = canvas(0.6);
-        layer(out, tone(riffle::Wave.Sine, pent(10), pent(3), 0.4, 0.4, 0.15));
-        layer(out, tone(riffle::Wave.Triangle, pent(5), pent(0), 0.4, 0.3, 0.15));
+        layer(out, tone(gabble::Wave.Sine, pent(10), pent(3), 0.4, 0.4, 0.15));
+        layer(out, tone(gabble::Wave.Triangle, pent(5), pent(0), 0.4, 0.3, 0.15));
         return out;
     }
     if bank == 214 {
         // Nova: rumble into a bright burst.
         var out = canvas(0.7);
         layer(out, noise(3500.0, 0.4, 0.4, 600.0, 7000.0, 0.2, 11));
-        layer(out, melody(riffle::Wave.Square, [5, 8, 10, 12, 13], 0.05, 0.3, 0.25), 0.25);
+        layer(out, melody(gabble::Wave.Square, [5, 8, 10, 12, 13], 0.05, 0.3, 0.25), 0.25);
         return out;
     }
     if bank == 215 {
         // Mend: gentle rising sines.
-        var out = melody(riffle::Wave.Sine, [3, 5, 7, 10], 0.1, 0.4);
-        layer(out, melody(riffle::Wave.Triangle, [0, 3, 5, 7], 0.1, 0.25));
+        var out = melody(gabble::Wave.Sine, [3, 5, 7, 10], 0.1, 0.4);
+        layer(out, melody(gabble::Wave.Triangle, [0, 3, 5, 7], 0.1, 0.25));
         return out;
     }
-    if bank == 216 { return melody(riffle::Wave.Square, [7, 10], 0.05, 0.3, 0.25); }
+    if bank == 216 { return melody(gabble::Wave.Square, [7, 10], 0.05, 0.3, 0.25); }
     if bank == 217 {
         var out = canvas(1.0);
-        layer(out, melody(riffle::Wave.Triangle, [8, 5, 3, 0], 0.15, 0.5));
-        layer(out, tone(riffle::Wave.Sine, 110.0, 45.0, 0.7, 0.5, 0.25), 0.1);
+        layer(out, melody(gabble::Wave.Triangle, [8, 5, 3, 0], 0.15, 0.5));
+        layer(out, tone(gabble::Wave.Sine, 110.0, 45.0, 0.7, 0.5, 0.25), 0.1);
         return out;
     }
-    return riffle::Clip {};
+    return gabble::Clip {};
 }
 
 fn glyphstorm_auditions(out: Audition[>..]&) {

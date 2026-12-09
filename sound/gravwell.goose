@@ -1,7 +1,7 @@
 namespace termcade_sound;
 
 import examples.gravwell.game;
-import riffle;
+import gabble;
 import .kit;
 
 // Gravwell: two pilots on one keyboard, so every cue carries its player in `arg` and pans P1 left, P2 right.
@@ -29,61 +29,61 @@ fn gravwell_patch(cue: i32, arg: i32) -> Patch {
     };
 }
 
-fn gravwell_render(bank: i32) -> riffle::Clip {
+fn gravwell_render(bank: i32) -> gabble::Clip {
     if bank == 601 {
         // Engine pulse: low triangle with a little rough air.
         var out = canvas(0.14);
-        layer(out, tone(riffle::Wave.Triangle, 110.0, 90.0, 0.1, 0.5, 0.05, 0.5, 700.0, 0.01));
+        layer(out, tone(gabble::Wave.Triangle, 110.0, 90.0, 0.1, 0.5, 0.05, 0.5, 700.0, 0.01));
         layer(out, noise(3000.0, 0.1, 0.12, 900.0, 300.0, 0.04, 4));
         return out;
     }
-    if bank == 602 { return tone(riffle::Wave.Square, pent(9), pent(4), 0.07, 0.3, 0.03, 0.25); }
+    if bank == 602 { return tone(gabble::Wave.Square, pent(9), pent(4), 0.07, 0.3, 0.03, 0.25); }
     if bank == 603 {
         // Mine dropped: two dull steps down.
-        return melody(riffle::Wave.Triangle, [3, 0], 0.06, 0.5);
+        return melody(gabble::Wave.Triangle, [3, 0], 0.06, 0.5);
     }
     if bank == 604 {
         // Hyperspace: a gliding sweep up with a shimmer.
         var out = canvas(0.4);
-        layer(out, tone(riffle::Wave.Sine, 300.0, 1400.0, 0.3, 0.35, 0.08));
-        layer(out, tone(riffle::Wave.Triangle, 150.0, 700.0, 0.3, 0.25, 0.08));
+        layer(out, tone(gabble::Wave.Sine, 300.0, 1400.0, 0.3, 0.35, 0.08));
+        layer(out, tone(gabble::Wave.Triangle, 150.0, 700.0, 0.3, 0.25, 0.08));
         return out;
     }
     if bank == 605 {
         // Ship destroyed: noise burst falling away over a sinking tone.
         var out = canvas(0.6);
         layer(out, noise(5000.0, 0.4, 0.5, 4500.0, 300.0, 0.15, 7));
-        layer(out, tone(riffle::Wave.Triangle, 260.0, 55.0, 0.4, 0.5, 0.15));
+        layer(out, tone(gabble::Wave.Triangle, 260.0, 55.0, 0.4, 0.5, 0.15));
         return out;
     }
     if bank == 606 {
         // Shield pop: a bright blip that drops.
-        return tone(riffle::Wave.Sine, pent(12), pent(5), 0.12, 0.45, 0.06);
+        return tone(gabble::Wave.Sine, pent(12), pent(5), 0.12, 0.45, 0.06);
     }
     if bank == 607 {
         var out = canvas(0.5);
         layer(out, noise(4000.0, 0.3, 0.45, 3500.0, 400.0, 0.15, 9));
-        layer(out, tone(riffle::Wave.Sine, 130.0, 50.0, 0.3, 0.55, 0.12));
+        layer(out, tone(gabble::Wave.Sine, 130.0, 50.0, 0.3, 0.55, 0.12));
         return out;
     }
-    if bank == 608 { return tone(riffle::Wave.Sine, pent(7), pent(1), 0.12, 0.3, 0.06); }
-    if bank == 609 { return melody(riffle::Wave.Square, [5, 7, 10], 0.09, 0.3, 0.25); }
+    if bank == 608 { return tone(gabble::Wave.Sine, pent(7), pent(1), 0.12, 0.3, 0.06); }
+    if bank == 609 { return melody(gabble::Wave.Square, [5, 7, 10], 0.09, 0.3, 0.25); }
     if bank == 610 {
-        var out = melody(riffle::Wave.Square, [5, 7, 8, 10, 12], 0.09, 0.3, 0.25);
-        layer(out, melody(riffle::Wave.Triangle, [0, 2, 3, 5, 7], 0.09, 0.4));
-        layer(out, tone(riffle::Wave.Triangle, pent(12), 0.0, 0.4, 0.3, 0.3), 0.45);
+        var out = melody(gabble::Wave.Square, [5, 7, 8, 10, 12], 0.09, 0.3, 0.25);
+        layer(out, melody(gabble::Wave.Triangle, [0, 2, 3, 5, 7], 0.09, 0.4));
+        layer(out, tone(gabble::Wave.Triangle, pent(12), 0.0, 0.4, 0.3, 0.3), 0.45);
         return out;
     }
     if bank == 611 {
         // Round start: two low ticks then a higher "go".
         var out = canvas(0.45);
-        layer(out, tone(riffle::Wave.Triangle, pent(2), 0.0, 0.07, 0.4, 0.03), 0.0);
-        layer(out, tone(riffle::Wave.Triangle, pent(2), 0.0, 0.07, 0.4, 0.03), 0.15);
-        layer(out, tone(riffle::Wave.Square, pent(7), 0.0, 0.15, 0.3, 0.06, 0.25), 0.3);
+        layer(out, tone(gabble::Wave.Triangle, pent(2), 0.0, 0.07, 0.4, 0.03), 0.0);
+        layer(out, tone(gabble::Wave.Triangle, pent(2), 0.0, 0.07, 0.4, 0.03), 0.15);
+        layer(out, tone(gabble::Wave.Square, pent(7), 0.0, 0.15, 0.3, 0.06, 0.25), 0.3);
         return out;
     }
-    if bank == 612 { return melody(riffle::Wave.Sine, [7, 10], 0.05, 0.45); }
-    return riffle::Clip {};
+    if bank == 612 { return melody(gabble::Wave.Sine, [7, 10], 0.05, 0.45); }
+    return gabble::Clip {};
 }
 
 fn gravwell_auditions(out: Audition[>..]&) {

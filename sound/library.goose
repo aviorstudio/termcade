@@ -1,6 +1,6 @@
 namespace termcade_sound;
 
-import riffle;
+import gabble;
 import .kit;
 
 // The Library, settings and start-up splash. Cue ids for `ui`.
@@ -25,27 +25,27 @@ fn library_patch(cue: i32, arg: i32) -> Patch {
     };
 }
 
-fn library_render(bank: i32) -> riffle::Clip {
+fn library_render(bank: i32) -> gabble::Clip {
     let cue = bank - 800;
-    if cue == UI_MOVE { return tone(riffle::Wave.Triangle, pent(5), 0.0, 0.035, 0.5, 0.015); }
-    if cue == UI_CONFIRM { return melody(riffle::Wave.Square, [5, 8], 0.05, 0.4, 0.25); }
-    if cue == UI_START { return melody(riffle::Wave.Square, [5, 7, 8, 10], 0.045, 0.4, 0.25); }
-    if cue == UI_BACK { return melody(riffle::Wave.Triangle, [8, 5], 0.05, 0.5); }
-    if cue == UI_ADJUST { return tone(riffle::Wave.Sine, pent(7), 0.0, 0.05, 0.5, 0.02); }
-    if cue == UI_OPEN { return tone(riffle::Wave.Sine, pent(3), pent(5), 0.07, 0.5, 0.03); }
-    if cue == UI_UNMUTE { return melody(riffle::Wave.Sine, [5, 7], 0.05, 0.5); }
+    if cue == UI_MOVE { return tone(gabble::Wave.Triangle, pent(5), 0.0, 0.035, 0.5, 0.015); }
+    if cue == UI_CONFIRM { return melody(gabble::Wave.Square, [5, 8], 0.05, 0.4, 0.25); }
+    if cue == UI_START { return melody(gabble::Wave.Square, [5, 7, 8, 10], 0.045, 0.4, 0.25); }
+    if cue == UI_BACK { return melody(gabble::Wave.Triangle, [8, 5], 0.05, 0.5); }
+    if cue == UI_ADJUST { return tone(gabble::Wave.Sine, pent(7), 0.0, 0.05, 0.5, 0.02); }
+    if cue == UI_OPEN { return tone(gabble::Wave.Sine, pent(3), pent(5), 0.07, 0.5, 0.03); }
+    if cue == UI_UNMUTE { return melody(gabble::Wave.Sine, [5, 7], 0.05, 0.5); }
     if cue == UI_STING {
         // A low thump as the letters lock, then a rising shimmer above a soft A.
         var out = canvas(1.1);
-        layer(out, tone(riffle::Wave.Sine, 110.0, 55.0, 0.14, 0.6, 0.06));
+        layer(out, tone(gabble::Wave.Sine, 110.0, 55.0, 0.14, 0.6, 0.06));
         layer(out, noise(9000.0, 0.1, 0.18, 6000.0, 1500.0, 0.05, 3));
-        layer(out, tone(riffle::Wave.Sine, pent(0), 0.0, 0.55, 0.25, 0.35, 0.5, 0.0, 0.02), 0.0);
-        layer(out, tone(riffle::Wave.Triangle, pent(5), 0.0, 0.4, 0.3, 0.4, 0.5, 0.0, 0.01), 0.04);
-        layer(out, tone(riffle::Wave.Triangle, pent(8), 0.0, 0.4, 0.26, 0.4, 0.5, 0.0, 0.01), 0.11);
-        layer(out, tone(riffle::Wave.Sine, pent(10), 0.0, 0.4, 0.24, 0.45, 0.5, 0.0, 0.01), 0.18);
+        layer(out, tone(gabble::Wave.Sine, pent(0), 0.0, 0.55, 0.25, 0.35, 0.5, 0.0, 0.02), 0.0);
+        layer(out, tone(gabble::Wave.Triangle, pent(5), 0.0, 0.4, 0.3, 0.4, 0.5, 0.0, 0.01), 0.04);
+        layer(out, tone(gabble::Wave.Triangle, pent(8), 0.0, 0.4, 0.26, 0.4, 0.5, 0.0, 0.01), 0.11);
+        layer(out, tone(gabble::Wave.Sine, pent(10), 0.0, 0.4, 0.24, 0.45, 0.5, 0.0, 0.01), 0.18);
         return out;
     }
-    return riffle::Clip {};
+    return gabble::Clip {};
 }
 
 fn library_auditions(out: Audition[>..]&) {

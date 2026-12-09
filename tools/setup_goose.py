@@ -3,7 +3,7 @@
 Termcade runs on Aukio, whose coroutines exist only on Goose `main`, so the compiler is the commit named in goose.pin,
 built from source and unpatched: it clones aardappel/goose read-only into .artifacts/goose-src, builds it with CMake and
 Ninja into .artifacts/goose-build with every bundled package compiled in (-DGOOSE_BUILTIN_LIBS=all, as Goose's own
-releases are built, so Riffle's audio is bundled), and checks that `goose --version` names the pin. Mise puts
+releases are built, so Gabble's audio is bundled), and checks that `goose --version` names the pin. Mise puts
 .artifacts/goose-build on the PATH. On Linux the SDL development packages (X11 or Wayland headers) must be installed
 for this build. Nothing is ever pushed to or patched in the Goose repository.
 """

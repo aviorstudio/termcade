@@ -1,7 +1,7 @@
 namespace termcade_sound;
 
 import examples.wardline.game;
-import riffle;
+import gabble;
 import .kit;
 
 // Wardline: a calm, sparse palette. Building and upgrading are soft rising pulses (pitch by tower kind), shots are
@@ -35,69 +35,69 @@ fn wardline_patch(cue: i32, arg: i32) -> Patch {
     };
 }
 
-fn wardline_render(bank: i32) -> riffle::Clip {
+fn wardline_render(bank: i32) -> gabble::Clip {
     if bank >= 501 && bank <= 506 {
         // Build: a two-note rising pulse; the walls (kind 0) are a plain low tick.
         let d = wardline_degree(bank - 501);
-        if bank == 501 { return tone(riffle::Wave.Triangle, pent(1), pent(0), 0.07, 0.5, 0.03); }
-        return melody(riffle::Wave.Square, [d, d + 2], 0.045, 0.3, 0.25);
+        if bank == 501 { return tone(gabble::Wave.Triangle, pent(1), pent(0), 0.07, 0.5, 0.03); }
+        return melody(gabble::Wave.Square, [d, d + 2], 0.045, 0.3, 0.25);
     }
     if bank >= 507 && bank <= 512 {
         // Upgrade: a three-note rise on the tower's note, brighter than a build.
         let d = wardline_degree(bank - 507) + 1;
-        var out = melody(riffle::Wave.Square, [d, d + 2, d + 4], 0.045, 0.28, 0.25);
-        layer(out, tone(riffle::Wave.Sine, pent(d), 0.0, 0.14, 0.25, 0.06), 0.0);
+        var out = melody(gabble::Wave.Square, [d, d + 2, d + 4], 0.045, 0.28, 0.25);
+        layer(out, tone(gabble::Wave.Sine, pent(d), 0.0, 0.14, 0.25, 0.06), 0.0);
         return out;
     }
-    if bank == 513 { return melody(riffle::Wave.Triangle, [7, 3], 0.045, 0.45); }
-    if bank == 514 { return tone(riffle::Wave.Triangle, 180.0, 130.0, 0.09, 0.4, 0.04); }
-    if bank == 515 { return tone(riffle::Wave.Sine, pent(5), 0.0, 0.03, 0.5, 0.015); }
-    if bank == 516 { return tone(riffle::Wave.Square, pent(5), pent(4), 0.035, 0.22, 0.015, 0.25); }
-    if bank == 517 { return tone(riffle::Wave.Square, pent(5), pent(4), 0.03, 0.22, 0.015, 0.25); }
+    if bank == 513 { return melody(gabble::Wave.Triangle, [7, 3], 0.045, 0.45); }
+    if bank == 514 { return tone(gabble::Wave.Triangle, 180.0, 130.0, 0.09, 0.4, 0.04); }
+    if bank == 515 { return tone(gabble::Wave.Sine, pent(5), 0.0, 0.03, 0.5, 0.015); }
+    if bank == 516 { return tone(gabble::Wave.Square, pent(5), pent(4), 0.035, 0.22, 0.015, 0.25); }
+    if bank == 517 { return tone(gabble::Wave.Square, pent(5), pent(4), 0.03, 0.22, 0.015, 0.25); }
     if bank == 518 {
         // Mortar: a soft thump.
         var out = canvas(0.12);
-        layer(out, tone(riffle::Wave.Sine, 150.0, 70.0, 0.09, 0.55, 0.04));
+        layer(out, tone(gabble::Wave.Sine, 150.0, 70.0, 0.09, 0.55, 0.04));
         layer(out, noise(3000.0, 0.05, 0.2, 1500.0, 400.0));
         return out;
     }
-    if bank == 519 { return tone(riffle::Wave.Sine, pent(10), pent(7), 0.1, 0.3, 0.05); }
-    if bank == 520 { return tone(riffle::Wave.Triangle, pent(8), pent(11), 0.05, 0.3, 0.025); }
-    if bank == 521 { return tone(riffle::Wave.Triangle, pent(12), pent(6), 0.08, 0.3, 0.04); }
-    if bank == 522 { return tone(riffle::Wave.Triangle, pent(7), pent(9), 0.04, 0.4, 0.02); }
+    if bank == 519 { return tone(gabble::Wave.Sine, pent(10), pent(7), 0.1, 0.3, 0.05); }
+    if bank == 520 { return tone(gabble::Wave.Triangle, pent(8), pent(11), 0.05, 0.3, 0.025); }
+    if bank == 521 { return tone(gabble::Wave.Triangle, pent(12), pent(6), 0.08, 0.3, 0.04); }
+    if bank == 522 { return tone(gabble::Wave.Triangle, pent(7), pent(9), 0.04, 0.4, 0.02); }
     if bank == 523 {
         var out = canvas(0.35);
-        layer(out, melody(riffle::Wave.Triangle, [3, 1, 0], 0.09, 0.5));
-        layer(out, tone(riffle::Wave.Sine, 100.0, 60.0, 0.25, 0.4, 0.12), 0.0);
+        layer(out, melody(gabble::Wave.Triangle, [3, 1, 0], 0.09, 0.5));
+        layer(out, tone(gabble::Wave.Sine, 100.0, 60.0, 0.25, 0.4, 0.12), 0.0);
         return out;
     }
-    if bank == 524 { return melody(riffle::Wave.Triangle, [3, 5], 0.09, 0.45); }
-    if bank == 525 { return melody(riffle::Wave.Sine, [5, 8, 10], 0.07, 0.4); }
+    if bank == 524 { return melody(gabble::Wave.Triangle, [3, 5], 0.09, 0.45); }
+    if bank == 525 { return melody(gabble::Wave.Sine, [5, 8, 10], 0.07, 0.4); }
     if bank == 526 {
         var out = canvas(0.8);
-        layer(out, tone(riffle::Wave.Triangle, pent(0), pent(-2), 0.6, 0.5, 0.2));
-        layer(out, tone(riffle::Wave.Square, pent(0), 0.0, 0.5, 0.15, 0.2, 0.25, 800.0), 0.05);
-        layer(out, melody(riffle::Wave.Triangle, [3, 5], 0.12, 0.35), 0.2);
+        layer(out, tone(gabble::Wave.Triangle, pent(0), pent(-2), 0.6, 0.5, 0.2));
+        layer(out, tone(gabble::Wave.Square, pent(0), 0.0, 0.5, 0.15, 0.2, 0.25, 800.0), 0.05);
+        layer(out, melody(gabble::Wave.Triangle, [3, 5], 0.12, 0.35), 0.2);
         return out;
     }
     if bank == 527 {
-        var out = melody(riffle::Wave.Square, [5, 7, 8, 10, 12], 0.07, 0.28, 0.25);
+        var out = melody(gabble::Wave.Square, [5, 7, 8, 10, 12], 0.07, 0.28, 0.25);
         layer(out, noise(5000.0, 0.3, 0.2, 2500.0, 600.0, 0.2, 4));
-        layer(out, tone(riffle::Wave.Triangle, pent(12), 0.0, 0.3, 0.3, 0.25), 0.35);
+        layer(out, tone(gabble::Wave.Triangle, pent(12), 0.0, 0.3, 0.3, 0.25), 0.35);
         return out;
     }
     if bank == 528 {
-        var out = melody(riffle::Wave.Triangle, [5, 3, 2, 0], 0.14, 0.5);
-        layer(out, tone(riffle::Wave.Sine, 110.0, 55.0, 0.55, 0.45, 0.2), 0.1);
+        var out = melody(gabble::Wave.Triangle, [5, 3, 2, 0], 0.14, 0.5);
+        layer(out, tone(gabble::Wave.Sine, 110.0, 55.0, 0.55, 0.45, 0.2), 0.1);
         return out;
     }
     if bank == 529 {
-        var out = melody(riffle::Wave.Square, [5, 7, 8, 10, 12, 13], 0.08, 0.28, 0.25);
-        layer(out, melody(riffle::Wave.Triangle, [0, 2, 3, 5, 7, 8], 0.08, 0.4));
-        layer(out, tone(riffle::Wave.Sine, pent(15), 0.0, 0.4, 0.25, 0.3), 0.5);
+        var out = melody(gabble::Wave.Square, [5, 7, 8, 10, 12, 13], 0.08, 0.28, 0.25);
+        layer(out, melody(gabble::Wave.Triangle, [0, 2, 3, 5, 7, 8], 0.08, 0.4));
+        layer(out, tone(gabble::Wave.Sine, pent(15), 0.0, 0.4, 0.25, 0.3), 0.5);
         return out;
     }
-    return riffle::Clip {};
+    return gabble::Clip {};
 }
 
 fn wardline_auditions(out: Audition[>..]&) {

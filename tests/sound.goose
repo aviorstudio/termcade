@@ -2,7 +2,7 @@ import platform.loon;
 import termcade from "..";
 import loon from "nicodes/loon@v0.3.0";
 import emden from "nicodes/emden@v0.1.0";
-import riffle from "nicodes/riffle@v0.3.0";
+import gabble from "nicodes/gabble@v0.4.0";
 import termcade.sound.session;
 import termcade.sound.library;
 import termcade.examples.downstack.game;
@@ -54,13 +54,13 @@ fn setting_persists() {
     delete_dir(directory);
 }
 
-fn peak(clip: const riffle::Clip&) -> f64 {
+fn peak(clip: const gabble::Clip&) -> f64 {
     var best: f64 = 0.0;
     for sample in clip.samples { best = max(best, abs(sample)); }
     return best;
 }
 
-fn energy_in(clip: const riffle::Clip&, from_frame: i64, to_frame: i64) -> f64 {
+fn energy_in(clip: const gabble::Clip&, from_frame: i64, to_frame: i64) -> f64 {
     var total: f64 = 0.0;
     for i in from_frame * 2..to_frame * 2 { total += abs(clip.samples[i]); }
     return total;

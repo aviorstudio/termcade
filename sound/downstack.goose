@@ -1,7 +1,7 @@
 namespace termcade_sound;
 
 import examples.downstack.game;
-import riffle;
+import gabble;
 import .kit;
 
 // Downstack: soft ticks for movement, a duller thunk for locking and a rising run of notes for clears, longer
@@ -26,65 +26,65 @@ fn downstack_patch(cue: i32, arg: i32) -> Patch {
     };
 }
 
-fn downstack_render(bank: i32) -> riffle::Clip {
-    if bank == 101 { return tone(riffle::Wave.Triangle, pent(5), 0.0, 0.02, 0.5, 0.012); }
-    if bank == 102 { return tone(riffle::Wave.Square, pent(5), pent(7), 0.045, 0.28, 0.02, 0.25); }
-    if bank == 103 { return melody(riffle::Wave.Triangle, [3, 5], 0.035, 0.5); }
+fn downstack_render(bank: i32) -> gabble::Clip {
+    if bank == 101 { return tone(gabble::Wave.Triangle, pent(5), 0.0, 0.02, 0.5, 0.012); }
+    if bank == 102 { return tone(gabble::Wave.Square, pent(5), pent(7), 0.045, 0.28, 0.02, 0.25); }
+    if bank == 103 { return melody(gabble::Wave.Triangle, [3, 5], 0.035, 0.5); }
     if bank == 104 {
         var out = canvas(0.09);
-        layer(out, tone(riffle::Wave.Triangle, 160.0, 90.0, 0.06, 0.55, 0.03));
+        layer(out, tone(gabble::Wave.Triangle, 160.0, 90.0, 0.06, 0.55, 0.03));
         layer(out, noise(6000.0, 0.03, 0.2, 2500.0));
         return out;
     }
     if bank == 105 {
         var out = canvas(0.16);
         layer(out, noise(5000.0, 0.1, 0.4, 3200.0, 500.0, 0.05, 2));
-        layer(out, tone(riffle::Wave.Sine, 120.0, 55.0, 0.11, 0.6, 0.05));
+        layer(out, tone(gabble::Wave.Sine, 120.0, 55.0, 0.11, 0.6, 0.05));
         return out;
     }
-    if bank == 106 { return melody(riffle::Wave.Square, [5, 7], 0.055, 0.32, 0.25); }
-    if bank == 107 { return melody(riffle::Wave.Square, [5, 7, 8], 0.055, 0.32, 0.25); }
-    if bank == 108 { return melody(riffle::Wave.Square, [5, 7, 8, 10], 0.055, 0.32, 0.25); }
+    if bank == 106 { return melody(gabble::Wave.Square, [5, 7], 0.055, 0.32, 0.25); }
+    if bank == 107 { return melody(gabble::Wave.Square, [5, 7, 8], 0.055, 0.32, 0.25); }
+    if bank == 108 { return melody(gabble::Wave.Square, [5, 7, 8, 10], 0.055, 0.32, 0.25); }
     if bank == 109 {
         // Four lines at once: a full rising run over a rumble, ending on a held shimmer.
         var out = canvas(0.8);
         layer(out, noise(4000.0, 0.25, 0.25, 800.0, 6000.0, 0.15, 5));
-        layer(out, melody(riffle::Wave.Square, [5, 7, 8, 10, 12], 0.06, 0.3, 0.25), 0.0);
-        layer(out, melody(riffle::Wave.Triangle, [0, 2, 3, 5, 7], 0.06, 0.4), 0.0);
-        layer(out, tone(riffle::Wave.Triangle, pent(12), 0.0, 0.35, 0.3, 0.3), 0.3);
-        layer(out, tone(riffle::Wave.Sine, pent(10), 0.0, 0.35, 0.25, 0.3), 0.3);
+        layer(out, melody(gabble::Wave.Square, [5, 7, 8, 10, 12], 0.06, 0.3, 0.25), 0.0);
+        layer(out, melody(gabble::Wave.Triangle, [0, 2, 3, 5, 7], 0.06, 0.4), 0.0);
+        layer(out, tone(gabble::Wave.Triangle, pent(12), 0.0, 0.35, 0.3, 0.3), 0.3);
+        layer(out, tone(gabble::Wave.Sine, pent(10), 0.0, 0.35, 0.25, 0.3), 0.3);
         return out;
     }
-    if bank == 110 { return tone(riffle::Wave.Square, pent(8), 0.0, 0.04, 0.28, 0.02, 0.25); }
+    if bank == 110 { return tone(gabble::Wave.Square, pent(8), 0.0, 0.04, 0.28, 0.02, 0.25); }
     if bank == 111 {
-        var out = melody(riffle::Wave.Triangle, [5, 8, 10], 0.07, 0.45);
-        layer(out, melody(riffle::Wave.Sine, [7, 10, 12], 0.07, 0.3), 0.0);
+        var out = melody(gabble::Wave.Triangle, [5, 8, 10], 0.07, 0.45);
+        layer(out, melody(gabble::Wave.Sine, [7, 10, 12], 0.07, 0.3), 0.0);
         return out;
     }
     if bank == 112 {
         var out = canvas(0.8);
-        layer(out, melody(riffle::Wave.Triangle, [8, 5, 3, 0], 0.13, 0.5));
-        layer(out, tone(riffle::Wave.Sine, 110.0, 55.0, 0.5, 0.5, 0.2), 0.1);
+        layer(out, melody(gabble::Wave.Triangle, [8, 5, 3, 0], 0.13, 0.5));
+        layer(out, tone(gabble::Wave.Sine, 110.0, 55.0, 0.5, 0.5, 0.2), 0.1);
         return out;
     }
     if bank == 113 {
-        var out = melody(riffle::Wave.Square, [5, 7, 8, 10, 12], 0.08, 0.3, 0.25);
-        layer(out, melody(riffle::Wave.Triangle, [0, 2, 3, 5, 7], 0.08, 0.4));
-        layer(out, tone(riffle::Wave.Triangle, pent(12), 0.0, 0.4, 0.3, 0.3), 0.4);
+        var out = melody(gabble::Wave.Square, [5, 7, 8, 10, 12], 0.08, 0.3, 0.25);
+        layer(out, melody(gabble::Wave.Triangle, [0, 2, 3, 5, 7], 0.08, 0.4));
+        layer(out, tone(gabble::Wave.Triangle, pent(12), 0.0, 0.4, 0.3, 0.3), 0.4);
         return out;
     }
     if bank == 114 {
         var out = canvas(0.2);
-        layer(out, tone(riffle::Wave.Square, pent(10), 0.0, 0.12, 0.3, 0.06, 0.25));
-        layer(out, tone(riffle::Wave.Sine, pent(5), 0.0, 0.12, 0.3, 0.06));
+        layer(out, tone(gabble::Wave.Square, pent(10), 0.0, 0.12, 0.3, 0.06, 0.25));
+        layer(out, tone(gabble::Wave.Sine, pent(5), 0.0, 0.12, 0.3, 0.06));
         return out;
     }
     if bank == 115 {
-        var out = melody(riffle::Wave.Sine, [10, 12, 13, 15], 0.07, 0.35);
-        layer(out, melody(riffle::Wave.Triangle, [5, 7, 8, 10], 0.07, 0.3));
+        var out = melody(gabble::Wave.Sine, [10, 12, 13, 15], 0.07, 0.35);
+        layer(out, melody(gabble::Wave.Triangle, [5, 7, 8, 10], 0.07, 0.3));
         return out;
     }
-    return riffle::Clip {};
+    return gabble::Clip {};
 }
 
 fn downstack_auditions(out: Audition[>..]&) {

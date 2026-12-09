@@ -2,7 +2,7 @@ import platform.loon;
 import termcade from "..";
 import loon from "nicodes/loon@v0.3.0";
 import emden from "nicodes/emden@v0.1.0";
-import riffle from "nicodes/riffle@v0.3.0";
+import gabble from "nicodes/gabble@v0.4.0";
 import termcade.sound.session;
 import os;
 import std;
@@ -24,7 +24,7 @@ fn main() {
         for item in list {
             let clip = termcade_sound::render_cue(game_id, item.cue, item.arg, 1.5);
             let path = str(arguments[1], "/", game_id, "-", item.name, ".wav");
-            let error = riffle::save_wav(path, clip);
+            let error = gabble::save_wav(path, clip);
             if !error.ok() { write_stderr(str(path, ": ", error, "\n")); exit(1); }
             count++;
         }
