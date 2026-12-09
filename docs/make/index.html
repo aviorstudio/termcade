@@ -87,8 +87,8 @@ Complete yes</code></pre></figure>
   <p>The starter is a sprite you move with held keys to collect orbs, with a particle burst and a screen shake. Edit <code>game.goose</code>. The generated <code>main.goose</code> imports the toolkit from <code>./.termcade-sdk</code> and starts with the generated platform file and pins Loon and Emden by release tag:</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import platform.loon;
 import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@v0.3.1&quot;;
-import emden from &quot;nicodes/emden@v0.2.0&quot;;
+import loon from &quot;nicodes/loon@v0.4.0&quot;;
+import emden from &quot;nicodes/emden@v0.3.0&quot;;
 import .game;
 import os;
 
@@ -101,7 +101,7 @@ fn main() {
 }</code></pre></div>
   <p>The scaffold passes the starter's whole <code>GameInfo</code> to the arcade and only sets <code>id</code> to your game name, so every field the starter declares reaches the arcade, including its two <a href="#layers">layers</a> (an exact scene with finer Braille sparks over it) and <code>pause_key</code>. Edit <code>info()</code> in <code>game.goose</code> to change the size, layers, timing or any other field. Local play runs <code>goose run --offline main.goose</code> in your project with your permissions, so only run projects you trust. Set <code>TERMCADE_GOOSE</code> to use another Goose executable.</p>
   <h3 id="packages">Why main.goose pins Loon and Emden</h3>
-  <p><code>import platform.loon;</code> comes first because Loon keeps its operating-system code in separate modules and Goose has no compile-time platform switch. <code>termcade dev new</code>, <code>dev play</code>, <code>dev check</code> and <code>dev build</code> write <code>platform/loon.goose</code> (<code>import loon.terminal.posix;</code> on Linux and macOS, <code>import loon.terminal.windows;</code> on Windows) before they compile, and the scaffold's <code>.gitignore</code> excludes <code>platform/</code>. If you run <code>goose</code> directly on a fresh clone, run one of those commands first. Goose only reads package declarations from the program's root file, so the <code>import loon from &quot;nicodes/loon@v0.3.1&quot;;</code> and <code>import emden from &quot;nicodes/emden@v0.2.0&quot;;</code> lines in <code>main.goose</code> must stay: the toolkit imports both packages, and the compiler can only resolve them if the root file names them. Keep both lines in every game, even one that never writes <code>loon::</code> or <code>emden::</code>. Game files other than <code>main.goose</code> do not need <code>import loon;</code> unless they call Loon directly.</p>
+  <p><code>import platform.loon;</code> comes first because Loon keeps its operating-system code in separate modules and Goose has no compile-time platform switch. <code>termcade dev new</code>, <code>dev play</code>, <code>dev check</code> and <code>dev build</code> write <code>platform/loon.goose</code> (<code>import loon.terminal.posix;</code> on Linux and macOS, <code>import loon.terminal.windows;</code> on Windows) before they compile, and the scaffold's <code>.gitignore</code> excludes <code>platform/</code>. If you run <code>goose</code> directly on a fresh clone, run one of those commands first. Goose only reads package declarations from the program's root file, so the <code>import loon from &quot;nicodes/loon@v0.4.0&quot;;</code> and <code>import emden from &quot;nicodes/emden@v0.3.0&quot;;</code> lines in <code>main.goose</code> must stay: the toolkit imports both packages, and the compiler can only resolve them if the root file names them. Keep both lines in every game, even one that never writes <code>loon::</code> or <code>emden::</code>. Game files other than <code>main.goose</code> do not need <code>import loon;</code> unless they call Loon directly.</p>
   <ul>
     <li><strong>Loon</strong> is the terminal and pixel library underneath. Games draw with <a href="#draw-names">the <code>termcade::</code> names</a> and never have to write <code>loon::</code>.</li>
     <li><strong>Emden</strong> is optional for your game: it is an entity component system, useful if you want one. The toolkit's particles use it internally. Games use Emden directly, and Termcade does not wrap it.</li>
@@ -231,8 +231,8 @@ fn result(game: const Game&amp;) -&gt; termcade::Result {
 }</code></pre></div>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy main.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import platform.loon;
 import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@v0.3.1&quot;;
-import emden from &quot;nicodes/emden@v0.2.0&quot;;
+import loon from &quot;nicodes/loon@v0.4.0&quot;;
+import emden from &quot;nicodes/emden@v0.3.0&quot;;
 import .game;
 import os;
 
@@ -393,8 +393,8 @@ Complete yes</code></pre></figure>
   <p>The same replay driver is available in Goose, so a game can assert its rules in a test file next to <code>main.goose</code>: <code>termcade::replay</code> feeds a replay to a game headlessly and stops when the game completes; <code>replay_cues</code> also collects the cues with the absolute step that raised each.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>test.goose</strong><button type="button" class="copy" data-copy aria-label="Copy test.goose" title="Copy" hidden></button></div><pre tabindex="0"><code>import platform.loon;
 import termcade from &quot;./.termcade-sdk&quot;;
-import loon from &quot;nicodes/loon@v0.3.1&quot;;
-import emden from &quot;nicodes/emden@v0.2.0&quot;;
+import loon from &quot;nicodes/loon@v0.4.0&quot;;
+import emden from &quot;nicodes/emden@v0.3.0&quot;;
 import .game;
 import os;
 import std;
