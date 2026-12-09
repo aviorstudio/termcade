@@ -9,11 +9,21 @@ on:
         description: The published release tag, such as v0.6.0
         required: true
         type: string
+      tests_ref:
+        description: Branch or tag whose tests drive the release (default, the release tag itself)
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
     inputs:
       tag:
         description: The published release tag, such as v0.6.0
         required: true
+        type: string
+      tests_ref:
+        description: Branch or tag whose tests drive the release (default, the release tag itself)
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -44,7 +54,7 @@ jobs:
         shell: bash
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.tests_ref || inputs.tag }}
           persist-credentials: false
       - name: Install from the published release with the shipped installer
         env:
@@ -75,7 +85,7 @@ jobs:
         shell: bash
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.tests_ref || inputs.tag }}
           persist-credentials: false
       - name: Download, verify and unpack the published archive
         env:
