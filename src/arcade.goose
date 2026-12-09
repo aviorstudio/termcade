@@ -472,7 +472,7 @@ fn paint_arcade<Game, Paint, GameResult>(app: Arcade<Game>&, frame: loon::Frame&
         hint = match app.screen {
             Playing => str(app.info.controls),
             Paused => str(if app.focus_paused { "Paused · Focus lost · " } else { "Paused · " }, "Enter resume · R restart · ", back),
-            Finished => str("Run complete · R restart · ", back),
+            Finished => str("Run complete · ", app.scratch.finish_hint[..], "R restart · ", back),
         };
     }
     put(frame, 0, height - 1, hint, text_style(0x8a93b8));

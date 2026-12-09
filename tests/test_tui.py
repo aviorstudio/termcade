@@ -634,6 +634,95 @@ class Journeys(unittest.TestCase):
                 arcade.send(b'\x03')
                 arcade.restored()
 
+    def finish_downstack(self, arcade):
+        arcade.contains('Library')
+        arcade.send(b'\r\r')
+        arcade.contains('NEXT')
+        time.sleep(2.4)
+        for _ in range(80):
+            arcade.send(b' ')
+            end = time.monotonic() + .3
+            while time.monotonic() < end:
+                arcade.pump(.05)
+            if 'Run complete' in '\n'.join(arcade.screen.display):
+                break
+        arcade.contains('Run complete')
+
+    def test_a_finished_run_can_be_submitted(self):
+        from test_leaderboard import Backend
+        backend = Backend()
+        self.addCleanup(backend.shutdown)
+        backend.run_answer = (201, {'score': 1, 'best_score': 1, 'rank': 2, 'new_best': True})
+        backend.top = [{'rank': 1, 'name': 'Zed', 'score': 99999, 'me': False}]
+        with tempfile.TemporaryDirectory(prefix='termcade-submit-') as data:
+            with Arcade(data_dir=data, env={'TERMCADE_API_BASE': backend.base}) as arcade:
+                self.finish_downstack(arcade)
+                arcade.contains('S Submit score')
+                arcade.contains('L Leaderboard')
+                # Nothing is sent until the player agrees.
+                self.assertEqual(backend.requests, [])
+                arcade.send(b's')
+                arcade.contains('Choose a display name')
+                arcade.send(b'Ada')
+                arcade.contains('Name: Ada_')
+                arcade.send(b'\r')
+                arcade.contains('Send this run as Ada')
+                self.assertEqual(backend.requests, [])
+                arcade.send(b'\r')
+                arcade.contains('Accepted: rank #2')
+                sent, = backend.requests
+                self.assertEqual(sent['path'], '/v1/runs')
+                self.assertEqual(sent['query']['mode'], ['marathon'])
+                self.assertEqual(sent['query']['name'], ['Ada'])
+                self.assertRegex(sent['key'], r'^[0-9a-f]{64}$')
+                self.assertTrue(sent['body'].strip())
+                arcade.send(b'l')
+                arcade.contains('Leaderboard · Downstack · marathon')
+                arcade.contains('#1  Zed  99999')
+                arcade.send(b'\x1b')
+                arcade.contains('Run complete')
+                arcade.send(b'\x03')
+                arcade.restored()
+            self.assertEqual((Path(data) / 'termcade/leaderboard/player-name').read_text().strip(), 'Ada')
+            self.assertEqual(oct((Path(data) / 'termcade/leaderboard/install-key').stat().st_mode & 0o777), '0o600')
+
+    def test_a_submission_survives_being_offline(self):
+        with tempfile.TemporaryDirectory(prefix='termcade-offline-') as data:
+            with Arcade(data_dir=data, env={'TERMCADE_API_BASE': 'http://127.0.0.1:9'}) as arcade:
+                self.finish_downstack(arcade)
+                arcade.send(b's')
+                arcade.send(b'Ada\r')
+                arcade.contains('Send this run as Ada')
+                arcade.send(b'\r')
+                arcade.contains('could not be reached')
+                arcade.send(b'\x1b')
+                arcade.contains('Run complete')
+                arcade.send(b'\x03')
+                arcade.restored()
+            scores = list((Path(data) / 'termcade/goose-scores/game-downstack').iterdir())
+            self.assertEqual(len(scores), 1)
+
+    def test_the_library_shows_a_board(self):
+        from test_leaderboard import Backend
+        backend = Backend()
+        self.addCleanup(backend.shutdown)
+        backend.top = [{'rank': 1, 'name': 'Zed', 'score': 4242, 'me': False}]
+        with tempfile.TemporaryDirectory(prefix='termcade-board-') as data:
+            with Arcade(data_dir=data, env={'TERMCADE_API_BASE': backend.base}) as arcade:
+                arcade.contains('L Leaderboard')
+                arcade.send(b'l')
+                arcade.contains('Leaderboard · Downstack · marathon')
+                arcade.contains('#1  Zed  4242')
+                arcade.send(b'\x1b[C')
+                arcade.contains('Leaderboard · Downstack · sprint')
+                arcade.send(b'\x1b')
+                arcade.contains('› Downstack')
+                choose(arcade, 5)
+                arcade.send(b'l')
+                arcade.contains('This game has no leaderboard')
+                arcade.send(b'\x03')
+                arcade.restored()
+
     def answer_probe(self, arcade, reply):
         end = time.monotonic() + 10
         while b'\x1b[c' not in arcade.raw and time.monotonic() < end:

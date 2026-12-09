@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 # Directories whose Goose files must not mention Aukio at all.
-FORBIDDEN = ('src', 'examples', 'sound', 'tests', 'verify')
+FORBIDDEN = ('src', 'examples', 'sound', 'tests', 'verify', 'board')
 # Files in app/ that are pure Goose and tested headlessly.
 PURE = ('app/pacing.goose',)
 # The only places that may read the wall clock in simulation code: benchmarks, never part of a game or its replay.

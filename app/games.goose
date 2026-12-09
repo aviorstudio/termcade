@@ -1,6 +1,7 @@
 namespace termcade_library;
 
 import termcade;
+import termcade.verify.verify;
 import loon;
 import loon.terminal;
 import std;
@@ -91,6 +92,13 @@ fn shelf(size: loon::TerminalSize, keys: loon_terminal::KeyTracker&, surface: lo
     };
 }
 
+// Whether any leaderboard board belongs to the game `id`.
+fn has_board(id: const u8[:]) -> bool {
+    let all = termcade_verify::boards();
+    for i in termcade_verify::BOARDS { if all[i].game == id { return true; } }
+    return false;
+}
+
 // Starts a fresh run when `start`, otherwise forwards `event`. `back` reports that the game
 // handed control back to the Library.
 fn run<Game, Reset, Step, GameResult>(app: termcade::Arcade<Game>&, start: bool, size: loon::TerminalSize,
@@ -98,6 +106,8 @@ fn run<Game, Reset, Step, GameResult>(app: termcade::Arcade<Game>&, start: bool,
     if start {
         app.size = size;
         app.loaded = 0;
+        // Runs of games that have a leaderboard are recorded, so a finished one can be submitted.
+        app.recording = has_board(app.info.id);
         termcade::restart(app, Reset);
         return loon_terminal::LoopAction.Draw;
     }
@@ -136,4 +146,26 @@ fn preview(index: i32, c: termcade::Canvas&, ms: i64) {
     else if index == 4 { wardline::preview(c, ms); }
     else if index == 5 { gravwell::preview(c, ms); }
     else { silt::preview(c, ms); }
+}
+
+// Whether the game at `index` is on its run-complete screen.
+fn finished(shelf: Shelf&, index: i32) -> bool {
+    if index == 0 { return shelf.downstack.screen == termcade::Screen.Finished; }
+    if index == 1 { return shelf.glyphstorm.screen == termcade::Screen.Finished; }
+    if index == 2 { return shelf.hollowrun.screen == termcade::Screen.Finished; }
+    if index == 3 { return shelf.cinderwake.screen == termcade::Screen.Finished; }
+    if index == 4 { return shelf.wardline.screen == termcade::Screen.Finished; }
+    if index == 5 { return shelf.gravwell.screen == termcade::Screen.Finished; }
+    return shelf.silt.screen == termcade::Screen.Finished;
+}
+
+// The result of the run in the game at `index`.
+fn outcome(shelf: Shelf&, index: i32) -> termcade::Result {
+    if index == 0 { return downstack::result(shelf.downstack.game); }
+    if index == 1 { return glyphstorm::result(shelf.glyphstorm.game); }
+    if index == 2 { return hollowrun::result(shelf.hollowrun.game); }
+    if index == 3 { return cinderwake::result(shelf.cinderwake.game); }
+    if index == 4 { return wardline::result(shelf.wardline.game); }
+    if index == 5 { return gravwell::result(shelf.gravwell.game); }
+    return silt::result(shelf.silt.game);
 }

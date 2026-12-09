@@ -24,6 +24,8 @@ root struct Scratch {
     auto_detail: Detail = Detail.Quadrant,
     // A short status the host wants shown at the right of the controls row (empty for none).
     sound_note: u8[>..] = [],
+    // What the host adds to the run-complete controls, such as "S Submit score · " (empty for nothing).
+    finish_hint: u8[>..] = [],
 }
 
 // One resolved layer: its mode after the Pixel detail setting, and its cell rectangle inside the
