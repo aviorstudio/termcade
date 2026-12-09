@@ -1,6 +1,6 @@
 """Check where Aukio may appear in the source.
 
-Aukio owns only the waiting of the Library (app/). The simulation, the toolkit that game authors compile with a released
+Aukio owns only the waiting of the Library (app/). The simulation, the replay verifier (verify/), the toolkit that game authors compile with a released
 Goose, the examples and the sounds must not import it or read the wall clock to decide what happens in a step, so a
 replay repeats exactly on any machine, including a server that runs replays without a terminal.
 """
@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 # Directories whose Goose files must not mention Aukio at all.
-FORBIDDEN = ('src', 'examples', 'sound', 'tests')
+FORBIDDEN = ('src', 'examples', 'sound', 'tests', 'verify')
 # Files in app/ that are pure Goose and tested headlessly.
 PURE = ('app/pacing.goose',)
 # The only places that may read the wall clock in simulation code: benchmarks, never part of a game or its replay.
