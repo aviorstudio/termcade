@@ -1,8 +1,8 @@
 import platform.loon;
 import termcade from "..";
-import loon from "nicodes/loon@v0.3.0";
+import loon from "nicodes/loon@v0.3.1";
 import emden from "nicodes/emden@v0.2.0";
-import gabble from "nicodes/gabble@v0.4.0";
+import gabble from "nicodes/gabble@v0.4.1";
 import termcade.sound.session;
 import os;
 import std;
