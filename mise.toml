@@ -55,6 +55,7 @@ run = [
   { task = "test:unit" },
   { task = "test:security" },
   { task = "test:integration" },
+  { task = "test:determinism" },
   { task = "test:e2e" },
 ]
 
@@ -86,6 +87,8 @@ run = [
   "goose check --offline tests/packaging.goose",
   "goose check --offline tests/sound.goose",
   "goose check --offline tests/render_sounds.goose",
+  "goose check --offline tests/verify.goose",
+  "goose check --offline tests/determinism.goose",
 ]
 
 [tasks."test:unit"]
@@ -102,6 +105,7 @@ run = [
   "goose run --offline --debug tests/pacing.goose",
   "goose run --offline --debug tests/packaging.goose",
   "goose run --offline --debug tests/sound.goose",
+  "goose run --offline --debug tests/verify.goose",
 ]
 
 [tasks."test:security"]
@@ -111,6 +115,10 @@ run = "python tests/test_cli.py ProjectBoundaries"
 [tasks."test:integration"]
 description = "Verify the built CLI, scaffolded project, example replays and replays recorded before Aukio"
 run = "python tests/test_cli.py Workflows Packaging"
+
+[tasks."test:determinism"]
+description = "Replay every example on this machine, natively and under goose run, and write raw-bit digests for tools/determinism.py compare"
+run = "python tools/determinism.py run"
 
 [tasks."test:e2e"]
 description = "Drive the built arcade and a generated game in a terminal: a pseudo-terminal on POSIX, ConPTY on Windows"
