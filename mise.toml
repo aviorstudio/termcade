@@ -89,6 +89,7 @@ run = [
   "goose check --offline tests/render_sounds.goose",
   "goose check --offline tests/verify.goose",
   "goose check --offline tests/determinism.goose",
+  "goose check --offline tests/leaderboard.goose",
 ]
 
 [tasks."test:unit"]
@@ -113,8 +114,8 @@ description = "Check local project path and overwrite boundaries"
 run = "python tests/test_cli.py ProjectBoundaries"
 
 [tasks."test:integration"]
-description = "Verify the built CLI, scaffolded project, example replays and replays recorded before Aukio"
-run = "python tests/test_cli.py Workflows Packaging"
+description = "Verify the built CLI, scaffolded project, example replays, replays recorded before Aukio and the leaderboard client against a local backend"
+run = ["python tests/test_cli.py Workflows Packaging", "python tests/test_leaderboard.py"]
 
 [tasks."test:determinism"]
 description = "Replay every example on this machine, natively and under goose run, and write raw-bit digests for tools/determinism.py compare"

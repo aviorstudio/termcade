@@ -8,6 +8,7 @@ import std;
 import .games;
 import .runtime;
 import .splash;
+import termcade.board.board;
 import termcade.sound.session;
 import termcade.src.install;
 import termcade.examples.downstack.game;
@@ -49,7 +50,18 @@ struct Library {
     splash_leave_ns: i64  = 0,
     // The start-up sting plays once, when the logo locks.
     sting_played: bool = false,
-    // What to tell the player about the last installed game they ran (shown until the next key).
+    // The leaderboard screens drawn over the list or over a finished game: 0 none, 3 a board, 4 submitting a run.
+    overlay:   i32  = 0,
+    from_game: bool = false,
+    // The board shown (an index of `termcade_verify::boards()`), and what the network step owes: 1 load it, 2 submit.
+    board:   i32                  = 0,
+    pending: i32                  = 0,
+    view:    termcade_board::View = termcade_board::View { .. },
+    // Submitting: 0 asking for a name, 1 confirming, 2 sending, 3 the answer.
+    stage:   i32                     = 0,
+    entry:   u8[..24]                = [],
+    receipt: termcade_board::Receipt = termcade_board::Receipt { .. },
+    // What to tell the player about the last installed game they ran (shown until the next key). Last: it is resizable.
     notice: u8[>..] = [],
 }
 
@@ -120,6 +132,10 @@ fn update_menu(model: Library&, context: loon_terminal::EventLoop&, event: loon_
             if key.code == loon_terminal::KeyCode.Character && (key.scalar == 's' || key.scalar == 'S') {
                 model.screen = 2;
                 ui_sound(model, termcade_sound::UI_OPEN);
+                return loon_terminal::LoopAction.Draw;
+            }
+            if key.code == loon_terminal::KeyCode.Character && (key.scalar == 'l' || key.scalar == 'L') {
+                open_board(model, context, false);
                 return loon_terminal::LoopAction.Draw;
             }
             let mask = termcade::key_mask(key);
@@ -260,6 +276,11 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, terminal: loon_te
         _ => {},
     }
     if model.splash && !model.playing { return update_splash(model, context, terminal); }
+    if model.overlay != 0 { return update_overlay(model, context, terminal); }
+    if model.playing && key_of(terminal, 's', 'l') != 0 && finished(model.shelf, model.selected) && offers_board(model) {
+        if key_of(terminal, 's', 'l') == 1 { open_submit(model, context); } else { open_board(model, context, true); }
+        return loon_terminal::LoopAction.Draw;
+    }
     if !model.playing && model.screen == 1 { return update_detail(model, terminal); }
     if !model.playing && model.screen == 2 { return update_sound(model, terminal); }
     if !model.playing { return update_menu(model, context, terminal); }
@@ -275,6 +296,272 @@ fn update(model: Library&, context: loon_terminal::EventLoop&, terminal: loon_te
         return loon_terminal::LoopAction.Draw;
     }
     return action;
+}
+
+// ---- Leaderboard ----
+
+const OVERLAY_BOARD = 3;
+const OVERLAY_SUBMIT = 4;
+const STAGE_NAME = 0;
+const STAGE_CONFIRM = 1;
+const STAGE_SENDING = 2;
+const STAGE_RESULT = 3;
+
+// 1 when `event` is a press of the letter `first`, 2 for `second`, otherwise 0 (either case).
+fn key_of(event: loon_terminal::Event, first: i64, second: i64) -> i32 {
+    match event {
+        Key input => {
+            let key = input.key;
+            if key.action != loon_terminal::KeyAction.Press || !termcade::plain(key) || key.code != loon_terminal::KeyCode.Character { return 0; }
+            if key.scalar == first || key.scalar == first - 32 { return 1; }
+            if key.scalar == second || key.scalar == second - 32 { return 2; }
+            return 0;
+        },
+        _ => { return 0; },
+    }
+}
+
+// The leaderboard board of the finished run in the selected game, or -1.
+fn finished_board(model: Library&) -> i32 {
+    let result = outcome(model.shelf, model.selected);
+    if !result.complete || !result.ranked { return -1; }
+    return termcade_board::board_of(model.entries[model.selected].game.id, result.category);
+}
+
+fn offers_board(model: Library&) -> bool { return model.selected < COUNT && finished_board(model) >= 0; }
+
+// The run-complete controls offer the leaderboard only when this run can be submitted.
+fn refresh_finish_hint(model: Library&) {
+    model.scratch.finish_hint.clear();
+    if model.playing && model.selected < COUNT && finished(model.shelf, model.selected) && finished_board(model) >= 0 {
+        model.scratch.finish_hint.append("S Submit score · L Leaderboard · ");
+    }
+}
+
+fn start_overlay(model: Library&, context: loon_terminal::EventLoop&, overlay: i32) {
+    model.overlay = overlay;
+    ui_sound(model, termcade_sound::UI_OPEN);
+    loon_terminal::set_timer(context, LIBRARY_TIMER, 50, true);
+}
+
+fn close_overlay(model: Library&, context: loon_terminal::EventLoop&) {
+    model.overlay = 0;
+    model.pending = 0;
+    ui_sound(model, termcade_sound::UI_BACK);
+    if model.playing { loon_terminal::cancel_timer(context, LIBRARY_TIMER); }
+}
+
+fn open_board(model: Library&, context: loon_terminal::EventLoop&, from_game: bool) {
+    var index: i32 = -1;
+    if from_game { index = finished_board(model); }
+    else if model.selected < COUNT {
+        let game = model.entries[model.selected].game.id;
+        for i in termcade_verify::BOARDS { if index < 0 && termcade_board::board_game(i as i32) == game { index = i as i32; } }
+    }
+    if index < 0 {
+        model.notice.clear();
+        model.notice.append("This game has no leaderboard");
+        return;
+    }
+    model.notice.clear();
+    model.board = index;
+    model.from_game = from_game;
+    model.pending = 1;
+    model.view = termcade_board::View { .. };
+    start_overlay(model, context, OVERLAY_BOARD);
+}
+
+// Puts the saved name, if any, in the name entry.
+fn load_entry(model: Library&) {
+    model.entry.clear();
+    let saved = termcade_board::saved_name();
+    for c in saved[..] { if model.entry.len < 24 { model.entry.push(c); } }
+}
+
+fn open_submit(model: Library&, context: loon_terminal::EventLoop&) {
+    let index = finished_board(model);
+    if index < 0 { return; }
+    model.board = index;
+    model.from_game = true;
+    model.receipt = termcade_board::Receipt { .. };
+    model.entry.clear();
+    load_entry(model);
+    model.stage = if termcade_board::valid_name(model.entry[..]) { STAGE_CONFIRM } else { STAGE_NAME };
+    start_overlay(model, context, OVERLAY_SUBMIT);
+}
+
+fn update_overlay(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event) -> loon_terminal::LoopAction {
+    match event {
+        Tick timer => {
+            if timer.id != LIBRARY_TIMER { return loon_terminal::LoopAction.Wait; }
+            // The network step runs on the tick after its screen was drawn, so "Loading" or "Sending" is on screen meanwhile.
+            if model.pending == 1 {
+                model.pending = 0;
+                termcade_board::load_board(model.board, model.view);
+            } else if model.pending == 2 {
+                model.pending = 0;
+                let replay = model.scratch.replay[..];
+                termcade_board::submit(model.board, replay, model.entry[..], model.receipt);
+                model.stage = STAGE_RESULT;
+                if model.receipt.ok { ui_sound(model, termcade_sound::UI_START); }
+            }
+            return loon_terminal::LoopAction.Draw;
+        },
+        Key input => {
+            let key = input.key;
+            if key.action == loon_terminal::KeyAction.Release || !termcade::plain(key) && !termcade::quit_key(key) {
+                return loon_terminal::LoopAction.Wait;
+            }
+            if key.modifiers.control && termcade::quit_key(key) { return loon_terminal::LoopAction.Quit; }
+            if model.overlay == OVERLAY_BOARD { return update_board(model, context, event, key); }
+            return update_submit(model, context, event, key);
+        },
+        Resize resize => { return loon_terminal::LoopAction.Draw; },
+        _ => {},
+    }
+    return loon_terminal::LoopAction.Wait;
+}
+
+fn update_board(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event, key: loon_terminal::Key) -> loon_terminal::LoopAction {
+    if model.pending == 1 { return loon_terminal::LoopAction.Wait; }
+    if key.code == loon_terminal::KeyCode.Escape || key.code == loon_terminal::KeyCode.Enter || termcade::quit_key(key) {
+        close_overlay(model, context);
+        return loon_terminal::LoopAction.Draw;
+    }
+    let mask = termcade::key_mask(key);
+    let back = (mask & (termcade::bit(termcade::Button.Left) | termcade::bit(termcade::Button.Up))) != 0;
+    let forward = (mask & (termcade::bit(termcade::Button.Right) | termcade::bit(termcade::Button.Down))) != 0;
+    if back || forward {
+        let count = termcade_verify::BOARDS as i32;
+        model.board = (model.board + count + (if forward { 1 } else { -1 })) % count;
+        model.pending = 1;
+        model.view = termcade_board::View { .. };
+        ui_sound(model, termcade_sound::UI_MOVE);
+        return loon_terminal::LoopAction.Draw;
+    }
+    if key_of(event, 'r', 'r') != 0 { model.pending = 1; model.view = termcade_board::View { .. }; return loon_terminal::LoopAction.Draw; }
+    if model.from_game && key_of(event, 's', 's') != 0 {
+        model.overlay = OVERLAY_SUBMIT;
+        model.receipt = termcade_board::Receipt { .. };
+        model.entry.clear();
+        load_entry(model);
+        model.stage = if termcade_board::valid_name(model.entry[..]) { STAGE_CONFIRM } else { STAGE_NAME };
+        return loon_terminal::LoopAction.Draw;
+    }
+    return loon_terminal::LoopAction.Wait;
+}
+
+fn name_char(key: loon_terminal::Key) -> bool {
+    if key.code != loon_terminal::KeyCode.Character { return false; }
+    let c = key.scalar;
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+}
+
+fn update_submit(model: Library&, context: loon_terminal::EventLoop&, event: loon_terminal::Event, key: loon_terminal::Key) -> loon_terminal::LoopAction {
+    if model.stage == STAGE_SENDING { return loon_terminal::LoopAction.Wait; }
+    let escape = key.code == loon_terminal::KeyCode.Escape;
+    let enter = key.code == loon_terminal::KeyCode.Enter;
+    if escape {
+        close_overlay(model, context);
+        return loon_terminal::LoopAction.Draw;
+    }
+    if model.stage == STAGE_NAME {
+        if enter && termcade_board::valid_name(model.entry[..]) {
+            if !termcade_board::save_name(model.entry[..]) {
+                model.receipt = termcade_board::Receipt { .. };
+                model.receipt.message.append("The name could not be saved on this computer.");
+                model.stage = STAGE_RESULT;
+            } else { model.stage = STAGE_CONFIRM; }
+        } else if key.code == loon_terminal::KeyCode.Backspace && model.entry.len > 0 { model.entry.pop(); }
+        else if name_char(key) && model.entry.len < termcade_board::NAME_MAX { model.entry.push(key.scalar as! u8); }
+        else { return loon_terminal::LoopAction.Wait; }
+        return loon_terminal::LoopAction.Draw;
+    }
+    if model.stage == STAGE_CONFIRM {
+        if enter { model.stage = STAGE_SENDING; model.pending = 2; return loon_terminal::LoopAction.Draw; }
+        if key_of(event, 'n', 'n') != 0 { model.stage = STAGE_NAME; return loon_terminal::LoopAction.Draw; }
+        return loon_terminal::LoopAction.Wait;
+    }
+    // The answer.
+    if model.receipt.ok {
+        if enter { close_overlay(model, context); return loon_terminal::LoopAction.Draw; }
+        if key_of(event, 'l', 'l') != 0 { model.overlay = OVERLAY_BOARD; model.pending = 1; model.view = termcade_board::View { .. }; return loon_terminal::LoopAction.Draw; }
+        return loon_terminal::LoopAction.Wait;
+    }
+    if enter || key_of(event, 't', 't') != 0 {
+        if model.receipt.name_problem { model.stage = STAGE_NAME; } else { model.stage = STAGE_SENDING; model.pending = 2; }
+        return loon_terminal::LoopAction.Draw;
+    }
+    if key_of(event, 'n', 'n') != 0 { model.stage = STAGE_NAME; return loon_terminal::LoopAction.Draw; }
+    return loon_terminal::LoopAction.Wait;
+}
+
+fn board_title(model: Library&) -> u8[>..] {
+    let game = termcade_board::board_game(model.board);
+    var name = str(game);
+    for i in COUNT { if model.entries[i].game.id == game { name = str(model.entries[i].game.name); } }
+    return str(name, " · ", termcade_board::board_mode(model.board));
+}
+
+fn paint_board(model: Library&, frame: loon::Frame&) {
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, style(BRIGHT));
+    let left: i32 = 2;
+    loon::text(frame, frame.area, left, 1, str("Leaderboard · ", board_title(model)[..])[..], row_style(0x7ce8ff, true));
+    let timed = termcade_board::board_timed(model.board);
+    loon::text(frame, frame.area, left, 2, str(if timed { "Fastest first" } else { "Highest first" }, " · simulation ", termcade::SIM_VERSION, " · ", termcade_board::base_url()[..])[..], row_style(MUTED));
+    if model.pending == 1 {
+        loon::text(frame, frame.area, left, 4, "Loading…", row_style(MUTED));
+    } else if !model.view.ok {
+        loon::text(frame, frame.area, left, 4, model.view.message[..], row_style(0xffd166));
+    } else if model.view.rows.len == 0 {
+        loon::text(frame, frame.area, left, 4, "No runs on this board yet. Finish a run and press S to submit it.", row_style(MUTED));
+    } else {
+        var row: i32 = 4;
+        for i in model.view.rows.len {
+            if i as i32 == model.view.gap_at { loon::text(frame, frame.area, left + 4, row, "…", row_style(MUTED)); row++; }
+            let entry = model.view.rows[i];
+            let background: u32 = if entry.me { SELECT_BG } else { INK };
+            let line = str("#", entry.rank, "  ", entry.name[..], "  ", termcade_board::score_text(model.board, entry.score)[..]);
+            loon::fill(frame, loon::Rect { left, row, 40, 1 }, row_style(BRIGHT, false, background));
+            loon::text(frame, frame.area, left, row, line[..], row_style(if entry.me { 0xffd166 } else { BRIGHT }, entry.me, background));
+            row++;
+            if row >= frame.area.height - 2 { break; }
+        }
+    }
+    let controls = if model.from_game { "  ← → Other board   R Refresh   S Submit score   Esc Back" } else { "  ← → Other board   R Refresh   Esc Back" };
+    loon::text(frame, frame.area, 0, frame.area.height - 1, controls, row_style(MUTED));
+}
+
+fn paint_submit(model: Library&, frame: loon::Frame&) {
+    loon::hide_cursor(frame);
+    loon::fill(frame, frame.area, style(BRIGHT));
+    let left: i32 = 2;
+    let result = outcome(model.shelf, model.selected);
+    loon::text(frame, frame.area, left, 1, str("Submit score · ", board_title(model)[..])[..], row_style(0x7ce8ff, true));
+    loon::text(frame, frame.area, left, 2, str("This run: ", termcade_board::score_text(model.board, result.score)[..])[..], row_style(BRIGHT));
+    var controls = "  Esc Cancel";
+    if model.stage == STAGE_NAME {
+        loon::text(frame, frame.area, left, 4, "Choose a display name: 3 to 20 letters, digits, _ or -.", row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, str("Name: ", model.entry[..], "_")[..], row_style(0xffd166, true));
+        controls = "  Type a name   Enter Continue   Esc Cancel";
+    } else if model.stage == STAGE_CONFIRM {
+        loon::text(frame, frame.area, left, 4, str("Send this run as ", model.entry[..], " to ", termcade_board::base_url()[..], "?")[..], row_style(BRIGHT));
+        loon::text(frame, frame.area, left, 5, "The score is checked by replaying the run, so the replay of this run is uploaded with your name.", row_style(MUTED));
+        loon::text(frame, frame.area, left, 6, "A random key saved on this computer proves later runs are yours; nothing else is sent.", row_style(MUTED));
+        controls = "  Enter Submit   N Change name   Esc Cancel";
+    } else if model.stage == STAGE_SENDING {
+        loon::text(frame, frame.area, left, 4, "Sending…", row_style(MUTED));
+        controls = "";
+    } else if model.receipt.ok {
+        loon::text(frame, frame.area, left, 4, str("Accepted: rank #", model.receipt.rank, " with ", termcade_board::score_text(model.board, model.receipt.best)[..],
+            if model.receipt.new_best { " (a new best)" } else { " (your best is unchanged)" })[..], row_style(0x6dffb0, true));
+        controls = "  Enter Done   L Leaderboard";
+    } else {
+        loon::text(frame, frame.area, left, 4, model.receipt.message[..], row_style(0xffd166, true));
+        controls = if model.receipt.name_problem { "  Enter Change name   Esc Cancel" } else { "  Enter Try again   N Change name   Esc Cancel" };
+    }
+    loon::text(frame, frame.area, 0, frame.area.height - 1, controls, row_style(MUTED));
 }
 
 fn style(hex: u32, bold: bool = false) -> loon::Style {
@@ -300,7 +587,7 @@ fn compact(model: Library&, frame: loon::Frame&) {
                 if selected { accent } else { loon::Style { .. } });
         }
     }
-    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
+    loon::text(frame, area, area.x, area.y + area.height - 1, "↑ ↓ Select   Enter Play   L Board   P Pixels   S Sound   Esc Quit", loon::Style { dim: true, .. });
 }
 
 // The card of an installed game, which has no preview of its own: its name in the pixel font and where it came from.
@@ -497,7 +784,7 @@ fn paint_library(model: Library&, frame: loon::Frame&) {
         loon::text(frame, frame.area, 0, height - 2, str("  ", model.notice[..min(model.notice.len, width - 4)]), row_style(0xffb347));
     }
     loon::text(frame, frame.area, 0, height - 1,
-        str("  ↑ ↓ Select   Enter Play   P Pixel detail: ", detail_summary(model), "   S Sound: ", sound_summary(model), "   Esc Quit"), row_style(MUTED));
+        str("  ↑↓ Move  Enter Play  L Board  P Pixel detail: ", detail_summary(model), "  S Sound: ", sound_summary(model), "  Esc Quit"), row_style(MUTED));
 }
 
 // "Auto (Sextant)" or the chosen name, for the footer.
@@ -644,9 +931,12 @@ fn paint_screen(model: Library&, frame: loon::Frame&) {
         termcade_splash::paint(frame, model.scratch, splash_ms(model), (clock_ns() - model.started_ns) / 1000000, leave);
         return;
     }
+    if model.overlay == 3 { paint_board(model, frame); return; }
+    if model.overlay == 4 { paint_submit(model, frame); return; }
     if !model.playing && model.screen == 1 { paint_detail(model, frame); return; }
     if !model.playing && model.screen == 2 { paint_sound(model, frame); return; }
     if !model.playing { paint_library(model, frame); return; }
+    refresh_finish_hint(model);
     paint(model.shelf, model.selected, frame);
 }
 
