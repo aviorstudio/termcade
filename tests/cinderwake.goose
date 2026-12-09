@@ -2,7 +2,7 @@ import platform.loon;
 namespace cinderwake;
 
 import termcade from "..";
-import loon from "nicodes/loon@v0.3.0";
+import loon from "nicodes/loon@v0.3.1";
 import emden from "nicodes/emden@v0.2.0";
 import termcade.examples.cinderwake.grid;
 import termcade.examples.cinderwake.model;
