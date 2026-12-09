@@ -105,7 +105,7 @@ fn main() {
   <ul>
     <li><strong>Loon</strong> is the terminal and pixel library underneath. Games draw with <a href="#draw-names">the <code>termcade::</code> names</a> and never have to write <code>loon::</code>.</li>
     <li><strong>Emden</strong> is optional for your game: it is an entity component system, useful if you want one. The toolkit's particles use it internally. Games use Emden directly, and Termcade does not wrap it.</li>
-    <li><strong>Riffle</strong> is never needed in a game. Sound goes through <code>termcade::cue</code>, and the Library synthesizes it (see <a href="#sound-cues">Sound cues</a>). A game's <code>main.goose</code> does not pin Riffle.</li>
+    <li><strong>Gabble</strong> is never needed in a game. Sound goes through <code>termcade::cue</code>, and the Library synthesizes it (see <a href="#sound-cues">Sound cues</a>). A game's <code>main.goose</code> does not pin Gabble.</li>
   </ul>
 </section>
 <section>
@@ -362,7 +362,7 @@ const CUE_MISS = 2;
 // in step:
 termcade::cue(CUE_CATCH, game.score);
 termcade::cue(CUE_MISS);</code></pre></div>
-  <p>The Library plays cues for the seven bundled games from their palettes in the executable's <code>sound/</code> folder (synthesized by Riffle; a game never imports or calls Riffle, it only calls <code>termcade::cue</code>). A local game run with <code>dev play</code> has no sound host, so its cues are accepted and ignored; they become sound when a game is added to the Library. In tests, <code>termcade::replay_cues</code> collects every cue with the step that raised it, so you can assert what sounded and when (see <a href="#replay-tests">Replay tests</a>).</p>
+  <p>The Library plays cues for the seven bundled games from their palettes in the executable's <code>sound/</code> folder (synthesized by Gabble; a game never imports or calls Gabble, it only calls <code>termcade::cue</code>). A local game run with <code>dev play</code> has no sound host, so its cues are accepted and ignored; they become sound when a game is added to the Library. In tests, <code>termcade::replay_cues</code> collects every cue with the step that raised it, so you can assert what sounded and when (see <a href="#replay-tests">Replay tests</a>).</p>
 </section>
 <section>
   <h2 id="results">Results and scores</h2>

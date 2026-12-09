@@ -1,8 +1,8 @@
 namespace termcade_sound;
 
 import termcade;
-import riffle;
-import riffle.playback;
+import gabble;
+import gabble.playback;
 import audio;
 import std;
 import .kit;
@@ -68,7 +68,7 @@ fn close_session(session: Session&) {
 
 fn silent(session: Session&) -> bool { return !session.open || session.muted || session.level == termcade::SoundLevel.Off; }
 
-fn render_bank(bank: i32) -> riffle::Clip {
+fn render_bank(bank: i32) -> gabble::Clip {
     let game = bank / 100;
     if game == 1 { return downstack_render(bank); }
     if game == 2 { return glyphstorm_render(bank); }
@@ -78,7 +78,7 @@ fn render_bank(bank: i32) -> riffle::Clip {
     if game == 6 { return gravwell_render(bank); }
     if game == 7 { return silt_render(bank); }
     if game == 8 { return library_render(bank); }
-    return riffle::Clip {};
+    return gabble::Clip {};
 }
 
 // The patch a game's cue maps to; a cue the palette does not know (or an unknown game) is silent.
@@ -101,7 +101,7 @@ fn sound_for(session: Session&, bank: i32) -> audio::Sound {
     session.failed[bank] = true;
     let clip = render_bank(bank);
     if clip.samples.len == 0 { return audio::Sound { id: 0 }; }
-    let sound, error = riffle::sound_from_clip(clip);
+    let sound, error = gabble::sound_from_clip(clip);
     if error.ok() { session.sounds[bank] = sound; session.failed[bank] = false; }
     return session.sounds[bank];
 }
@@ -182,11 +182,11 @@ const GAME_IDS: const u8[:][8] = ["library", "downstack", "glyphstorm", "hollowr
 
 // What one cue sounds like through the real mixer path: the cue is played into an offline mixer and `seconds` of
 // the stereo output are returned as a clip at the mixer rate. An empty clip means the cue is silent.
-fn render_cue(game_id: const u8[:], cue: i32, arg: i32, seconds: f64, level: termcade::SoundLevel = termcade::SoundLevel.High) -> riffle::Clip {
+fn render_cue(game_id: const u8[:], cue: i32, arg: i32, seconds: f64, level: termcade::SoundLevel = termcade::SoundLevel.High) -> gabble::Clip {
     var session = open_offline_session(level, false);
-    if !session.open { return riffle::Clip {}; }
+    if !session.open { return gabble::Clip {}; }
     let started = play(session, patch_for(game_id, cue, arg), 0);
-    var out = riffle::Clip { sample_rate: 48000, channels: 2, samples: [] };
+    var out = gabble::Clip { sample_rate: 48000, channels: 2, samples: [] };
     if started {
         out.samples.resize((seconds * 48000.0) as! i64 * 2, 0.0);
         audio::render(out.samples);

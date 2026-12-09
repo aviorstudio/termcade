@@ -4,7 +4,7 @@ import loon from "nicodes/loon@v0.3.0";
 import aukio from "github.com/nicodes/aukio@v0.1.0";
 import platform.aukio;
 import emden from "nicodes/emden@v0.1.0";
-import riffle from "nicodes/riffle@v0.3.0";
+import gabble from "nicodes/gabble@v0.4.0";
 import .library;
 import .splash;
 import termcade.src.developer;

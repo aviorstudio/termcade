@@ -1,8 +1,8 @@
 This build includes the Goose runtime (aardappel/goose, built from the commit
 named in goose.pin) under the Apache License 2.0, and Aukio v0.1.0, Loon v0.3.0,
-Emden v0.1.0 and Riffle v0.3.0 under the MIT License. Sound output uses Goose's
+Emden v0.1.0 and Gabble v0.4.0 under the MIT License. Sound output uses Goose's
 audio package, which links SDL3 under the zlib license (below); the sounds
-themselves are synthesized at run time by Riffle and Termcade ships no recorded
+themselves are synthesized at run time by Gabble and Termcade ships no recorded
 audio.
 
 Apache License
@@ -249,9 +249,9 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
-Notices carried by Riffle for the codecs it contains:
+Notices carried by Gabble for the codecs it contains:
 
-Riffle uses standard MPEG Layer III tables in the lookup layout of
+Gabble uses standard MPEG Layer III tables in the lookup layout of
 minimp3, which is made available under CC0 1.0 Universal.
 https://github.com/lieff/minimp3/tree/48e3a085f0e1a99446b34614e1e7f17f09dc2e82
 https://creativecommons.org/publicdomain/zero/1.0/
