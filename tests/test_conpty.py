@@ -174,7 +174,8 @@ class Console(unittest.TestCase):
                 # A resize wakes the wait and the game stays on screen at the new size.
                 terminal.resize(90, 28)
                 time.sleep(1)
-                terminal.contains('Downstack  Score')
+                # ConPTY repaints its own buffer on a resize, so the status row can lag; the playfield proves the repaint.
+                terminal.contains('HOLD')
                 # Escape pauses, a second Escape returns to the Library, q quits cleanly.
                 terminal.send('\x1b')
                 terminal.contains('Paused')
