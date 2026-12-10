@@ -99,12 +99,15 @@ timed: 0</code></pre></figure>
   <p><code>termcade dev new</code> writes <code>.github/workflows/release.yml</code> into the project. It runs when a tag matching <code>v*</code> is pushed and has two jobs:</p>
   <ol>
     <li><strong>Build</strong> runs on native runners for Linux x86-64 (<code>ubuntu-22.04</code>), Linux arm64 (<code>ubuntu-24.04-arm</code>), macOS arm64 (<code>macos-15</code>), macOS x86-64 (<code>macos-15-intel</code>) and Windows x86-64 (<code>windows-2025</code>). It installs the pinned Goose and the same Termcade release that created the project through Mise, runs <code>goose fetch main.goose</code> and <code>termcade dev build</code>, and uploads that platform's archive and checksum line. Goose publishes no Linux arm64 build, so that job builds the same pinned Goose source Termcade's own CI uses.</li>
-    <li><strong>Release</strong> downloads the five archives, joins the checksum lines into one <code>checksums.txt</code>, verifies every archive against it and creates the GitHub release for the tag with the six files and generated notes.</li>
+    <li><strong>Release</strong> downloads the five archives, joins the checksum lines into one <code>checksums.txt</code>, verifies every archive against it, creates a <strong>draft</strong> GitHub release for the tag with generated notes, uploads the six files to it and then publishes the draft. Immutable releases cannot gain files after publishing, which is why the files go in first.</li>
   </ol>
-  <p>Every action is pinned by commit, the workflow's permissions start empty, and only the release job gets <code>contents: write</code>. The project's <code>.termcade-sdk</code> is the toolkit it was created with, and the workflow installs that same Termcade version, so a newer Termcade never changes how an existing game builds. Edit the pinned versions when you update the toolkit.</p>
+  <p><strong>Enable immutable releases once</strong> in your repository (Settings, General, Releases, &ldquo;Immutable releases&rdquo;). Termcade installs only immutable releases by default, so a published tag and its files can never be swapped for different ones. Players can still opt in to a mutable release with <code>termcade install --mutable</code>. Every action is pinned by commit, the workflow's permissions start empty, and only the release job gets <code>contents: write</code>. The project's <code>.termcade-sdk</code> is the toolkit it was created with, and the workflow installs that same Termcade version, so a newer Termcade never changes how an existing game builds. Edit the pinned versions when you update the toolkit.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>.github/workflows/release.yml</strong><button type="button" class="copy" data-copy aria-label="Copy release.yml" title="Copy" hidden></button></div><pre tabindex="0"><code># Publishes your game. Push a tag such as v1.0.0 and this workflow builds the game natively on the five platforms
 # Termcade ships, then attaches the archives and checksums.txt to a GitHub release. Players install it with
 #   termcade install &lt;owner&gt;/&lt;repo&gt;
+# Termcade installs only immutable releases. Turn on &quot;Immutable releases&quot; once in the repository settings (Settings,
+# General, Releases). An immutable release cannot gain files after it is published, so the last job creates a draft,
+# uploads every file and only then publishes it.
 # The Termcade and Goose versions below are the ones this project was created with.
 name: Release
 
@@ -202,7 +205,9 @@ jobs:
           rm checksums-*.txt
           sha256sum --check checksums.txt
           [[ &quot;$(ls | wc -l)&quot; == 6 ]]
-          gh release create &quot;$TAG&quot; --repo &quot;$REPOSITORY&quot; --verify-tag --title &quot;$TAG&quot; --generate-notes ./*
+          gh release create &quot;$TAG&quot; --repo &quot;$REPOSITORY&quot; --verify-tag --draft --title &quot;$TAG&quot; --generate-notes
+          gh release upload &quot;$TAG&quot; --repo &quot;$REPOSITORY&quot; ./*
+          gh release edit &quot;$TAG&quot; --repo &quot;$REPOSITORY&quot; --draft=false
 </code></pre></div>
   <h3 id="release">Make a release</h3>
   <p>Push the project to GitHub, then tag and push:</p>

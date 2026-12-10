@@ -23,7 +23,7 @@ fn usage() {
         "  termcade dev play [project]      Demo a local Goose project\n",
         "  termcade dev check [project]     Replay the project headlessly\n",
         "  termcade dev build [project]     Build and package a game into <project>/dist\n",
-        "  termcade install owner/repo[@tag] [--yes]  Install a game released on GitHub\n",
+        "  termcade install owner/repo[@tag] [--yes] [--mutable]  Install a game from an immutable GitHub release\n",
         "  termcade games                   List installed games\n",
         "  termcade uninstall <id>          Remove an installed game\n",
         "  termcade --version               Show the arcade version\n",

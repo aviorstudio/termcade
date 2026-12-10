@@ -316,6 +316,8 @@ root struct Facts {
     exe:   u8[>..] = [],
     // The SHA-256 of the installed archive.
     sha256: u8[>..] = [],
+    // 1 when the game was installed from a release that is not an immutable GitHub release (`install --mutable`).
+    mutable: i64 = 0,
 }
 
 // The value of a short decimal number, or -1 when `text` is empty, too long or not all digits.
@@ -357,6 +359,7 @@ fn parse_facts(text: const u8[:], facts: Facts&) -> bool {
         else if key == "asset" { set_text(facts.asset, value); }
         else if key == "exe" { set_text(facts.exe, value); }
         else if key == "sha256" { set_text(facts.sha256, value); }
+        else if key == "mutable" { facts.mutable = if value == "yes" { 1 } else { 0 }; }
         else if key == "width" || key == "height" || key == "timed" {
             let number = decimal_value(value);
             if number < 0 { return false; }
@@ -371,7 +374,58 @@ fn install_record(facts: const Facts&) -> u8[>..] {
     return str("id: ", facts.id[..], "\nname: ", facts.name[..], "\ncontrols: ", facts.controls[..],
         "\nwidth: ", facts.width, "\nheight: ", facts.height, "\ntiming: ", facts.timing[..], "\ntimed: ", facts.timed,
         "\ntoolkit: ", facts.toolkit[..], "\nrepo: ", facts.repo[..], "\ntag: ", facts.tag[..],
-        "\nasset: ", facts.asset[..], "\nexe: ", facts.exe[..], "\nsha256: ", facts.sha256[..], "\n");
+        "\nasset: ", facts.asset[..], "\nexe: ", facts.exe[..], "\nsha256: ", facts.sha256[..],
+        if facts.mutable != 0 { str("\nmutable: yes") } else { str("") }, "\n");
+}
+
+// ---- GitHub release API ----
+
+// The status code of the last HTTP response in dumped headers (`HTTP/2 404`), or 0 when there is none.
+fn http_status(headers: const u8[:]) -> i64 {
+    var status: i64 = 0;
+    var start = 0;
+    for index in headers.len + 1 {
+        if index < headers.len && headers[index] != '\n' { continue; }
+        let line = headers[start..index];
+        start = index + 1;
+        if line.len < 10 || line[0] != 'H' || line[1] != 'T' || line[2] != 'T' || line[3] != 'P' || line[4] != '/' { continue; }
+        var space = 5;
+        while space < line.len && line[space] != ' ' { space++; }
+        if space + 4 > line.len { continue; }
+        let code = decimal_value(line[space + 1..space + 4]);
+        if code >= 0 { status = code; }
+    }
+    return status;
+}
+
+// Whether the JSON text of a GitHub release has `"immutable": true` as a key of its top-level object. Strings are
+// skipped (with their escapes), so text inside the release notes or nested objects never counts.
+fn release_is_immutable(json: const u8[:]) -> bool {
+    var depth = 0;
+    var index = 0;
+    while index < json.len {
+        let byte = json[index];
+        if byte == '{' || byte == '[' { depth++; index++; continue; }
+        if byte == '}' || byte == ']' { depth--; index++; continue; }
+        if byte != '"' { index++; continue; }
+        let start = index + 1;
+        index++;
+        while index < json.len && json[index] != '"' {
+            if json[index] == '\\' { index++; }
+            index++;
+        }
+        let word = json[start..min(index, json.len)];
+        index++;
+        if depth != 1 || word != "immutable" { continue; }
+        while index < json.len && (json[index] == ' ' || json[index] == '\t' || json[index] == '\n' || json[index] == '\r') { index++; }
+        if index >= json.len || json[index] != ':' { continue; }
+        index++;
+        while index < json.len && (json[index] == ' ' || json[index] == '\t' || json[index] == '\n' || json[index] == '\r') { index++; }
+        return index + 4 <= json.len && json[index..index + 4] == "true"
+            && (index + 4 == json.len || json[index + 4] == ',' || json[index + 4] == '}' || json[index + 4] == ' '
+                || json[index + 4] == '\n' || json[index + 4] == '\r' || json[index + 4] == '\t');
+    }
+    return false;
 }
 
 // ---- Repository references ----

@@ -145,11 +145,46 @@ fn info_text_round_trips() {
     assert(termcade_pack::parse_facts(termcade_pack::install_record(facts), again));
     assert(again.id == "catcher" && again.name == "Catcher: the game" && again.repo == "owner/repo" && again.tag == "v1.2.0");
     assert(again.asset == "catcher_Linux_x86_64.tar.gz" && again.exe == "catcher" && again.sha256 == "abc" && again.timed == 5);
-    assert(again.width == 64 && again.height == 36);
+    assert(again.width == 64 && again.height == 36 && again.mutable == 0);
+    assert(termcade_pack::install_record(facts).len > 0 && !contains_mutable(termcade_pack::install_record(facts)));
+    facts.mutable = 1;
+    var recorded = termcade_pack::Facts {};
+    assert(termcade_pack::parse_facts(termcade_pack::install_record(facts), recorded));
+    assert(recorded.mutable == 1 && recorded.repo == "owner/repo");
+    var forced = termcade_pack::Facts {};
+    assert(termcade_pack::parse_facts("mutable: no\n", forced) && forced.mutable == 0);
+    assert(termcade_pack::parse_facts("mutable: yes\n", forced) && forced.mutable == 1);
     var bad = termcade_pack::Facts {};
     assert(!termcade_pack::parse_facts("width: wide\n", bad));
     assert(!termcade_pack::parse_facts("timed: -1\n", bad));
     assert(termcade::single_line("a\x1b[31mb\n") == "a [31mb ");
+}
+
+fn contains_mutable(text: const u8[:]) -> bool {
+    let word = "mutable";
+    for index in text.len - word.len + 1 { if text[index..index + word.len] == word { return true; } }
+    return false;
+}
+
+fn release_api_answers_are_read() {
+    assert(termcade_pack::http_status("HTTP/2 200 \r\ncontent-type: application/json\r\n\r\n") == 200);
+    assert(termcade_pack::http_status("HTTP/1.1 404 Not Found\r\n\r\n") == 404);
+    assert(termcade_pack::http_status("HTTP/1.1 301 Moved\r\nlocation: x\r\n\r\nHTTP/2 200\r\n\r\n") == 200);
+    assert(termcade_pack::http_status("") == 0);
+    assert(termcade_pack::http_status("garbage\n") == 0);
+    assert(termcade_pack::release_is_immutable("{\"id\": 1, \"immutable\": true, \"draft\": false}"));
+    assert(termcade_pack::release_is_immutable("{\"immutable\":true}"));
+    assert(termcade_pack::release_is_immutable("{\"tag_name\":\"v1\",\n  \"immutable\" :\n true\n}"));
+    assert(!termcade_pack::release_is_immutable("{\"id\": 1, \"immutable\": false}"));
+    assert(!termcade_pack::release_is_immutable("{\"id\": 1}"));
+    assert(!termcade_pack::release_is_immutable("{\"immutable\": \"true\"}"));
+    assert(!termcade_pack::release_is_immutable("{\"immutable\": trueish}"));
+    assert(!termcade_pack::release_is_immutable(""));
+    assert(!termcade_pack::release_is_immutable("{\"immutable\": tru"));
+    // Only the release's own key counts: not nested objects, not text inside a string.
+    assert(!termcade_pack::release_is_immutable("{\"author\": {\"immutable\": true}, \"assets\": [{\"immutable\": true}]}"));
+    assert(!termcade_pack::release_is_immutable("{\"body\": \"\\\"immutable\\\": true\", \"immutable\": false}"));
+    assert(!termcade_pack::release_is_immutable("{\"body\": \"unterminated"));
 }
 
 fn repository_references_parse() {
@@ -195,6 +230,7 @@ fn main() {
     info_text_round_trips();
     repository_references_parse();
     release_redirects_name_the_tag();
+    release_api_answers_are_read();
     trees_are_removed_without_leaving_the_folder();
     write_stdout("packaging ok\n");
 }

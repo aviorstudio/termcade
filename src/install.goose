@@ -17,6 +17,8 @@ import std;
 const RECORD = "install.txt";
 // Where releases are downloaded from unless `TERMCADE_RELEASE_BASE` says otherwise.
 const DEFAULT_BASE = "https://github.com";
+// Where the release API is called unless `TERMCADE_API_BASE` says otherwise.
+const DEFAULT_API = "https://api.github.com";
 
 // The folder holding installed games, `<data_home>/termcade/games`; empty when there is no data directory.
 fn games_directory() -> u8[>..] {
@@ -42,10 +44,21 @@ fn release_base() -> u8[>..] {
     return str(DEFAULT_BASE);
 }
 
-// Whether `TERMCADE_RELEASE_BASE` is set, which also allows plain `http` and `file` URLs.
+// Where the release API is called: `https://api.github.com`, or the value of `TERMCADE_API_BASE` (a test hook).
+fn api_base() -> u8[>..] {
+    var base: u8[>..] = [];
+    if env("TERMCADE_API_BASE", base) && base.len > 0 {
+        while base.len > 0 && base[base.len - 1] == '/' { base.pop(); }
+        return base;
+    }
+    return str(DEFAULT_API);
+}
+
+// Whether `TERMCADE_RELEASE_BASE` or `TERMCADE_API_BASE` is set, which also allows plain `http` and `file` URLs.
 fn base_is_overridden() -> bool {
     var base: u8[>..] = [];
-    return env("TERMCADE_RELEASE_BASE", base) && base.len > 0;
+    var api:  u8[>..] = [];
+    return (env("TERMCADE_RELEASE_BASE", base) && base.len > 0) || (env("TERMCADE_API_BASE", api) && api.len > 0);
 }
 
 // ---- Installed games ----
@@ -56,7 +69,7 @@ struct Span { start: i32 = 0, end: i32 = 0 }
 // One installed game: the ranges of its facts in the list's text, and its time-ranked categories.
 struct Item {
     id:    Span, name: Span, controls: Span, repo: Span, tag: Span, exe: Span, dir: Span,
-    timed: i64 = 0,
+    timed: i64 = 0, mutable: i64 = 0,
 }
 
 // The installed games, in the order of their folders. Their text lives in `text` and each `Item` points into it.
@@ -100,7 +113,7 @@ fn load(list: Installed&) {
         if !termcade_pack::valid_id(directory) || !read_record(directory, facts) { continue; }
         list.items.push(Item { add_text(list, facts.id), add_text(list, termcade::single_line(facts.name)),
             add_text(list, termcade::single_line(facts.controls)), add_text(list, termcade::single_line(facts.repo)),
-            add_text(list, termcade::single_line(facts.tag)), add_text(list, facts.exe), add_text(list, directory), facts.timed });
+            add_text(list, termcade::single_line(facts.tag)), add_text(list, facts.exe), add_text(list, directory), facts.timed, facts.mutable });
     }
 }
 
@@ -152,6 +165,52 @@ fn fetch_headers(url: const u8[:], headers: const u8[:], body: const u8[:]) -> i
         "--max-time", "60", "--proto", protocols, "--dump-header", headers, "--output", body, url]);
 }
 
+// The token for the GitHub API from `GITHUB_TOKEN` or `GH_TOKEN`; empty when neither is set.
+fn api_token() -> u8[>..] {
+    var token: u8[>..] = [];
+    if env("GITHUB_TOKEN", token) && token.len > 0 { return token; }
+    token.clear();
+    if env("GH_TOKEN", token) && token.len > 0 { return token; }
+    return [];
+}
+
+// Whether the GitHub release `repository@tag` is immutable, from the release API. The request headers (with the
+// token, so it never appears in the process list) come from a file inside `staging`. Returns whether the release
+// is immutable and whether the answer could be had at all; on failure the reason is already printed.
+fn release_immutability(repository: const u8[:], tag: const u8[:], staging: const u8[:]) -> bool, bool {
+    let url = str(api_base(), "/repos/", repository, "/releases/tags/", tag);
+    var request = str("Accept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: termcade\n");
+    let token = api_token();
+    if token.len > 0 { request.append(str("Authorization: Bearer ", token, "\n")); }
+    let header_file = str(staging, "/api-request.txt");
+    if !write_file_atomic(header_file, request) { write_stderr("termcade: could not write the API request\n"); return false, false; }
+    let protocols = if base_is_overridden() { "=https,http,file" } else { "=https" };
+    let headers = str(staging, "/api-headers.txt");
+    let body = str(staging, "/api-release.json");
+    let status = loon_terminal::run_attached("curl", ["--silent", "--show-error", "--retry", "3", "--connect-timeout", "10",
+        "--max-time", "60", "--proto", protocols, "--header", str("@", header_file), "--dump-header", headers, "--output", body, url]);
+    delete_file(header_file);
+    if status != 0 { explain_curl(status, url); return false, false; }
+    var text: u8[>..] = [];
+    read_file(headers, text);
+    let code = termcade_pack::http_status(text);
+    if code == 404 {
+        write_stderr(str("termcade: release not found: ", repository, "@", tag, "\nCheck the repository, the tag and that the release is published (not a draft).\n"));
+        return false, false;
+    }
+    if code == 401 || code == 403 || code == 429 {
+        write_stderr(str("termcade: GitHub refused the release lookup for ", repository, "@", tag, " (HTTP ", code, "). It may be rate limiting you; set GITHUB_TOKEN or GH_TOKEN and try again.\n"));
+        return false, false;
+    }
+    if code != 200 {
+        write_stderr(str("termcade: the GitHub release lookup for ", repository, "@", tag, " failed (HTTP ", code, ")\n"));
+        return false, false;
+    }
+    var json: u8[>..] = [];
+    read_file(body, json);
+    return termcade_pack::release_is_immutable(json), true;
+}
+
 // Ask a yes or no question on standard output; only `y` or `yes` (any case) is yes, and a closed standard input is no.
 fn confirm(prompt: const u8[:]) -> bool {
     write_stdout(prompt);
@@ -166,7 +225,7 @@ fn confirm(prompt: const u8[:]) -> bool {
 
 // Print the usage of `termcade install` and return its exit status 2.
 fn install_usage() -> i32 {
-    write_stderr("Use termcade install owner/repo[@tag] [--yes]\n");
+    write_stderr("Use termcade install owner/repo[@tag] [--yes] [--mutable]\n");
     return 2;
 }
 
@@ -175,8 +234,10 @@ fn install_usage() -> i32 {
 fn install(arguments: u8[:][:], builtin_ids: const u8[:][:]) -> i32 {
     var which = -1;
     var yes = false;
+    var allow_mutable = false;
     for argument, index in arguments {
         if argument == "--yes" || argument == "-y" { yes = true; }
+        else if argument == "--mutable" { allow_mutable = true; }
         else if argument.len > 0 && argument[0] == '-' { return install_usage(); }
         else if which < 0 { which = index; }
         else { return install_usage(); }
@@ -275,8 +336,21 @@ fn install(arguments: u8[:][:], builtin_ids: const u8[:][:]) -> i32 {
         }
     }
 
+    // Only immutable GitHub releases, unless this game was (or is now) installed with --mutable.
+    let mutable = allow_mutable || (replacing && previous.mutable != 0);
+    if !mutable {
+        let immutable, reachable = release_immutability(repository, tag, staging);
+        if !reachable { return 1; }
+        if !immutable {
+            write_stderr(str("termcade: ", repository, "@", tag, " is not an immutable GitHub release. Ask the author to enable immutable releases and publish a new tag, or install with --mutable.\n"));
+            return 1;
+        }
+    }
+
     write_stdout(str("Install ", repository, "@", tag, "\n  repository  github.com/", repository, "\n  tag         ", tag, "\n  file        ", asset,
         "\n  game id     ", id, "\n  into        ", target, "\n",
+        if mutable { str("  release     NOT immutable: the files at this tag can be changed after publishing (--mutable)\n") }
+        else { str("  release     immutable\n") },
         if replacing { str("  replaces    ", previous.repo, "@", previous.tag, "\n") } else { str("") },
         "\nThis downloads a program from that repository and runs it on this computer with your permissions.\n",
         "Termcade checks the download against the release's checksums.txt but cannot tell whether the program is safe.\n",
@@ -332,6 +406,7 @@ fn install(arguments: u8[:][:], builtin_ids: const u8[:][:]) -> i32 {
     termcade_pack::set_text(facts.asset, asset);
     termcade_pack::set_text(facts.exe, name);
     termcade_pack::set_text(facts.sha256, actual);
+    facts.mutable = if mutable { 1 } else { 0 };
     if !write_file_atomic(str(unpacked, "/", RECORD), termcade_pack::install_record(facts)) {
         write_stderr("termcade: could not write the install record\n");
         return 1;
@@ -360,7 +435,7 @@ fn padded(text: const u8[:], width: i64) -> u8[>..] {
     return out;
 }
 
-// `termcade games`: print the installed games as a table of id, name and `repo@tag`.
+// `termcade games`: print the installed games as a table of id, name and `repo@tag` (marked when mutable).
 fn list_games() -> i32 {
     var list = Installed {};
     load(list);
@@ -377,7 +452,7 @@ fn list_games() -> i32 {
     write_stdout(str(padded("ID", id_width + 2), padded("NAME", name_width + 2), "SOURCE\n"));
     for item in list.items {
         write_stdout(str(padded(field(list, item.id), id_width + 2), padded(field(list, item.name), name_width + 2),
-            field(list, item.repo), "@", field(list, item.tag), "\n"));
+            field(list, item.repo), "@", field(list, item.tag), if item.mutable != 0 { str(" (mutable)") } else { str("") }, "\n"));
     }
     return 0;
 }
