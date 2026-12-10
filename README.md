@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: e6ebc740a2fd0dc7d7fe04c83ba17596947200127036f4853c61ba054a9e2850 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: d3599214f22971f6dc68908526ba0312cceb1f456fdb2f74b13c9f3c54fcc141 -->
 
 # Termcade
 
@@ -25,7 +25,7 @@ Termcade has sound: short synthesized cues for the Library, the start-up splash 
 
 Install Mise, Git and a native C compiler (clang or gcc, or Visual Studio with the C++ tools on Windows). On Linux also install the SDL3 build dependencies that Goose's audio package needs: the X11 or Wayland development packages and the ALSA, PulseAudio and PipeWire development packages, for example `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libasound2-dev libpulse-dev libpipewire-0.3-dev`. Without the X11 or Wayland headers the build stops when it compiles Goose's graphics package; without only the audio headers it works but has no sound output.
 
-The arcade runs on Aukio's coroutines, which exist only on Goose `main`, so `mise run setup` builds the Goose commit named in `goose.pin` from source into `.artifacts/goose-build` (a few minutes the first time; Mise provides CMake, Ninja and Python) and fetches Loon v0.3.0, Emden v0.1.0, Gabble v0.4.0 and Aukio v0.1.0. Games, the toolkit and `termcade dev` stay on the released Goose 2026.4; only building the arcade needs the pinned compiler.
+The arcade runs on Aukio's coroutines, which exist only on Goose `main`, so `mise run setup` builds the Goose commit named in `goose.pin` from source into `.artifacts/goose-build` (a few minutes the first time; Mise provides CMake, Ninja and Python) and fetches Loon v0.4.0, Emden v0.3.0, Gabble v0.4.2 and Aukio v0.4.1. Games, the toolkit and `termcade dev` stay on the released Goose 2026.4; only building the arcade needs the pinned compiler.
 
 ```sh
 mise run setup
