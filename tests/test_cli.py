@@ -2,6 +2,7 @@
 
 import hashlib
 import http.server
+import json
 import os
 from pathlib import Path
 import platform
@@ -113,11 +114,14 @@ class Workflows(unittest.TestCase):
 
 class GitHubFixture:
     """A local stand-in for github.com's release URLs: `/<owner>/<repo>/releases/download/<tag>/<file>` serves files
-    from a folder, and `/<owner>/<repo>/releases/latest/download/<file>` redirects to the repository's latest tag."""
+    from a folder, `/<owner>/<repo>/releases/latest/download/<file>` redirects to the repository's latest tag, and
+    `/repos/<owner>/<repo>/releases/tags/<tag>` is the release API (JSON with `immutable`; 404 for an unknown tag)."""
 
     def __init__(self, root):
         self.root = Path(root)
         self.latest = {}
+        self.immutable = {}
+        self.api_requests = []
         fixture = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -126,6 +130,19 @@ class GitHubFixture:
 
             def do_GET(self):
                 parts = self.path.split('/')
+                if len(parts) == 7 and parts[1] == 'repos' and parts[4:6] == ['releases', 'tags']:
+                    fixture.api_requests.append((self.path, self.headers.get('Authorization')))
+                    flag = fixture.immutable.get((f'{parts[2]}/{parts[3]}', parts[6]))
+                    if flag is None:
+                        return self.send_error(404)
+                    data = json.dumps({'id': 1, 'tag_name': parts[6], 'draft': False,
+                                       'body': '"immutable": true', 'author': {'immutable': True}, 'immutable': flag}).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 if len(parts) == 7 and parts[3:6] == ['releases', 'latest', 'download']:
                     tag = fixture.latest.get(f'{parts[1]}/{parts[2]}')
                     if tag is None:
@@ -151,7 +168,8 @@ class GitHubFixture:
         self.server.shutdown()
         self.server.server_close()
 
-    def release(self, repository, tag, files, latest=True):
+    def release(self, repository, tag, files, latest=True, immutable=True):
+        self.immutable[(repository, tag)] = immutable
         folder = self.root / repository / 'releases/download' / tag
         folder.mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
@@ -179,7 +197,7 @@ class Packaging(unittest.TestCase):
 
     def setUp(self):
         self.data = Path(tempfile.mkdtemp(prefix='termcade-data-', dir=self.work))
-        self.env = dict(os.environ, XDG_DATA_HOME=str(self.data), TERMCADE_RELEASE_BASE=self.fixture.url)
+        self.env = dict(os.environ, XDG_DATA_HOME=str(self.data), TERMCADE_RELEASE_BASE=self.fixture.url, TERMCADE_API_BASE=self.fixture.url)
 
     def games(self):
         folder = self.data / 'termcade/games'
@@ -188,13 +206,13 @@ class Packaging(unittest.TestCase):
     def install(self, *args, **options):
         return termcade('install', *args, env=options.pop('env', self.env), **options)
 
-    def publish(self, repository, tag='v1.2.0', latest=True, tamper=False, name=None):
+    def publish(self, repository, tag='v1.2.0', latest=True, tamper=False, name=None, immutable=True):
         asset = (self.project / 'dist' / f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}').read_bytes()
         digest = hashlib.sha256(asset).hexdigest()
         if tamper:
             asset += b'tampered'
         name = name or f'catcher_{SYSTEM}_{ARCH}.{EXTENSION}'
-        self.fixture.release(repository, tag, {name: asset, 'checksums.txt': f'{digest}  {name}\n'.encode()}, latest)
+        self.fixture.release(repository, tag, {name: asset, 'checksums.txt': f'{digest}  {name}\n'.encode()}, latest, immutable)
 
     def test_dev_build_packages_the_game(self):
         self.assertEqual(self.build.returncode, 0, self.build.stderr)
@@ -237,7 +255,14 @@ class Packaging(unittest.TestCase):
         self.assertIn('termcade dev build', workflow)
         for target in ('Linux-x86_64', 'Linux-arm64', 'Darwin-arm64', 'Darwin-x86_64', 'Windows-x86_64'):
             self.assertIn(f'target: {target}', workflow)
-        self.assertIn('gh release create', workflow)
+        # Immutable releases cannot gain files after publishing: draft, upload everything, then publish.
+        self.assertIn('gh release create "$TAG"', workflow)
+        self.assertIn('--draft', workflow)
+        self.assertIn('gh release upload "$TAG"', workflow)
+        self.assertIn('gh release edit "$TAG" --repo "$REPOSITORY" --draft=false', workflow)
+        self.assertLess(workflow.index('gh release create'), workflow.index('gh release upload'))
+        self.assertLess(workflow.index('gh release upload'), workflow.index('--draft=false'))
+        self.assertIn('Immutable releases', workflow)
         self.assertEqual((self.project / '.gitignore').read_text(encoding='utf-8'), 'dist/\nplatform/\n')
         # Every action is pinned by commit.
         for use in re.findall(r'uses: (\S+)', workflow):
@@ -339,6 +364,71 @@ class Packaging(unittest.TestCase):
         self.assertEqual(taken.returncode, 1)
         self.assertIn('already installed from acme/catcher@v1.2.0', taken.stderr)
         self.assertIn('acme/catcher', termcade('games', env=self.env).stdout)
+
+    def record(self, game='catcher'):
+        text = (self.data / 'termcade/games' / game / 'install.txt').read_text(encoding='utf-8')
+        return dict(line.split(': ', 1) for line in text.splitlines())
+
+    def test_install_accepts_an_immutable_release(self):
+        self.publish('acme/catcher', immutable=True)
+        done = self.install('acme/catcher', '--yes', env=dict(self.env, GITHUB_TOKEN='secret-token'))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('immutable', done.stdout)
+        self.assertNotIn('mutable', self.record())
+        self.assertEqual(self.fixture.api_requests[-1], ('/repos/acme/catcher/releases/tags/v1.2.0', 'Bearer secret-token'))
+        self.assertNotIn('(mutable)', termcade('games', env=self.env).stdout)
+        # GH_TOKEN is used when GITHUB_TOKEN is not set.
+        env = {key: value for key, value in self.env.items() if key != 'GITHUB_TOKEN'}
+        self.assertEqual(self.install('acme/catcher', '--yes', env=dict(env, GH_TOKEN='other')).returncode, 0)
+        self.assertEqual(self.fixture.api_requests[-1][1], 'Bearer other')
+
+    def test_install_refuses_a_mutable_release_unless_allowed(self):
+        self.publish('acme/catcher', immutable=False)
+        refused = self.install('acme/catcher', '--yes')
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn('acme/catcher@v1.2.0 is not an immutable GitHub release', refused.stderr)
+        self.assertIn('--mutable', refused.stderr)
+        self.assertEqual(self.games(), [])
+        self.assertEqual([item.name for item in (self.data / 'termcade/games').iterdir()], [])
+
+        allowed = self.install('acme/catcher', '--yes', '--mutable')
+        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
+        self.assertIn('NOT immutable', allowed.stdout)
+        self.assertEqual(self.record()['mutable'], 'yes')
+        self.assertIn('acme/catcher@v1.2.0 (mutable)', termcade('games', env=self.env).stdout)
+
+    def test_update_keeps_the_recorded_mutable_choice(self):
+        self.publish('acme/catcher', immutable=False)
+        self.assertEqual(self.install('acme/catcher', '--yes', '--mutable').returncode, 0)
+        # A later install or update without the flag still works for this game, and keeps the record.
+        self.publish('acme/catcher', tag='v1.3.0', immutable=False)
+        updated = self.install('acme/catcher', '--yes')
+        self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+        self.assertEqual(self.record()['tag'], 'v1.3.0')
+        self.assertEqual(self.record()['mutable'], 'yes')
+        # A game installed strictly stays strict: its next mutable release is refused.
+        self.assertEqual(termcade('uninstall', 'catcher', env=self.env).returncode, 0)
+        self.publish('acme/catcher', tag='v2.0.0', immutable=True)
+        self.assertEqual(self.install('acme/catcher@v2.0.0', '--yes').returncode, 0)
+        self.assertNotIn('mutable', self.record())
+        self.publish('acme/catcher', tag='v2.1.0', immutable=False)
+        again = self.install('acme/catcher', '--yes')
+        self.assertEqual(again.returncode, 1)
+        self.assertIn('is not an immutable GitHub release', again.stderr)
+        self.assertEqual(self.record()['tag'], 'v2.0.0')
+
+    def test_install_reports_release_lookup_failures(self):
+        self.publish('acme/catcher')
+        # The release API does not know the tag: release not found.
+        self.fixture.immutable.pop(('acme/catcher', 'v1.2.0'))
+        missing = self.install('acme/catcher', '--yes')
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn('release not found', missing.stderr)
+        # The API cannot be reached: the usual network message.
+        offline = self.install('acme/catcher', '--yes', env=dict(self.env, TERMCADE_API_BASE='http://127.0.0.1:9'))
+        self.assertEqual(offline.returncode, 1)
+        self.assertIn('network request failed', offline.stderr)
+        self.assertEqual(self.games(), [])
 
     @unittest.skipIf(os.name == 'nt', 'Windows always finds its own curl and tar')
     def test_install_explains_a_missing_curl_or_tar(self):

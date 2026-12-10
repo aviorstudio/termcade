@@ -124,14 +124,16 @@
   <p>Anyone can publish a Termcade game by pushing a tag to a GitHub repository (see <a href="../publish/">Build and publish a game</a>). To play one, give Termcade the repository:</p>
   <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Terminal</strong><button type="button" class="copy" data-copy aria-label="Copy terminal commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade install owner/repo
 termcade install owner/repo@v1.2.0
-termcade install owner/repo --yes</code></pre></div>
-  <p>Without a tag Termcade installs the repository's latest release; <code>@TAG</code> names a release. <code>--yes</code> (or <code>-y</code>) skips the question, for scripts. Termcade first looks the release up, then shows what it found and asks:</p>
+termcade install owner/repo --yes
+termcade install owner/repo --mutable</code></pre></div>
+  <p>Without a tag Termcade installs the repository's latest release; <code>@TAG</code> names a release. <code>--yes</code> (or <code>-y</code>) skips the question, for scripts. Termcade first looks the release up on GitHub (it sends <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code> if set) and installs only <strong>immutable</strong> releases, whose tag and files cannot change after publishing. For any other release it stops and says so: ask the author to enable immutable releases and publish a new tag, or pass <code>--mutable</code> to accept that one game. The choice is recorded in <code>install.txt</code>, shown by <code>termcade games</code> as <code>(mutable)</code>, and kept when you install or update the game again. It then shows what it found and asks:</p>
   <figure class="output"><figcaption>termcade install acme/catcher</figcaption><pre><code>Install acme/catcher@v1.2.0
   repository  github.com/acme/catcher
   tag         v1.2.0
   file        catcher_Linux_x86_64.tar.gz
   game id     catcher
   into        /home/you/.local/share/termcade/games/catcher
+  release     immutable
 
 This downloads a program from that repository and runs it on this computer with your permissions.
 Termcade checks the download against the release&#x27;s checksums.txt but cannot tell whether the program is safe.
