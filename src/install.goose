@@ -57,7 +57,7 @@ fn api_base() -> u8[>..] {
 // Whether `TERMCADE_RELEASE_BASE` or `TERMCADE_API_BASE` is set, which also allows plain `http` and `file` URLs.
 fn base_is_overridden() -> bool {
     var base: u8[>..] = [];
-    var api: u8[>..] = [];
+    var api:  u8[>..] = [];
     return (env("TERMCADE_RELEASE_BASE", base) && base.len > 0) || (env("TERMCADE_API_BASE", api) && api.len > 0);
 }
 
