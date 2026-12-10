@@ -3,7 +3,7 @@ import termcade from "..";
 import loon from "nicodes/loon@v0.4.0";
 import clerk from "github.com/nicodes/goose-clerk@v0.1.0";
 import tls from "github.com/nicodes/goose-tls@v0.2.2";
-import aukio from "github.com/nicodes/aukio@v0.1.0";
+import aukio from "github.com/nicodes/aukio@v0.4.1";
 import platform.aukio;
 import emden from "nicodes/emden@v0.3.0";
 import gabble from "nicodes/gabble@v0.4.2";
