@@ -1,6 +1,6 @@
 namespace termcade;
 
-const VERSION = "0.8.1";
+const VERSION = "0.8.2";
 
 // The version of the game simulation. A replay is verified by a server running the same simulation, so a leaderboard
 // keeps one board per simulation version. Bump it to the release's version whenever a change to a game's rules, the
