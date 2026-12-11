@@ -1,4 +1,4 @@
-# The Goose compiler commit Termcade is built and tested with: the commit Aukio v0.4.1 is built with. The arcade runs on
+# The Goose compiler commit Termcade is built and tested with: the commit Aukio v0.5.0 is built with. The arcade runs on
 # Aukio's coroutines, which exist only on Goose main. tools/setup_goose.py builds exactly this commit; a pin bump is its
 # own pull request that runs the full matrix. First non-comment line: the full hash.
 53f6ea2a1f2e1d748a83951efb76026e22046eeb

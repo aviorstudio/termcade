@@ -1,5 +1,5 @@
 This build includes the Goose runtime (aardappel/goose, built from the commit
-named in goose.pin) under the Apache License 2.0, and Aukio v0.4.1, Loon v0.4.0,
+named in goose.pin) under the Apache License 2.0, and Aukio v0.5.0, Loon v0.4.0,
 Emden v0.3.0 and Gabble v0.4.2 under the MIT License. Sound output uses Goose's
 audio package, which links SDL3 under the zlib license (below); the sounds
 themselves are synthesized at run time by Gabble and Termcade ships no recorded
