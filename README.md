@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: d3599214f22971f6dc68908526ba0312cceb1f456fdb2f74b13c9f3c54fcc141 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 3ff4b1ecbc249d2aae09e02828434d28d27247d40e5695d40fc5ce5b50a752c3 -->
 
 # Termcade
 
@@ -137,7 +137,7 @@ A bundled game is registered in `app/games.goose`: one row in the catalog (name,
 
 Games with a stable ID can save a local best score. The arcade uses `XDG_DATA_HOME` when set and the user data directory otherwise.
 
-Five games have online leaderboards, and you need an account only to put a score on one. Press A in the Library for the account screen: sign up with an email address, then the code Clerk emails you, then a username; or sign in with an email address or a username and an emailed code. No password is kept. Termcade keeps only Clerk's client token in its data folder (mode 0600, passed to `curl` in a private file, never on a command line) and mints a short-lived session token for each submission. Scores are always saved on your computer, signed in or not, and a run is sent only when you press S and confirm. The leaderboard is `https://api.termcade.avior.studio`; `TERMCADE_API_BASE` names another server. `TERMCADE_CLERK_KEY` names another Clerk instance by its publishable key, for testing.
+Five games have online leaderboards, and you need an account only to put a score on one. Press A in the Library for the account screen: sign up with an email address, then the code Clerk emails you, then a username; or sign in with an email address or a username and an emailed code. No password is kept. Your leaderboard name is your Clerk username: an account that has none is asked to choose one right after signing in, and N on the account screen shows it and changes it (Clerk checks that the name is free and allowed, and its message is shown in Termcade). Termcade then tells the leaderboard with a fresh session token. Pressing S for a score before a username exists takes you to the same step. Termcade keeps only Clerk's client token in its data folder (mode 0600, passed to `curl` in a private file, never on a command line) and mints a short-lived session token for each submission. Scores are always saved on your computer, signed in or not, and a run is sent only when you press S and confirm. The leaderboard is `https://api.termcade.avior.studio`; `TERMCADE_API_BASE` names another server. `TERMCADE_CLERK_KEY` names another Clerk instance by its publishable key, for testing.
 
 ## Verify changes
 

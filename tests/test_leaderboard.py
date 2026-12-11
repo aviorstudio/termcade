@@ -30,6 +30,10 @@ class Backend(http.server.ThreadingHTTPServer):
                                  'rank': 3, 'new_best': True})
         self.top = []
         self.around = None
+        # Answers for the next submissions, taken in order before `run_answer`; and what /v1/me/sync does: 'claim' reads the
+        # session token's username claim like the real server, 'old' is a server without the route (404), or a (status, document).
+        self.run_answers = []
+        self.sync_mode = 'claim'
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     @property
@@ -55,7 +59,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url = urlparse(self.path)
         self.server.requests.append({'method': 'POST', 'path': url.path, 'query': parse_qs(url.query), 'body': body,
                                      'auth': self.headers.get('Authorization'), 'type': self.headers.get('Content-Type')})
-        self.reply(*self.server.run_answer)
+        if url.path == '/v1/me/sync':
+            return self.sync()
+        self.reply(*(self.server.run_answers.pop(0) if self.server.run_answers else self.server.run_answer))
+
+    def sync(self):
+        mode = self.server.sync_mode
+        if mode == 'old':
+            return self.reply(404, {'error': 'not_found', 'message': 'Not found.'})
+        if isinstance(mode, tuple):
+            return self.reply(*mode)
+        username = claims_of(self.headers.get('Authorization', 'Bearer a.e30.c').split(' ')[1]).get('username')
+        if not username:
+            return self.reply(403, {'error': 'username_required', 'message': 'Choose a username first.'})
+        self.reply(200, {'username': username})
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -192,6 +209,17 @@ class ClerkHandler(http.server.BaseHTTPRequestHandler):
                 return self.error(422, 'form_identifier_exists', 'username')
             clerk.attempt['username'] = name
             return self.finish_attempt(clerk.new_user(clerk.attempt['email'], name))
+        if method == 'PATCH' and path == '/v1/me':
+            if not (clerk.session and clerk.session['active']):
+                return self.error(401, 'authentication_invalid')
+            name = form.get('username', '')
+            if len(name) < 3:
+                return self.error(422, 'form_username_invalid_length', 'username')
+            other = clerk.find(name)
+            if other and other['id'] != clerk.session['user']:
+                return self.error(422, 'form_identifier_exists', 'username')
+            clerk.users[clerk.session['user']]['username'] = name
+            return self.reply({'object': 'user', 'id': clerk.session['user'], 'username': name})
         if method == 'GET' and path == '/v1/client':
             document = self.client()
             return self.send(200, {'response': document, 'client': document})
@@ -201,7 +229,7 @@ class ClerkHandler(http.server.BaseHTTPRequestHandler):
                 user = clerk.users[clerk.session['user']]
                 claims = {'exp': 1800000000 + 60, 'iat': 1800000000, 'iss': clerk.origin, 'sub': user['id'], 'sid': sid, 'v': 2}
                 claims['exp'] = int(__import__('time').time()) + 60
-                if clerk.put_username_claim:
+                if clerk.put_username_claim and user['username']:
                     claims['username'] = user['username']
                 token = '.'.join([b64(b'{"alg":"RS256","typ":"JWT"}'), b64(json.dumps(claims).encode()), b64(b'sig')])
                 return self.send(200, {'object': 'token', 'jwt': token})
@@ -256,6 +284,10 @@ class Client(unittest.TestCase):
 
     def setUp(self):
         self.backend.requests.clear()
+        self.backend.run_answers.clear()
+        self.backend.run_answer = (201, {'game': 'downstack', 'mode': 'sprint', 'sim': SIM, 'score': 1890, 'best_score': 1890,
+                                         'rank': 3, 'new_best': True})
+        self.backend.sync_mode = 'claim'
         self.clerk.requests.clear()
         self.clerk.users.clear()
         self.clerk.session = None
@@ -328,11 +360,92 @@ class Client(unittest.TestCase):
                                  'who= has_account=false'])
         self.assertFalse((self.folder / 'client-token').exists() and (self.folder / 'client-token').read_text().strip() == '')
 
-    def test_sign_in_with_the_name_the_player_typed_when_the_session_has_no_username_claim(self):
-        self.clerk.put_username_claim = False
+    def test_signing_in_tells_the_leaderboard_the_username_from_a_fresh_token(self):
         self.clerk.new_user('ada@example.com', 'ada_lovelace')
-        lines = self.script('signin ada_lovelace', f'code {CODE}', 'who')
-        self.assertEqual(lines[-1], 'who=ada_lovelace has_account=true')
+        lines = self.script('signin ada@example.com', f'code {CODE}', 'who')
+        self.assertEqual(lines, ['answer=code_sent message=', 'answer=signed_in message=', 'who=ada_lovelace has_account=true'])
+        sync, = self.backend.requests
+        self.assertEqual((sync['method'], sync['path'], sync['body']), ('POST', '/v1/me/sync', b''))
+        scheme, token = sync['auth'].split(' ')
+        self.assertEqual(scheme, 'Bearer')
+        # The server reads the username from the token; nothing in the request names it.
+        self.assertEqual(claims_of(token)['username'], 'ada_lovelace')
+        self.assertEqual(sync['query'], {})
+
+    def test_an_older_server_without_the_sync_route_is_fine(self):
+        self.backend.sync_mode = 'old'
+        self.clerk.new_user('ada@example.com', 'ada_lovelace')
+        lines = self.script('signin ada@example.com', f'code {CODE}')
+        self.assertEqual(lines[-1], 'answer=signed_in message=')
+        self.assertEqual([r['path'] for r in self.backend.requests], ['/v1/me/sync'])
+        out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
+        self.assertEqual(out, 'ok score=1890 best=1890 rank=3 new_best=true')
+
+    def test_a_sync_the_server_cannot_answer_does_not_block_signing_in(self):
+        self.backend.sync_mode = (503, {'error': 'store_unavailable', 'message': 'The leaderboard database is not available.'})
+        self.clerk.new_user('ada@example.com', 'ada_lovelace')
+        lines = self.script('signin ada@example.com', f'code {CODE}', 'who')
+        self.assertEqual(lines[-2:], ['answer=signed_in message=', 'who=ada_lovelace has_account=true'])
+
+    def test_an_account_without_a_username_is_asked_to_choose_one(self):
+        self.clerk.new_user('ada@example.com', '')
+        lines = self.script('signin ada@example.com', f'code {CODE}', 'who')
+        self.assertEqual(lines[1], 'answer=choose_username message=Choose a username for the leaderboard.')
+        self.assertEqual(lines[2], 'who= has_account=true')
+        self.assertEqual(self.backend.requests, [])
+
+    def test_choosing_a_username_changes_it_in_clerk_and_tells_the_leaderboard(self):
+        user = self.clerk.new_user('ada@example.com', '')
+        lines = self.script('signin ada@example.com', f'code {CODE}', 'rename ada_lovelace', 'who')
+        self.assertEqual(lines[2:], ['answer=name_set message=', 'who=ada_lovelace has_account=true'])
+        self.assertEqual(user['username'], 'ada_lovelace')
+        patch, = [r for r in self.clerk.requests if r['method'] == 'PATCH']
+        self.assertEqual((patch['path'], patch['form']), ('/v1/me', {'username': 'ada_lovelace'}))
+        self.assertEqual(patch['auth'], self.clerk.client_token)
+        # The leaderboard is told after a fresh session token was minted, so the token carries the new name.
+        sync, = self.backend.requests
+        self.assertEqual(claims_of(sync['auth'].split(' ')[1])['username'], 'ada_lovelace')
+        order = [(r['method'], r['path'].rsplit('/', 1)[-1]) for r in self.clerk.requests if r['path'].startswith('/v1/me') or r['path'].endswith('/tokens')]
+        self.assertEqual(order[-3:], [('POST', 'tokens'), ('PATCH', 'me'), ('POST', 'tokens')])
+        self.assertEqual(leaderboard('name', data=self.data, base=''), 'ada_lovelace')
+
+    def test_changing_the_username_shows_clerks_own_errors(self):
+        self.clerk.new_user('grace@example.com', 'taken_name')
+        self.clerk.new_user('ada@example.com', 'ada_lovelace')
+        lines = self.script('signin ada@example.com', f'code {CODE}', 'rename Taken_Name', 'rename ab', 'rename a b', 'rename ada_new', 'who')
+        self.assertEqual(lines[2], 'answer=failed message=That username is taken.')
+        self.assertEqual(lines[3], 'answer=failed message=A username is 3 to 20 letters, digits, _ or -.')
+        self.assertEqual(lines[4], 'answer=failed message=A username is 3 to 20 letters, digits, _ or -.')
+        self.assertEqual(lines[5:], ['answer=name_set message=', 'who=ada_new has_account=true'])
+        self.assertEqual([r['form']['username'] for r in self.clerk.requests if r['method'] == 'PATCH'], ['Taken_Name', 'ada_new'])
+
+    def test_a_username_change_the_leaderboard_could_not_take_says_so(self):
+        self.clerk.new_user('ada@example.com', 'ada_lovelace')
+        self.script('signin ada@example.com', f'code {CODE}')
+        self.backend.sync_mode = (503, {'error': 'store_failed', 'message': 'The username could not be saved.'})
+        lines = self.script('rename ada_new', 'who')
+        self.assertEqual(lines[0], 'answer=failed message=Your username was changed, but the leaderboard said: The username could not be saved.')
+        self.assertEqual(lines[1], 'who=ada_new has_account=true')
+
+    def test_changing_the_username_signed_out(self):
+        lines = self.script('rename ada_new')
+        self.assertTrue(lines[0].startswith('answer=not_signed_in'), lines)
+        self.assertEqual(self.clerk.requests, [])
+
+    def test_a_submission_the_server_refuses_for_want_of_a_username_syncs_and_retries(self):
+        self.sign_up_quietly()
+        self.backend.run_answers = [(403, {'error': 'username_required', 'message': 'Choose a username first.'})]
+        out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
+        self.assertEqual(out, 'ok score=1890 best=1890 rank=3 new_best=true')
+        self.assertEqual([r['path'] for r in self.backend.requests], ['/v1/runs', '/v1/me/sync', '/v1/runs'])
+
+    def test_a_submission_without_any_username_asks_for_one(self):
+        self.clerk.new_user('ada@example.com', '')
+        self.script('signin ada@example.com', f'code {CODE}')
+        self.backend.run_answer = (403, {'error': 'username_required', 'message': 'Choose a username first.'})
+        out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
+        self.assertEqual(out, 'failed needs_username message=Choose a username first.')
+        self.assertEqual([r['path'] for r in self.backend.requests], ['/v1/runs'])
 
     def test_a_signed_out_player_is_asked_to_sign_in_and_nothing_is_sent(self):
         out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
@@ -348,7 +461,7 @@ class Client(unittest.TestCase):
         self.assertEqual(out, 'ok score=1890 best=1890 rank=3 new_best=true')
         sent, = self.backend.requests
         self.assertEqual(sent['path'], '/v1/runs')
-        # No name is sent: the server takes it from the account.
+        # No name is sent: the server knows the account's username from the sync.
         self.assertEqual({k: v[0] for k, v in sent['query'].items()},
                          {'game': 'downstack', 'mode': 'sprint', 'sim': SIM, 'version': VERSION})
         self.assertEqual(sent['body'], replay.read_bytes())
@@ -367,6 +480,8 @@ class Client(unittest.TestCase):
     def sign_up_quietly(self, email='ada@example.com', username='ada_lovelace'):
         lines = self.script(f'signup {email}', f'code {CODE}', f'username {username}')
         self.assertEqual(lines[-1], 'answer=signed_in message=')
+        # Signing in told the leaderboard the username; the tests below look at what happens after that.
+        self.backend.requests.clear()
 
     def test_tokens_are_never_in_a_command_line(self):
         # curl is short-lived, so check how it is started instead: every credential travels in a private file.
@@ -398,15 +513,6 @@ class Client(unittest.TestCase):
         self.backend.run_answer = (401, {'error': 'unauthorized', 'message': 'Sign in again.'})
         out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
         self.assertEqual(out, 'failed signin_problem=true message=Sign in again.')
-        self.backend.run_answer = (201, {'game': 'downstack', 'mode': 'sprint', 'sim': SIM, 'score': 1890, 'best_score': 1890,
-                                         'rank': 3, 'new_best': True})
-
-    def test_the_backend_asking_for_a_username(self):
-        self.clerk.put_username_claim = False
-        self.sign_up_quietly()
-        self.backend.run_answer = (403, {'error': 'username_required', 'message': 'Choose a username on your account first.'})
-        out = self.submit('downstack', 1, 'examples/downstack/replay.txt')
-        self.assertEqual(out, 'failed signin_problem=false message=Choose a username on your account first.')
         self.backend.run_answer = (201, {'game': 'downstack', 'mode': 'sprint', 'sim': SIM, 'score': 1890, 'best_score': 1890,
                                          'rank': 3, 'new_best': True})
 
