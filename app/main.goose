@@ -1,7 +1,7 @@
 import platform.loon;
 import termcade from "..";
 import loon from "nicodes/loon@v0.4.0";
-import clerk from "github.com/nicodes/goose-clerk@v0.1.0";
+import clerk from "github.com/nicodes/goose-clerk@v0.2.0";
 import tls from "github.com/nicodes/goose-tls@v0.2.2";
 import aukio from "github.com/nicodes/aukio@v0.4.1";
 import platform.aukio;

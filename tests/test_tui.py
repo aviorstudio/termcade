@@ -685,10 +685,12 @@ class Journeys(unittest.TestCase):
                 # Back at the submit screen, ready to send as the account.
                 arcade.send(b'\r')
                 arcade.contains('Send this run as ada_lovelace')
-                self.assertEqual(backend.requests, [])
+                self.assertEqual([r['path'] for r in backend.requests], ['/v1/me/sync'])
                 arcade.send(b'\r')
                 arcade.contains('Accepted: rank #2')
-                sent, = backend.requests
+                # Signing up told the leaderboard the account's username (a sync with a fresh token), then the run was sent.
+                synced, sent = backend.requests
+                self.assertEqual(synced['path'], '/v1/me/sync')
                 self.assertEqual(sent['path'], '/v1/runs')
                 self.assertEqual(sent['query']['mode'], ['marathon'])
                 self.assertNotIn('name', sent['query'])
@@ -704,6 +706,127 @@ class Journeys(unittest.TestCase):
             token = Path(data) / 'termcade/leaderboard/client-token'
             self.assertEqual((Path(data) / 'termcade/leaderboard/account-name').read_text().strip(), 'ada_lovelace')
             self.assertEqual(oct(token.stat().st_mode & 0o777), '0o600')
+
+    def test_a_new_account_chooses_a_username_before_its_first_submission(self):
+        from test_leaderboard import Backend, Clerk
+        backend, clerk = Backend(), Clerk()
+        self.addCleanup(backend.shutdown)
+        self.addCleanup(clerk.shutdown)
+        backend.run_answer = (201, {'score': 1, 'best_score': 1, 'rank': 2, 'new_best': True})
+        # The account exists in Clerk without a username (an email-only sign-up).
+        user = clerk.new_user('ada@example.com', '')
+        with tempfile.TemporaryDirectory(prefix='termcade-onboarding-') as data:
+            with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
+                self.finish_downstack(arcade)
+                arcade.send(b's')
+                arcade.contains('Sign in to put this score on the leaderboard')
+                arcade.send(b'a')
+                arcade.contains('Account')
+                arcade.send(b'i')
+                arcade.contains('Your email address or username:')
+                arcade.send(b'ada@example.com\r')
+                arcade.contains('Enter the code from the email')
+                arcade.send(b'424242\r')
+                # Signed in with no username: the account screen goes straight to onboarding.
+                arcade.contains('Choose your username')
+                self.assertEqual(backend.requests, [])
+                # Clerk's own refusal is shown where the name was typed (a name Clerk finds too short, then a taken one).
+                clerk.new_user('grace@example.com', 'taken_name')
+                arcade.send(b'taken_name\r')
+                arcade.contains('That username is taken.')
+                self.assertEqual(user['username'], '')
+                arcade.send(b'\x7f' * 10 + b'ada_lovelace\r')
+                arcade.contains('Your username is now ada_lovelace.')
+                self.assertEqual(user['username'], 'ada_lovelace')
+                sync, = backend.requests
+                self.assertEqual(sync['path'], '/v1/me/sync')
+                arcade.send(b'\r')
+                arcade.contains('Send this run as ada_lovelace')
+                arcade.send(b'\r')
+                arcade.contains('Accepted: rank #2')
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_a_submission_the_leaderboard_refuses_for_want_of_a_username_routes_to_onboarding(self):
+        from test_leaderboard import Backend, Clerk
+        backend, clerk = Backend(), Clerk()
+        self.addCleanup(backend.shutdown)
+        self.addCleanup(clerk.shutdown)
+        backend.run_answers = [(403, {'error': 'username_required', 'message': 'Choose a username first.'})]
+        backend.run_answer = (201, {'score': 1, 'best_score': 1, 'rank': 2, 'new_best': True})
+        user = clerk.new_user('ada@example.com', '')
+        with tempfile.TemporaryDirectory(prefix='termcade-onboarding-') as data:
+            with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
+                self.finish_downstack(arcade)
+                arcade.send(b's')
+                arcade.contains('Sign in to put this score on the leaderboard')
+                arcade.send(b'a')
+                arcade.contains('Account')
+                arcade.send(b'i')
+                arcade.contains('Your email address or username:')
+                arcade.send(b'ada@example.com\r')
+                arcade.contains('Enter the code from the email')
+                arcade.send(b'424242\r')
+                arcade.contains('Choose your username')
+                # The player skips it for now and tries to send the run anyway.
+                arcade.send(b'\x1b')
+                arcade.contains('Signed in')
+                arcade.send(b'\x1b')
+                arcade.contains('Send this run as')
+                arcade.send(b'\r')
+                arcade.contains('Choose a username first.')
+                arcade.contains('Enter Choose a username')
+                arcade.send(b'\r')
+                arcade.contains('Choose your username')
+                arcade.send(b'ada_lovelace\r')
+                arcade.contains('Your username is now ada_lovelace.')
+                arcade.send(b'\r')
+                arcade.contains('Send this run as ada_lovelace')
+                arcade.send(b'\r')
+                arcade.contains('Accepted: rank #2')
+                self.assertEqual(user['username'], 'ada_lovelace')
+                self.assertEqual([r['path'] for r in backend.requests], ['/v1/runs', '/v1/me/sync', '/v1/runs'])
+                arcade.send(b'\x03')
+                arcade.restored()
+
+    def test_the_account_screen_shows_and_changes_the_username(self):
+        from test_leaderboard import Backend, Clerk
+        backend, clerk = Backend(), Clerk()
+        self.addCleanup(backend.shutdown)
+        self.addCleanup(clerk.shutdown)
+        user = clerk.new_user('ada@example.com', 'ada_lovelace')
+        clerk.new_user('grace@example.com', 'grace_hopper')
+        with tempfile.TemporaryDirectory(prefix='termcade-rename-') as data:
+            with Arcade(data_dir=data, env=self.clerk_env(backend, clerk)) as arcade:
+                arcade.contains('L Board')
+                arcade.send(b'a')
+                arcade.send(b'i')
+                arcade.contains('Your email address or username:')
+                arcade.send(b'ada@example.com\r')
+                arcade.contains('Enter the code from the email')
+                arcade.send(b'424242\r')
+                arcade.contains('You are signed in as ada_lovelace')
+                arcade.send(b'\r')
+                arcade.contains('Username: ada_lovelace')
+                arcade.contains('N Change username')
+                backend.requests.clear()
+                arcade.send(b'n')
+                arcade.contains('Choose your username')
+                arcade.send(b'Grace_Hopper\r')
+                arcade.contains('That username is taken.')
+                self.assertEqual(backend.requests, [])
+                arcade.send(b'\x7f' * 12 + b'ada_new\r')
+                arcade.contains('Your username is now ada_new.')
+                self.assertEqual(user['username'], 'ada_new')
+                sync, = backend.requests
+                self.assertEqual(sync['path'], '/v1/me/sync')
+                arcade.send(b'\r')
+                arcade.contains('Username: ada_new')
+                arcade.send(b'\x1b')
+                arcade.contains('L Board')
+                arcade.send(b'\x03')
+                arcade.restored()
+            self.assertEqual((Path(data) / 'termcade/leaderboard/account-name').read_text().strip(), 'ada_new')
 
     def test_the_account_screen_signs_in_by_email_and_by_username_and_out(self):
         from test_leaderboard import Backend, Clerk

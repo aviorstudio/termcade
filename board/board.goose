@@ -13,7 +13,10 @@ import std;
 //
 //   * Identity is a Clerk account. The player signs up or signs in from the terminal with an email code (goose-clerk, a sans-IO
 //     client), and a run is sent with `Authorization: Bearer <session token>`, a token minted for that one submission. The server
-//     verifies it and takes the display name from the account's `username`.
+//     verifies it and uses its `sub`. The name on the board is the account's Clerk username: the player sets and changes it in
+//     Clerk through goose-clerk (`username_update`), and Termcade then takes a fresh session token and calls `POST /v1/me/sync`,
+//     which copies the token's `username` claim to the leaderboard profile. A server without that route (404 or 405) is fine: the
+//     step is skipped.
 //   * The only secret kept on disk is Clerk's client token, in `<data>/termcade/leaderboard/client-token` with mode 0600 (the file
 //     is created empty, restricted, then filled atomically). The display name of the account is remembered beside it in
 //     `account-name`, which is not secret.
@@ -64,6 +67,8 @@ struct Receipt {
     best:           i64       = 0,
     rank:           i64       = 0,
     new_best:       bool      = false,
+    // The account has no username on the leaderboard yet: choose one on the account screen.
+    needs_username: bool = false,
 }
 
 // ---- Configuration and identity ----
@@ -128,6 +133,10 @@ enum Answer {
     NotSignedIn,
     /// The step failed; `message` says why in words for the terminal.
     Failed,
+    /// Signed in, but the account has no username yet: ask for one (`username_change`).
+    ChooseUsername,
+    /// The username was changed in Clerk and the leaderboard was told.
+    NameSet,
 }
 
 struct Reply {
@@ -306,14 +315,33 @@ fn session_token(a: Account&, token: u8[>..]&, r: Reply&) -> bool {
     return true;
 }
 
-// After a sign-in or sign-up: name the account from a fresh session token, or from what the player typed.
+// Tells the leaderboard the account's Clerk username: `POST /v1/me/sync` with a session token that carries it. True when the
+// leaderboard has it, or has no such route (an older server reads the claim itself on a submission). Otherwise `message` says why.
+fn sync_username(token: const u8[:], message: u8[..160]&) -> bool {
+    var body: u8[>..] = [];
+    let status = request("POST", "/v1/me/sync", "", token, body);
+    if status == 200 || status == 404 || status == 405 { return true; }
+    message.clear();
+    let text = if status <= 0 { unreachable(status) } else { problem(status, body[..]) };
+    for c in text[..] { if message.len < 160 { message.push(c); } }
+    return false;
+}
+
+// After a sign-in or sign-up: name the account from a fresh session token. With a username, the leaderboard is told; without
+// one the player is asked to choose it.
 fn finish_sign_in(a: Account&, r: Reply&) {
     var token: u8[>..] = [];
     var probe = Reply { .. };
-    session_token(a, token, probe);
-    if a.name.len == 0 && a.typed.len > 0 {
-        a.name.append(a.typed[..]);
-        if make_directory() { write_file_atomic(name_path()[..], str(a.name[..], "\n")[..]); }
+    if session_token(a, token, probe) {
+        var claimed: u8[..64] = [];
+        if claim_username(token[..], claimed) {
+            var ignored: u8[..160] = [];
+            sync_username(token[..], ignored);
+            set_reply(r, Answer.SignedIn, "");
+            return;
+        }
+        set_reply(r, Answer.ChooseUsername, "Choose a username for the leaderboard.");
+        return;
     }
     set_reply(r, Answer.SignedIn, "");
 }
@@ -362,6 +390,38 @@ fn username_submit(a: Account&, username: const u8[:], r: Reply&) {
     if !account_ready(a, r) { return; }
     remember(a.typed, username);
     run_step(a, clerk::username_submit(a.client, username), r);
+}
+
+/// Sets the signed-in account's username in Clerk (Clerk applies its own rules and uniqueness, and its message is shown as it
+/// is), then tells the leaderboard with a fresh session token. `NameSet` when both worked.
+fn username_change(a: Account&, username: const u8[:], r: Reply&) {
+    if !account_ready(a, r) { return; }
+    if !valid_name(username) { set_reply(r, Answer.Failed, "A username is 3 to 20 letters, digits, _ or -."); return; }
+    var first: u8[>..] = [];
+    var probe = Reply { .. };
+    if !session_token(a, first, probe) { set_reply(r, if probe.answer == Answer.Failed { Answer.Failed } else { Answer.NotSignedIn }, probe.message[..]); return; }
+    let changed = drive(a, clerk::username_update(a.client, username));
+    if changed.kind != clerk::Kind.UsernameUpdated {
+        from_outcome(changed, r);
+        if changed.error == clerk::ErrorKey.SessionExpired { set_reply(r, Answer.NotSignedIn, "Your session has ended. Sign in again from the account screen (A)."); }
+        return;
+    }
+    remember(a.name, username);
+    if make_directory() { write_file_atomic(name_path()[..], str(username, "\n")[..]); }
+    var fresh: u8[>..] = [];
+    var again = Reply { .. };
+    if !session_token(a, fresh, again) { set_reply(r, Answer.Failed, "Your username was changed, but the leaderboard could not be told yet. It will be sent with your next score."); return; }
+    var claimed: u8[..64] = [];
+    if !claim_username(fresh[..], claimed) {
+        set_reply(r, Answer.NameSet, "");
+        return;
+    }
+    var why: u8[..160] = [];
+    if !sync_username(fresh[..], why) {
+        set_reply(r, Answer.Failed, str("Your username was changed, but the leaderboard said: ", why[..])[..]);
+        return;
+    }
+    set_reply(r, Answer.NameSet, "");
 }
 
 /// Abandons the sign-in or sign-up in progress.
@@ -475,6 +535,15 @@ fn unreachable(status: i64) -> u8[>..] {
         else { str("The leaderboard could not be reached (offline?). Your score is saved on this computer.") };
 }
 
+// The "error" code of an error response, or empty.
+fn problem_code(body: const u8[:]) -> u8[>..] {
+    var doc:     json::Node[>..] = [];
+    var decoded: u8[>..]         = [];
+    let root, error = json::parse(body, doc, decoded);
+    let text, ok = json::as_string(json::member(root, "error"));
+    return if ok && text.len <= 32 { str(text) } else { [] };
+}
+
 // The "message" the server gave for an error response, or a plain description.
 fn problem(status: i64, body: const u8[:]) -> u8[>..] {
     var doc:     json::Node[>..] = [];
@@ -561,6 +630,7 @@ fn finish_receipt(r: Receipt&, text: const u8[:]) {
 fn submit(index: i32, replay: const u8[:], account: Account&, r: Receipt&) {
     r.ok = false;
     r.signin_problem = false;
+    r.needs_username = false;
     if replay.len == 0 { finish_receipt(r, "This run was not recorded, so it cannot be submitted."); return; }
     if replay.len > termcade_verify::MAX_REPLAY_BYTES { finish_receipt(r, "This run is too long to submit."); return; }
     let checked = termcade_verify::verify(index, replay);
@@ -579,7 +649,22 @@ fn submit(index: i32, replay: const u8[:], account: Account&, r: Receipt&) {
     var body: u8[>..] = [];
     let path = str("/v1/runs?game=", board_game(index), "&mode=", board_mode(index), "&sim=", termcade::SIM_VERSION,
         "&version=", termcade::VERSION);
-    let status = request("POST", path[..], replay, token[..], body);
+    var status = request("POST", path[..], replay, token[..], body);
+    if status == 403 && problem_code(body[..])[..] == "username_required" {
+        // The leaderboard has no username for this account yet. When the session token carries one (Clerk has it), tell the
+        // leaderboard and send again; otherwise the player has to choose one.
+        var claimed: u8[..64]  = [];
+        var why:     u8[..160] = [];
+        if claim_username(token[..], claimed) && sync_username(token[..], why) {
+            body.clear();
+            status = request("POST", path[..], replay, token[..], body);
+        }
+        if status == 403 && problem_code(body[..])[..] == "username_required" {
+            r.needs_username = true;
+            finish_receipt(r, "Choose a username first.");
+            return;
+        }
+    }
     if status <= 0 { finish_receipt(r, unreachable(status)[..]); return; }
     if status != 201 {
         r.signin_problem = status == 401;

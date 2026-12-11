@@ -1,7 +1,7 @@
 import platform.loon;
 import termcade from "..";
 import loon from "nicodes/loon@v0.4.0";
-import clerk from "github.com/nicodes/goose-clerk@v0.1.0";
+import clerk from "github.com/nicodes/goose-clerk@v0.2.0";
 import tls from "github.com/nicodes/goose-tls@v0.2.2";
 import emden from "nicodes/emden@v0.3.0";
 import termcade.verify.verify;
@@ -16,7 +16,7 @@ import std;
 //   leaderboard name                                     prints the remembered account name
 //   leaderboard script                                   reads commands from stdin, one per line, in one process (a sign-in
 //                                                        or sign-up spans several steps, so it needs one client):
-//       signin <email or username> | signup <email> | code <code> | username <name> | resend | cancel | signout |
+//       signin <email or username> | signup <email> | code <code> | username <name> | rename <name> | resend | cancel | signout |
 //       submit <game> <category> <replay file> | who
 //     and prints one `answer=... message=...` line for each.
 // TERMCADE_API_BASE, TERMCADE_CLERK_KEY or TERMCADE_CLERK_ORIGIN, and XDG_DATA_HOME come from the test.
@@ -35,6 +35,8 @@ fn answer_name(a: termcade_board::Answer) -> const u8[:] {
         SignedOut => { return "signed_out"; },
         NotSignedIn => { return "not_signed_in"; },
         Failed => { return "failed"; },
+        ChooseUsername => { return "choose_username"; },
+        NameSet => { return "name_set"; },
     }
 }
 
@@ -46,6 +48,7 @@ fn submit_line(account: termcade_board::Account&, game: const u8[:], category: c
     var r = termcade_board::Receipt { .. };
     termcade_board::submit(index, read_all(replay)[..], account, r);
     if r.ok { print("ok score=", r.score, " best=", r.best, " rank=", r.rank, " new_best=", r.new_best); }
+    else if r.needs_username { print("failed needs_username message=", r.message[..]); }
     else { print("failed signin_problem=", r.signin_problem, " message=", r.message[..]); }
 }
 
@@ -72,6 +75,7 @@ fn script() {
         else if w[0] == "signup" && w.len > 1 { termcade_board::sign_up_begin(account, w[1], r); show(r); }
         else if w[0] == "code" && w.len > 1 { termcade_board::code_submit(account, w[1], r); show(r); }
         else if w[0] == "username" && w.len > 1 { termcade_board::username_submit(account, w[1], r); show(r); }
+        else if w[0] == "rename" && w.len > 1 { termcade_board::username_change(account, w[1], r); show(r); }
         else if w[0] == "resend" { termcade_board::code_resend(account, r); show(r); }
         else if w[0] == "cancel" { termcade_board::flow_cancel(account); print("cancelled"); }
         else if w[0] == "signout" { termcade_board::sign_out(account, r); show(r); }
@@ -92,10 +96,7 @@ fn main() {
     if index < 0 { print("no board"); return; }
     if a[1] == "submit" {
         var account = termcade_board::Account { .. };
-        var r = termcade_board::Receipt { .. };
-        termcade_board::submit(index, read_all(a[4])[..], account, r);
-        if r.ok { print("ok score=", r.score, " best=", r.best, " rank=", r.rank, " new_best=", r.new_best); }
-        else { print("failed signin_problem=", r.signin_problem, " message=", r.message[..]); }
+        submit_line(account, a[2], a[3], a[4]);
         return;
     }
     var view = termcade_board::View { .. };
