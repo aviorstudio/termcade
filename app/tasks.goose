@@ -1,5 +1,4 @@
-// The Aukio tasks of the arcade: what really waits. They sit in a file of their own with no namespace because Goose
-// generates invalid C for a coroutine declared inside a namespace (draft 1 in the Aukio notes). Gameplay is not here:
+// The Aukio tasks of the arcade: what really waits. They sit in a file of their own with the task table. Gameplay is not here:
 // the game keeps its own fixed-step accumulator and its simulation never touches Aukio (see runtime.goose).
 import aukio;
 import loon.terminal;
@@ -11,7 +10,7 @@ var termcade_resized = false;
 // the loop has not read yet makes the next wait return at once. `aukio::wake_host` makes the loop's wait return now.
 coro fn termcade_watch_input(source: aukio::Source) yield aukio::Waits resume aukio::Event {
     loop {
-        if aukio_readable(source) != aukio::Err.Ok { return; }
+        if aukio::readable(source) != aukio::Err.Ok { return; }
         aukio::wake_host();
     }
 }
@@ -19,7 +18,7 @@ coro fn termcade_watch_input(source: aukio::Source) yield aukio::Waits resume au
 // Reports a change of the terminal's size (SIGWINCH on Linux and macOS, a check of the console's window on Windows).
 coro fn termcade_watch_resize() yield aukio::Waits resume aukio::Event {
     loop {
-        if aukio_resized() != aukio::Err.Ok { return; }
+        if aukio::resized() != aukio::Err.Ok { return; }
         termcade_resized = true;
         aukio::wake_host();
     }
@@ -30,7 +29,7 @@ coro fn termcade_watch_resize() yield aukio::Waits resume aukio::Event {
 // never take its default action while the terminal is in raw mode.
 coro fn termcade_watch_signal(signo: i32) yield aukio::Waits resume aukio::Event {
     loop {
-        if aukio_signal(signo) != aukio::Err.Ok { return; }
+        if aukio::signal(signo) != aukio::Err.Ok { return; }
         loon_terminal::interrupt_request(if signo == 1 { loon_terminal::Interruption.Hangup }
             else if signo == 15 { loon_terminal::Interruption.Terminate } else { loon_terminal::Interruption.Interrupt });
         aukio::wake_host();
