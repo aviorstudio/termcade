@@ -5,3 +5,4 @@
 *.txt text eol=lf
 /docs/install text eol=lf
 *.yml text eol=lf
+/README.md text eol=lf
