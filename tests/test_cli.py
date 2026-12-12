@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 import threading
+import tomllib
 import unittest
 import zipfile
 
@@ -450,6 +451,10 @@ class Packaging(unittest.TestCase):
 
 
 class ProjectBoundaries(unittest.TestCase):
+    def test_readme_digest(self):
+        policy = tomllib.loads((ROOT / '.github/readme-source.toml').read_text(encoding='utf-8'))
+        self.assertEqual(hashlib.sha256((ROOT / 'README.md').read_bytes()).hexdigest(), policy['sha256'])
+
     def test_scaffold_rejects_paths_and_preserves_existing_project(self):
         with tempfile.TemporaryDirectory(prefix='termcade-boundary-') as temporary:
             folder = Path(temporary)
