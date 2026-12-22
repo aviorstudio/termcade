@@ -1,0 +1,69 @@
+{
+  "name": "Termcade",
+  "description": "A pixel arcade in your terminal: seven games, a pixel engine and a toolkit for making your own, in Goose.",
+  "url": "https://www.termca.de/",
+  "repository": "https://github.com/aviorstudio/termcade",
+  "icon": "favicon.svg",
+  "retain": [
+    "CNAME",
+    "install",
+    "robots.txt",
+    "sitemap.xml"
+  ],
+  "assets": {
+    "favicon.svg": "../favicon.svg",
+    "library.webp": "images/library.webp",
+    "downstack.webp": "images/downstack.webp",
+    "glyphstorm.webp": "images/glyphstorm.webp",
+    "hollowrun.webp": "images/hollowrun.webp",
+    "cinderwake.webp": "images/cinderwake.webp",
+    "wardline.webp": "images/wardline.webp",
+    "gravwell.webp": "images/gravwell.webp",
+    "silt.webp": "images/silt.webp",
+    "pixel-detail.webp": "images/pixel-detail.webp",
+    "sound.webp": "images/sound.webp",
+    "catcher.webp": "images/catcher.webp"
+  },
+  "old_fragments": {
+    "#games": "play/#games",
+    "#sdk": "make/",
+    "#develop": "make/"
+  },
+  "pages": [
+    {
+      "slug": "start",
+      "label": "Install"
+    },
+    {
+      "slug": "play",
+      "label": "Play",
+      "grouped": true
+    },
+    {
+      "slug": "settings",
+      "label": "Settings & CLI",
+      "grouped": true
+    },
+    {
+      "slug": "make",
+      "label": "Make a game",
+      "grouped": true
+    },
+    {
+      "slug": "publish",
+      "label": "Publish a game",
+      "grouped": true
+    },
+    {
+      "slug": "api",
+      "label": "API",
+      "grouped": true
+    },
+    {
+      "slug": "docs",
+      "label": "Docs",
+      "nav": false
+    }
+  ],
+  "css": "extra.css"
+}
