@@ -1,0 +1,61 @@
+<section>
+  <h2 id="requirements">Requirements</h2>
+  <h3 id="terminal">Terminal and system</h3>
+  <p>Termcade runs in any terminal on Linux, macOS and Windows. Use at least 80 columns by 24 rows; the Library and each game tell you when the window is too small and pause until it is bigger. A modern terminal (Windows Terminal, kitty, WezTerm, Ghostty, foot, iTerm2 or a recent VTE terminal such as GNOME Terminal) draws the finest pixels; any other terminal falls back to coarser blocks that look clean everywhere. See <a href="@ROOT@settings/#pixel-detail">Pixel detail</a>.</p>
+  <p>Prebuilt binaries cover Linux and macOS on x86-64 and arm64, and Windows on x86-64. Linux builds need glibc. Sound needs an audio output; without one Termcade stays silent.</p>
+  <h3 id="release-status">Release status</h3>
+  <div class="note"><strong>Current release: v0.10.0</strong><p>These pages describe Termcade <a href="https://github.com/aviorstudio/termcade/releases/tag/v0.10.0"><code>v0.10.0</code></a>, built from <a href="https://github.com/aviorstudio/termcade/tree/8dcc72e4cd3b0a770f95458b8e39c3a69607bc91"><code>8dcc72e</code></a>. It is the version the installer delivers: the pixel engine, the Pixel detail and Sound screens, the start-up splash, the seven-game Library, the <code>termcade::</code> drawing names (games draw without <code>loon::</code>), building, publishing and installing third-party games (<code>termcade dev build</code>, <code>install</code>, <code>games</code> and <code>uninstall</code>), and a Library that waits on <a href="https://nicodes.github.io/aukio/">Aukio</a> instead of its own sleep loop (games and replays are unchanged), and leaderboards that you sign in to with a Clerk account, where your Clerk username is your leaderboard name, chosen after signing in and changed with <kbd>N</kbd> on the account screen (<a href="@ROOT@play/#account">Account</a>). <code>termcade --version</code> prints <code>termcade 0.10.0</code>.</p></div>
+</section>
+<section>
+  <h2 id="linux-macos">Linux and macOS</h2>
+  <h3 id="installer">The shell installer</h3>
+  <p>The installer downloads the latest release for your system, verifies its SHA-256 checksum and installs two files into <code>~/.local/bin</code>: the <code>termcade</code> executable and the versioned toolkit file <code>termcade-toolkit-vX.Y.Z</code> that <code>dev new</code> copies into new projects.</p>
+  <div class="listing"><div class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -fsSL https://termca.de/install | sh</code><button type="button" class="copy" data-copy aria-label="Copy install command" title="Copy" hidden></button></div></div>
+  <p>It needs <code>curl</code>, <code>tar</code> and a SHA-256 tool (<code>sha256sum</code> or <code>shasum</code>) plus standard utilities, and refuses to continue if the checksum does not match, leaving any existing install untouched. On an Intel Mac running under Rosetta it installs the arm64 build. If <code>~/.local/bin</code> is not on your <code>PATH</code> it tells you to add it.</p>
+  <p>The script itself is published unmodified at <a href="https://termca.de/install">termca.de/install</a>; its source is <a href="https://github.com/aviorstudio/termcade/blob/main/install.sh"><code>install.sh</code></a> in the repository.</p>
+  <h3 id="installer-options">Options</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--version X.Y.Z</code></td><td>Install a specific release instead of the latest. <code>-v</code> is the short form; <code>latest</code> is the default.</td></tr><tr><td><code>--install-dir /absolute/path</code></td><td>Install somewhere other than <code>~/.local/bin</code>. The path must be absolute. The <code>INSTALL_DIR</code> environment variable does the same.</td></tr><tr><td><code>--help</code></td><td>Print the usage line and exit.</td></tr></tbody></table></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Examples</strong><button type="button" class="copy" data-copy aria-label="Copy examples commands" title="Copy" hidden></button></div><pre tabindex="0"><code># a specific version
+curl -fsSL https://termca.de/install | sh -s -- --version 0.10.0
+# a different directory
+curl -fsSL https://termca.de/install | sh -s -- --install-dir &quot;$HOME/bin&quot;</code></pre></div>
+</section>
+<section>
+  <h2 id="windows">Windows</h2>
+  <h3 id="windows-zip">The ZIP archive</h3>
+  <p>Download <code>termcade_Windows_x86_64.zip</code> from <a href="https://github.com/aviorstudio/termcade/releases">GitHub Releases</a> and unpack it anywhere. It contains <code>termcade.exe</code>, the toolkit file <code>termcade-toolkit-vX.Y.Z</code> and the third-party notices. Run <code>termcade.exe</code> from Windows Terminal or any console. Keep the toolkit file next to the executable: <code>dev new</code> reads it from there. Add the folder to your <code>PATH</code> to run <code>termcade</code> from anywhere.</p>
+</section>
+<section>
+  <h2 id="first-run">First run</h2>
+  <h3 id="check">Check the install</h3>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>First run</strong><button type="button" class="copy" data-copy aria-label="Copy first run commands" title="Copy" hidden></button></div><pre tabindex="0"><code>termcade --version
+termcade --help
+termcade</code></pre></div>
+  <p><code>termcade</code> with no arguments plays the start-up splash (press any key) and opens the <a href="@ROOT@play/#library">Library</a>. Pass <code>--no-splash</code> to skip the splash and <code>--mute</code> to start silent; see <a href="@ROOT@settings/">Settings and command line</a>. To write games you also need Goose, covered in <a href="@ROOT@make/#quick-start">Make a game</a>.</p>
+  <figure class="output"><figcaption>termcade --version</figcaption><pre><code>termcade 0.10.0</code></pre></figure>
+</section>
+<section>
+  <h2 id="build">Build from source</h2>
+  <h3 id="build-steps">With Mise</h3>
+  <p>Building needs <a href="https://mise.jdx.dev/getting-started.html">Mise</a>, Git and a native C compiler (clang or gcc, or Visual Studio with the C++ tools on Windows). The arcade runs on <a href="https://nicodes.github.io/aukio/">Aukio</a>, whose coroutines exist only on Goose <code>main</code>, so <code>mise run setup</code> builds the Goose commit named in <code>goose.pin</code> from source into <code>.artifacts/goose-build</code> (a few minutes the first time; Mise provides CMake, Ninja and Python) and fetches the Loon, Emden, Gabble and Aukio packages. On Linux also install the SDL3 build dependencies that Goose's audio package needs (the X11 or Wayland development packages and the ALSA, PulseAudio and PipeWire development packages, for example <code>libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libasound2-dev libpulse-dev libpipewire-0.3-dev</code>). Without the X11 or Wayland headers the build stops when it compiles Goose's graphics package; without only the audio headers it works but has no sound output. Games, the toolkit and <code>termcade dev</code> stay on the released Goose 2026.4.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="terminal-icon" aria-hidden="true"></span>Build</strong><button type="button" class="copy" data-copy aria-label="Copy build commands" title="Copy" hidden></button></div><pre tabindex="0"><code>git clone https://github.com/aviorstudio/termcade
+cd termcade
+mise run setup
+mise run build
+mise exec -- .artifacts/build/termcade</code></pre></div>
+  <p>The build writes <code>termcade</code> (<code>termcade.exe</code> on Windows) and the matching toolkit file to <code>.artifacts/build</code>. To build just the executable without the packaging checks, run <code>mise exec -- goose build --offline app/main.goose -o termcade</code> after <code>mise run setup</code>, which puts the pinned compiler on the path. Contributor tasks (<code>mise run fmt</code>, <code>test</code> and its groups) are listed under <a href="@ROOT@settings/#contributing">Settings and command line</a>.</p>
+</section>
+<section>
+  <h2 id="maintenance">Update and remove</h2>
+  <h3 id="update">Update</h3>
+  <p>Run the installer again. It replaces the executable and adds the new toolkit file; older <code>termcade-toolkit-v*</code> files can be deleted. Projects keep their own copy of the toolkit in <code>.termcade-sdk</code>, so updating Termcade does not change them.</p>
+  <h3 id="uninstall">Uninstall</h3>
+  <p>Delete <code>termcade</code> and the <code>termcade-toolkit-v*</code> files from the install directory. Settings, scores and saves stay in the <a href="@ROOT@settings/#data">data directory</a> under <code>termcade/</code>; delete that folder to remove them too.</p>
+</section>
+<section>
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <h3 id="trouble-install">Install problems</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Symptom</th><th>What to do</th></tr></thead><tbody><tr><td><code>termcade: command not found</code></td><td>Add the install directory (<code>~/.local/bin</code> by default) to your <code>PATH</code> and open a new shell.</td></tr><tr><td><code>Checksum verification failed</code></td><td>The download was corrupted or interrupted. Nothing was installed; run the installer again.</td></tr><tr><td><code>Supported operating systems: Linux and macOS</code></td><td>The shell installer does not run on Windows. Use the ZIP.</td></tr><tr><td>The binary will not start on Linux</td><td>Prebuilt Linux binaries need glibc. On musl systems such as Alpine, build from source.</td></tr></tbody></table></div>
+  <h3 id="trouble-running">Running problems</h3>
+  <div class="table-wrap"><table class="ref"><thead><tr><th>Symptom</th><th>What to do</th></tr></thead><tbody><tr><td><code>Terminal too small · need W×H</code></td><td>Enlarge the window or lower the font size. The game resumes when you press Enter.</td></tr><tr><td>Blocky or missing glyphs in the pixel art</td><td>Press <kbd>P</kbd> in the Library and pick a coarser Pixel detail (Quadrant or Exact), or use a terminal font with the matching block glyphs.</td></tr><tr><td>No sound</td><td>Press <kbd>S</kbd> in the Library to check the level, press <kbd>F2</kbd> in case it is muted, and check that the system has an audio output. Termcade never prints audio errors.</td></tr><tr><td>Keys seem to stick or lag</td><td>The terminal does not report key releases. Games compensate through the engine; see <a href='@ROOT@settings/#terminals'>Terminals</a>.</td></tr><tr><td><code>Could not start Goose</code> from <code>dev play</code></td><td>Install Goose 2026.4 and run <code>goose fetch</code> in the project; see <a href='@ROOT@make/#quick-start'>Make a game</a>.</td></tr></tbody></table></div>
+</section>
